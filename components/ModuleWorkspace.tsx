@@ -56,6 +56,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   const [siteId,setSiteId] = useState(profile.site_id || "");
   const [search,setSearch] = useState("");
   const [statusFilter,setStatusFilter] = useState("all");
+  const [fleetCategoryFilter,setFleetCategoryFilter] = useState("all");
   const [viewMode,setViewMode] = useState<"cards"|"compact">("cards");
   const [chatText,setChatText] = useState("");
   const [recipientId,setRecipientId] = useState("");
@@ -161,13 +162,15 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   const statusKey = useMemo(()=>config?.fields.find(f=>/^(status|order_status|employment_status|priority)$/i.test(f.key))?.key || "",[config]);
   const statusOptions = useMemo(()=>Array.from(new Set(rows.map(r=>String(statusKey ? r[statusKey] || "" : "").trim()).filter(Boolean))).sort(),[rows,statusKey]);
+  const fleetCategories = useMemo(()=>Array.from(new Set(rows.map(r=>String(r.fleet_category||"").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)),[rows]);
   const filtered = useMemo(()=>rows.filter(r=>{
     const searchable = Object.fromEntries([...(config?.fields || []).map(field => [field.key, r[field.key]]), ["site", siteName(r.site_id)]]);
     const matchesSearch = JSON.stringify(searchable).toLowerCase().includes(search.toLowerCase());
     const status = String(statusKey ? r[statusKey] || "" : "").toLowerCase();
     const matchesStatus = statusFilter==="all" || (statusFilter==="open" ? !/complete|closed|cancelled|inactive|disposed|paused/i.test(status) : status===statusFilter.toLowerCase());
-    return matchesSearch && matchesStatus;
-  }),[rows,search,statusFilter,statusKey]);
+    const matchesFleetCategory = config?.table !== "ptc_assets" || fleetCategoryFilter === "all" || String(r.fleet_category||"").trim() === fleetCategoryFilter;
+    return matchesSearch && matchesStatus && matchesFleetCategory;
+  }),[rows,search,statusFilter,statusKey,fleetCategoryFilter,config]);
   function exportRecords(){
     if(!config || !filtered.length)return;
     const keys=Array.from(new Set([...config.fields.map(f=>f.key),"created_at","updated_at"]));
@@ -208,12 +211,13 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
               </section>
             </div>
             {breakdownMode==="advanced"&&<section className="breakdownFormPanel breakdownAdvancedPanel"><div className="breakdownPanelHeading"><span className="breakdownStep">03</span><div><h4>Job details</h4><p>Set the priority, assignee and repair tracking details.</p></div></div><div className="siteFields moduleFields">{config.fields.filter(f=>!["ptc_id","vehicle_type","complaint"].includes(f.key)).map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input type={f.type==="number"?"number":f.type==="date"?"date":"text"} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</label>)}</div></section>}
-          </div>:<div className="siteFields moduleFields">{config.fields.map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?(f.key==="repeat_interval"?"0.01":"0"):undefined} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</label>)}</div>}
+          </div>:<div className="siteFields moduleFields">{config.fields.map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input type={f.type==="number"?"number":f.type==="date"?"date":"text"} list={config.table==="ptc_assets"&&f.key==="fleet_category"?"fleet-category-options":undefined} min={f.type==="number"?(f.key==="repeat_interval"?"0.01":"0"):undefined} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>{config.table==="ptc_assets"&&f.key==="fleet_category"&&<datalist id="fleet-category-options">{fleetCategories.map(category=><option key={category} value={category}/>)}</datalist>}}</label>)}</div>}
           <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primaryBtn siteSave" disabled={saving}>{saving?"Saving...":editing?"Save changes":"Save record"}</button></div>
         </form>
       </div>}
       <div className="moduleToolbar moduleToolbarAdvanced">
         <input aria-label="Search records" placeholder="Search by PTC ID, name, description or summary" value={search} onChange={e=>setSearch(e.target.value)}/>
+        {config.table==="ptc_assets"&&<select aria-label="Filter by fleet category" value={fleetCategoryFilter} onChange={e=>setFleetCategoryFilter(e.target.value)}><option value="all">All fleet categories</option>{fleetCategories.map(category=><option key={category} value={category}>{category}</option>)}</select>}
         <select aria-label="Filter records" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
           <option value="all">All records</option><option value="open">Open / active</option>{statusOptions.map(option=><option key={option} value={option}>{option}</option>)}
         </select>
