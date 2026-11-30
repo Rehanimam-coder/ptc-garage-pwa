@@ -18,7 +18,6 @@ type Visit = {
 };
 type StatusLog = { id: string; vehicle_visit_id: string; vehicle_status: string; reason: string | null; changed_at: string; changed_by: string | null };
 
-const statuses = ["Check In Progress", "Waiting for Parts", "Work in Progress"] as const;
 const purposes = ["Breakdown", "Maintenance", "Preventive Maintenance", "General Maintenance", "Inspection", "Tyre Change / Repair", "Battery Issue", "Accident Repair", "Electrical Work", "Washing / Cleaning", "Other"];
 const localInput = (value?: string | null) => {
   const date = value ? new Date(value) : new Date();
@@ -126,11 +125,9 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   async function updateVehicleStatus(vehicle: Visit) {
     if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
     if (!supabase) return;
+    if (!isAdmin) { setMessage("Only Admin can update repair status."); return; }
     const edit = statusEdits[vehicle.id] || { status: vehicle.vehicle_status || "Check In Progress", reason: vehicle.open_reason || "" };
-    if (edit.status === "Waiting for Parts" && !edit.reason.trim()) {
-      setMessage("Enter the reason / parts required while the vehicle is waiting.");
-      return;
-    }
+    if (!edit.status.trim()) { setMessage("Enter a repair status."); return; }
     setSaving(true); setMessage("");
     const payload: Record<string, unknown> = {
       vehicle_status: edit.status,
@@ -281,10 +278,10 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <div className="recordCardField"><small>Garage duration</small><b>{vehicle.out_at ? formatDateTime(vehicle.out_at) : "Still in garage"}</b></div>
         <div className="recordCardField"><small>Open reason</small><b>{vehicle.open_reason || (vehicle.status === "IN" ? vehicle.complaint : "—")}</b></div>
       </div>
-      {vehicle.status === "IN" && <div className="storeEditForm recordCardStoreEdit">
+      {vehicle.status === "IN" && isAdmin && <div className="storeEditForm recordCardStoreEdit">
         <div className="storeEditHeading"><div><b>Update repair status</b><small>Each change is automatically added to status history.</small></div><span>WORKFLOW</span></div>
         <div className="storeEditSection">
-          <label>Vehicle Status<select value={statusEdits[vehicle.id]?.status || statusFor(vehicle)} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: e.target.value, reason: p[vehicle.id]?.reason ?? vehicle.open_reason ?? "" } }))}>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>
+          <label>Vehicle Status<input type="text" value={statusEdits[vehicle.id]?.status ?? statusFor(vehicle)} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: e.target.value, reason: p[vehicle.id]?.reason ?? vehicle.open_reason ?? "" } }))} placeholder="Type repair status manually" required /></label>
           <label>Reason / Parts Required<input value={statusEdits[vehicle.id]?.reason ?? vehicle.open_reason ?? ""} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: p[vehicle.id]?.status ?? statusFor(vehicle), reason: e.target.value } }))} placeholder="Why is the vehicle still open?" /></label>
           <button type="button" className="primaryBtn siteSave" disabled={saving || previewMode} onClick={() => updateVehicleStatus(vehicle)}>Save Status</button>
         </div>
