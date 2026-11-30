@@ -9,14 +9,14 @@ import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTria
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "storekeeper"; site_id: string | null };
 type Site = { id: string; name: string; code: string };
 type ReportData = {
-  vehicles: any[]; openVehicles: any[]; orders: any[]; receipts: any[]; breakdowns: any[];
+  vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
   maintenance: any[]; schedules: any[]; assets: any[]; stores: any[];
 };
 const localToday = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
-const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], assets: [], stores: [] };
+const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], assets: [], stores: [] };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
 const label: React.CSSProperties = { display: "block", color: "#64748b", fontSize: 12, fontWeight: 700, marginBottom: 6 };
 const field: React.CSSProperties = { width: "100%", minHeight: 42, border: "1px solid #cbd5e1", borderRadius: 10, padding: "9px 11px", background: "#fff", color: "#0f172a" };
@@ -62,7 +62,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const receiptRows = (receiptResult.data || []).filter((r: any) => orderIds.has(r.order_id));
     setSites((siteResult.data || []) as Site[]);
     setData({
-      vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, receipts: receiptRows,
+      vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
       breakdowns: breakdownResult.data || [], maintenance: historyResult.data || [],
       schedules: scheduleResult.data || [], assets: assetResult.data || [], stores: storeResult.data || []
     });
@@ -99,7 +99,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     "Notes": o.notes || ""
   }));
   const receiptRows = data.receipts.map(r => {
-    const order = data.orders.find(o => o.id === r.order_id);
+    const order = data.allOrders.find(o => o.id === r.order_id);
     return { "Received Date/Time": r.received_at ? formatDateTime(r.received_at) : "", "Request Number": order?.request_number || "", "Site": order ? siteName(sites, order.site_id) : "", "Part": order?.part_name || "", "Quantity Received": r.quantity_received || "", "Remarks": r.remarks || "" };
   });
   const breakdownRows = data.breakdowns.map(b => ({ "Date": b.created_at ? formatDateTime(b.created_at) : "", "Site": siteName(sites, b.site_id), "PTC ID": b.ptc_id || "", "Vehicle": b.vehicle_type || "", "Problem": b.complaint || "", "Priority": b.priority || "", "Status": b.status || "", "Assigned To": b.assigned_to || "", "Started": b.started_at ? formatDateTime(b.started_at) : "", "Completed": b.completed_at ? formatDateTime(b.completed_at) : "", "Remarks": b.remarks || "" }));
