@@ -261,6 +261,10 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         {title:"General Stores",description:"Review and update general-store stock for your assigned site. Enter accurate item details, available quantity, reorder point and remarks. Every saved change is recorded in the General Stores history so previous and updated values can be reviewed."},
         {title:"Good practice",description:"Always work under the correct assigned site. Verify vehicle, part and quantity details before saving. Use IN/OUT and parts histories to check earlier records. Dates display as DD-MM-YY. Contact Admin if a required module or site is missing."}
       ],
+      manager: [
+        {title:"Manager Dashboard",description:"Review all-site daily activity or choose any date range. The dashboard summarizes vehicle visits, breakdowns, repairs, parts requests, receipts, purchase invoices and costs, site performance and maintenance history. Use Export Excel or Export PDF to download the filtered report. Manager access is view-only; records cannot be created, edited or deleted."},
+        {title:"Notifications and My profile",description:"Review account notifications and your Manager profile. Contact Admin if your account or access needs to change."}
+      ],
       storekeeper: [
         {title:"Notifications",description:"Review notifications related to parts orders, purchasing and parts receipts. Notifications are limited to parts-related information."},
         {title:"My profile",description:"View your account information and maintain the profile preferences available to your account."},
