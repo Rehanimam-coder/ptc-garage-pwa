@@ -258,9 +258,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         {title:"PTC assets",description:"Use PTC assets to view the asset information available to your assigned site. Check the correct asset details before creating related operational records."},
         {title:"New Parts Request",description:"Create a parts request for your assigned site. Add the required part name or number, quantity, priority and notes, then submit it. The request is sent to Store Keeper New Request for registration and purchasing."},
         {title:"Parts Order and Received History",description:"Open Parts Order to review purchased and outstanding requests. When parts physically arrive, record the quantity received and remarks. You can record partial deliveries more than once; the order stays open until the full quantity is received. Fully received orders move to Received History."},
-        ,
         {title:"General Stores",description:"Review and update general-store stock for your assigned site. Enter accurate item details, available quantity, reorder point and remarks. Every saved change is recorded in the General Stores history so previous and updated values can be reviewed."},
-        ,
         {title:"Good practice",description:"Always work under the correct assigned site. Verify vehicle, part and quantity details before saving. Use IN/OUT and parts histories to check earlier records. Dates display as DD-MM-YY. Contact Admin if a required module or site is missing."}
       ],
       storekeeper: [
@@ -269,7 +267,6 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         {title:"New Request",description:"Review new parts requests from all sites. Enter the manually generated Request Number and Request Date. Saving moves the request to Parts and purchasing under Ordered."},
         {title:"Parts Orders",description:"Review parts requests from every site and check their current status, quantities and purchasing progress. The request and receipt history remains available in the relevant modules."},
         {title:"Parts Received",description:"Review the physical receipt records created by Supervisors. This page is view-only for Store Keeper."},
-        ,
         {title:"General Stores",description:"Manage stock items, categories, units, available quantities, reorder points and remarks across sites. When any item quantity or detail is updated, the system keeps a history entry with the previous values, updated values, person making the change and date/time."},
         {title:"Parts and purchasing",description:"Open Parts and purchasing and select Ordered. Confirm the registered request to move it to Purchased. Then enter Supplier Company Name, Invoice Number, Invoice Date, Total Cost and currency. After Invoice Number and Total Cost are saved, the record becomes read-only for Store Keeper. Admin can still edit it."},
         {title:"Good practice",description:"Check Request Number, Request Date, supplier company name, invoice number, invoice date, cost, currency and quantities before saving. Use Parts Orders, Parts Received and General Stores history to verify earlier activity. Dates display as DD-MM-YY."}
