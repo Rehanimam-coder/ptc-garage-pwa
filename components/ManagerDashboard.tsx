@@ -22,6 +22,11 @@ const label: React.CSSProperties = { display: "block", color: "#64748b", fontSiz
 const field: React.CSSProperties = { width: "100%", minHeight: 42, border: "1px solid #cbd5e1", borderRadius: 10, padding: "9px 11px", background: "#fff", color: "#0f172a" };
 const button: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 40, borderRadius: 10, border: "1px solid #cbd5e1", background: "#fff", color: "#17324d", padding: "9px 14px", fontWeight: 700, cursor: "pointer" };
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-AE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const costSummary = (rows: any[]) => {
+  const totals: Record<string, number> = {};
+  rows.forEach(row => { const currency = String(row.invoice_currency || "Unspecified").toUpperCase(); totals[currency] = (totals[currency] || 0) + Number(row.invoice_cost ?? row.total_cost ?? 0); });
+  return Object.entries(totals).map(([currency, amount]) => currency + " " + money(amount)).join(" | ") || "—";
+};
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
@@ -76,11 +81,11 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const inGarage = data.openVehicles.length;
   const released = data.vehicles.filter(v => v.status === "OUT").length;
   const openOrders = data.orders.filter(o => !["received", "completed", "cancelled", "closed"].includes(String(o.status || "").toLowerCase())).length;
-  const totalCost = data.orders.reduce((sum, o) => sum + Number(o.invoice_cost ?? o.total_cost ?? 0), 0);
+  const totalCost = costSummary(data.orders);
   const sitesSummary = useMemo(() => sites.map(site => {
     const vehicles = data.vehicles.filter(v => v.site_id === site.id);
     const orders = data.orders.filter(o => o.site_id === site.id);
-    return { site: site.name, vehicles: vehicles.length, breakdowns: vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).length, open: data.openVehicles.filter(v => v.site_id === site.id).length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: orders.reduce((s, o) => s + Number(o.invoice_cost ?? o.total_cost ?? 0), 0) };
+    return { site: site.name, vehicles: vehicles.length, breakdowns: vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).length, open: data.openVehicles.filter(v => v.site_id === site.id).length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: costSummary(orders) };
   }).filter(s => siteId === "all" || sites.find(x => x.name === s.site)?.id === siteId), [sites, data, siteId]);
 
   const visitRows = data.vehicles.map(v => ({
@@ -120,7 +125,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       ["PTC GARAGE MANAGEMENT - MANAGER REPORT"], ["Date From", from, "Date To", to], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
       ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Jobs", data.breakdowns.length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
-      ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost", totalCost]
+      ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
     for (const [name, rows] of exportSheets) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ "No records": "No records in selected period" }]), name.slice(0, 31));
@@ -137,7 +142,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
         (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
     };
     const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Manager Report</h1><p>Period: " + esc(from) + " to " + esc(to) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
-      "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + breakdownVisits.length + " | Breakdown Jobs: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + money(totalCost) + "</p>" +
+      "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + breakdownVisits.length + " | Breakdown Jobs: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
       exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</body></html>";
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
   }
@@ -149,7 +154,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     { label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status" },
     { label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status" },
     { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
-    { label: "Purchase Cost", value: money(totalCost), icon: DollarSign, note: "Invoice cost in recorded currency values" }
+    { label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values" }
   ];
 
   const sectionTable = (title: string, rows: any[], empty: string) => (
