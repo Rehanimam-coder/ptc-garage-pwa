@@ -77,9 +77,12 @@ begin
      and not (
        public.current_app_role() = 'supervisor'
        and new.vehicle_status is distinct from old.vehicle_status
-       and new.vehicle_status in ('Waiting for Parts', 'Work in Progress')
+       and (
+         new.vehicle_status in ('Waiting for Parts', 'Work in Progress')
+         or (new.vehicle_status = 'Complete' and old.status = 'IN' and new.status = 'OUT')
+       )
      ) then
-    raise exception 'Only Admin can manually edit repair status. Supervisors may only trigger the standard parts workflow statuses.';
+    raise exception 'Only Admin can manually edit repair status. Supervisors may only trigger standard parts and vehicle-release status changes.';
   end if;
 
   if tg_op = 'INSERT'
