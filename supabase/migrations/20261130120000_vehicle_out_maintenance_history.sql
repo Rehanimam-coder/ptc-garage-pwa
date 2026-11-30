@@ -42,7 +42,7 @@ begin
     end if;
 
     v_ref_number := new.id::text || ':' || v_ordinal::text;
-    v_remark := concat_ws(E'\\n',
+    v_remark := concat_ws(' | ',
       case when nullif(trim(coalesce(v_worker ->> 'designation', '')), '') is not null
         then 'Designation: ' || trim(v_worker ->> 'designation') end,
       case when nullif(trim(coalesce(new.final_work_description, '')), '') is not null
