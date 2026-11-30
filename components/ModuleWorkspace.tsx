@@ -90,6 +90,29 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   useEffect(()=>{ if(config) void load(); },[section,profile.user_id,siteId]);
   useEffect(()=>{ if(section==="private-chat"){void loadChat();void loadChatUsers();} if(section==="notifications") void loadNotifications(); if(section==="settings") void loadSettings(); if(section==="breakdowns"||section==="maintenance") void loadLegacyVisits(); },[section]);
   async function loadLegacyVisits(){if(!supabase)return;const {data,error}=await supabase.from("vehicle_visits").select("*").order("in_at",{ascending:false}).limit(1000);if(error){setMessage("Could not load historical vehicle visits: "+error.message);return;}const key=section==="breakdowns"?"breakdown":"maintenance";setLegacyRows((data||[]).filter((v:any)=>String(v.purpose_of_visit||"").toLowerCase().includes(key)));}
+  async function addVehicleVisitToBreakdownJob(vehicle:any){
+    if(!isAdmin){setMessage("Only Admin can add a vehicle visit to Breakdown Jobs.");return;}
+    if(window.location.hostname!=="ptc-garage.vercel.app"){setMessage("Preview is read-only. No live records have been changed.");return;}
+    if(!supabase)return;
+    setSaving(true);setMessage("");
+    const {data:existing,error:checkError}=await supabase.from("breakdown_jobs").select("id").eq("source_vehicle_visit_id",vehicle.id).maybeSingle();
+    if(checkError){setMessage("Could not check whether this vehicle is already added. Please ensure the latest database migration is applied: "+checkError.message);setSaving(false);return;}
+    if(existing){setMessage("This vehicle is already added to Breakdown Jobs.");setSaving(false);return;}
+    const {error}=await supabase.from("breakdown_jobs").insert({
+      site_id:vehicle.site_id,
+      ptc_id:vehicle.ptc_id||null,
+      vehicle_type:vehicle.vehicle_type||"Vehicle",
+      complaint:vehicle.complaint||"Breakdown reported at garage",
+      priority:"Normal",
+      status:"Open",
+      source_vehicle_visit_id:vehicle.id,
+      created_by:profile.user_id,
+      remarks:"Imported from Vehicle IN. Garage entry: "+(vehicle.in_at||"")
+    });
+    if(error)setMessage("Could not add to Breakdown Jobs: "+error.message);
+    else{setMessage("Vehicle added to Breakdown Jobs successfully. You can now open the job and update its details.");await load();await loadLegacyVisits();}
+    setSaving(false);
+  }
   async function loadChatUsers(){if(!supabase)return;const {data}=await supabase.from("profiles").select("user_id,username,full_name,role,is_active").eq("is_active",true).order("full_name");setChatUsers((data||[]).filter((u:any)=>u.user_id!==profile.user_id));}
   async function loadSettings(){if(!supabase)return;const {data}=await supabase.from("app_settings").select("setting_key,setting_value");(data||[]).forEach((r:any)=>{const v=r.setting_value?.value;if(r.setting_key==="app_name"&&v)setSettingName(v);if(r.setting_key==="primary_color"&&v)setSettingColor(v);if(r.setting_key==="language"&&v)setSettingLanguage(v);});}
   async function loadChat() {
@@ -207,7 +230,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
           <details className="recordCardDetails"><summary>View record details <span>→</span></summary><div className="recordCardFields expanded">{config.fields.map(f=><div className="recordCardField" key={f.key}><small>{f.label}</small><b>{row[f.key]===null||row[f.key]===undefined||row[f.key]===""?"—":f.type==="date"?formatDate(String(row[f.key])):String(row[f.key])}</b></div>)}<div className="recordCardField"><small>Created</small><b>{row.created_at?formatDateTime(row.created_at):"—"}</b></div></div></details>
         </article>;})}
       </div>}
-      {(section==="breakdowns"||section==="maintenance")&&<><div className="siteListHeader"><div><h3>Previous vehicle visit records</h3><p>Records from the previous Vehicle IN / OUT process are available here.</p></div><span className="siteCount">{legacyRows.length} Records</span></div>{legacyRows.length===0?<div className="siteEmpty">No previous records were found for this category.</div>:<div className="recordCardGrid">{legacyRows.map(v=><article className="recordCard" key={v.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{v.ptc_id||"No PTC ID"}</span><h3>{v.vehicle_type||"Vehicle visit"}</h3><small>{v.purpose_of_visit||"—"}</small></div><span className="recordStatus">{v.status||"—"}</span></div><div className="recordCardFields">{[{label:"Problem / work",value:v.complaint},{label:"IN date",value:v.in_at?formatDateTime(v.in_at):"—"},{label:"OUT date",value:v.out_at?formatDateTime(v.out_at):"—"}].map(x=><div className="recordCardField" key={x.label}><small>{x.label}</small><b>{x.value||"—"}</b></div>)}</div><details className="recordCardDetails"><summary>View record details <span>→</span></summary><div className="recordCardFields expanded">{Object.entries(v).filter(([key,value])=>!["id","site_id","created_by","user_id"].includes(key)&&value!==null&&value!==undefined&&value!=="").map(([key,value])=><div className="recordCardField" key={key}><small>{key.replace(/_/g," ")}</small><b>{/(^|_)(at|date|time)$/.test(key)&&!Number.isNaN(Date.parse(String(value)))?formatDateTime(String(value)):String(value)}</b></div>)}</div></details></article>)}</div>}</>}
+      {(section==="breakdowns"||section==="maintenance")&&<><div className="siteListHeader"><div><h3>Previous vehicle visit records</h3><p>Records from the previous Vehicle IN / OUT process are available here.</p></div><span className="siteCount">{legacyRows.length} Records</span></div>{legacyRows.length===0?<div className="siteEmpty">No previous records were found for this category.</div>:<div className="recordCardGrid">{legacyRows.map(v=><article className="recordCard" key={v.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{v.ptc_id||"No PTC ID"}</span><h3>{v.vehicle_type||"Vehicle visit"}</h3><small>{v.purpose_of_visit||"—"}</small></div><span className="recordStatus">{v.status||"—"}</span></div><div className="recordCardFields">{[{label:"Problem / work",value:v.complaint},{label:"IN date",value:v.in_at?formatDateTime(v.in_at):"—"},{label:"OUT date",value:v.out_at?formatDateTime(v.out_at):"—"}].map(x=><div className="recordCardField" key={x.label}><small>{x.label}</small><b>{x.value||"—"}</b></div>)}</div>{isAdmin&&<div className="recordCardFoot"><small>Vehicle IN record</small><button className="primaryBtn siteSave" disabled={saving} onClick={()=>void addVehicleVisitToBreakdownJob(v)}>Add to Breakdown Jobs</button></div>}<details className="recordCardDetails"><summary>View record details <span>→</span></summary><div className="recordCardFields expanded">{Object.entries(v).filter(([key,value])=>!["id","site_id","created_by","user_id"].includes(key)&&value!==null&&value!==undefined&&value!=="").map(([key,value])=><div className="recordCardField" key={key}><small>{key.replace(/_/g," ")}</small><b>{/(^|_)(at|date|time)$/.test(key)&&!Number.isNaN(Date.parse(String(value)))?formatDateTime(String(value)):String(value)}</b></div>)}</div></details></article>)}</div>}</>}
       {section === "general-stores" && <GeneralStoreHistory profile={profile} sites={sites}/>}
       <div className="siteFootnote">Access is controlled by role and site permissions. Supervisors can access their assigned sites, while Store Keeper access is limited to parts and stores.</div>
     </section>;
