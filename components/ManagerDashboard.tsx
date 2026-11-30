@@ -24,7 +24,6 @@ const button: React.CSSProperties = { display: "inline-flex", alignItems: "cente
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-AE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
-const flatten = (rows: any[]) => rows.map(row => Object.fromEntries(Object.entries(row || {}).map(([key, value]) => [key, Array.isArray(value) || (value && typeof value === "object") ? JSON.stringify(value) : value])));
 
 export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const [from, setFrom] = useState(localToday);
