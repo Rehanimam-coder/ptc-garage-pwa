@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge } from "lucide-react";
 
-type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"storekeeper"; site_id:string|null; is_active:boolean };
+type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"storekeeper"|"manager"; site_id:string|null; is_active:boolean };
 type Site = { id:string; name:string; is_active:boolean };
 type Props = { section:string; profile:Profile; sites:Site[]; onNavigate:(section:string)=>void; language:"en"|"ar"; onLanguageChange:(language:"en"|"ar")=>void };
 
