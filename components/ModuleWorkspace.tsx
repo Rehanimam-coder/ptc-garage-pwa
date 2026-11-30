@@ -56,6 +56,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   const [siteId,setSiteId] = useState(profile.site_id || "");
   const [search,setSearch] = useState("");
   const [statusFilter,setStatusFilter] = useState("all");
+  const [categoryFilter,setCategoryFilter] = useState("all");
   const [viewMode,setViewMode] = useState<"cards"|"compact">("cards");
   const [chatText,setChatText] = useState("");
   const [recipientId,setRecipientId] = useState("");
@@ -161,13 +162,16 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   const statusKey = useMemo(()=>config?.fields.find(f=>/^(status|order_status|employment_status|priority)$/i.test(f.key))?.key || "",[config]);
   const statusOptions = useMemo(()=>Array.from(new Set(rows.map(r=>String(statusKey ? r[statusKey] || "" : "").trim()).filter(Boolean))).sort(),[rows,statusKey]);
+  const categoryFields = useMemo(()=>config?.fields.filter(f=>/category/i.test(f.key)) || [],[config]);
+  const categoryOptions = useMemo(()=>Array.from(new Set(rows.flatMap(r=>categoryFields.map(f=>String(r[f.key]||"").trim()).filter(Boolean)))).sort((a,b)=>a.localeCompare(b)),[rows,categoryFields]);
   const filtered = useMemo(()=>rows.filter(r=>{
     const searchable = Object.fromEntries([...(config?.fields || []).map(field => [field.key, r[field.key]]), ["site", siteName(r.site_id)]]);
     const matchesSearch = JSON.stringify(searchable).toLowerCase().includes(search.toLowerCase());
     const status = String(statusKey ? r[statusKey] || "" : "").toLowerCase();
     const matchesStatus = statusFilter==="all" || (statusFilter==="open" ? !/complete|closed|cancelled|inactive|disposed|paused/i.test(status) : status===statusFilter.toLowerCase());
-    return matchesSearch && matchesStatus;
-  }),[rows,search,statusFilter,statusKey]);
+    const matchesCategory = categoryFilter==="all" || categoryFields.some(field=>String(r[field.key]||"").trim()===categoryFilter);
+    return matchesSearch && matchesStatus && matchesCategory;
+  }),[rows,search,statusFilter,statusKey,categoryFilter,categoryFields]);
   function exportRecords(){
     if(!config || !filtered.length)return;
     const keys=Array.from(new Set([...config.fields.map(f=>f.key),"created_at","updated_at"]));
@@ -208,7 +212,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
               </section>
             </div>
             {breakdownMode==="advanced"&&<section className="breakdownFormPanel breakdownAdvancedPanel"><div className="breakdownPanelHeading"><span className="breakdownStep">03</span><div><h4>Job details</h4><p>Set the priority, assignee and repair tracking details.</p></div></div><div className="siteFields moduleFields">{config.fields.filter(f=>!["ptc_id","vehicle_type","complaint"].includes(f.key)).map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input type={f.type==="number"?"number":f.type==="date"?"date":"text"} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</label>)}</div></section>}
-          </div>:<div className="siteFields moduleFields">{config.fields.map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?(f.key==="repeat_interval"?"0.01":"0"):undefined} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</label>)}</div>}
+          </div>:<div className="siteFields moduleFields">{config.fields.map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?(f.key==="repeat_interval"?"0.01":"0"):undefined} placeholder={/category/i.test(f.key)?"Enter existing or new category":undefined} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</label>)}</div>}
           <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primaryBtn siteSave" disabled={saving}>{saving?"Saving...":editing?"Save changes":"Save record"}</button></div>
         </form>
       </div>}
@@ -217,6 +221,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         <select aria-label="Filter records" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
           <option value="all">All records</option><option value="open">Open / active</option>{statusOptions.map(option=><option key={option} value={option}>{option}</option>)}
         </select>
+        {section==="ptc-assets"&&<select aria-label="Filter by fleet category" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="all">All categories</option>{categoryOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>}
         <button type="button" className={statusFilter==="all"?"toolbarChip active":"toolbarChip"} onClick={()=>setStatusFilter("all")}>All records</button>
         <button type="button" className={statusFilter==="open"?"toolbarChip active":"toolbarChip"} onClick={()=>setStatusFilter("open")}>Open</button>
         <button type="button" className="toolbarIconButton" title="Card view" aria-pressed={viewMode==="cards"} onClick={()=>setViewMode("cards")}>▦</button>
