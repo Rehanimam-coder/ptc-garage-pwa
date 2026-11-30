@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDateTime } from "@/lib/date-format";
 
-type Profile = { user_id: string; role: "admin" | "supervisor" | "storekeeper"; site_id: string | null };
+type Profile = { user_id: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null };
 type Site = { id: string; name: string };
 
 const fields = [
