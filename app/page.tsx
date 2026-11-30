@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import ManagerDashboard from "@/components/ManagerDashboard";
+import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
 import ArabicTranslator from "@/components/ArabicTranslator";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History } from "lucide-react";
@@ -384,7 +385,15 @@ export default function Home() {
     setPartsSaving(true);setPartsMessage("");const {data:{user}}=await supabase.auth.getUser();
     const payload=lines.map(x=>({site_id:siteId,vehicle_visit_id:orderVehicleId||null,created_by:user?.id,part_name:x.part_name.trim(),part_number:x.part_number.trim()||null,quantity:Number(x.quantity),unit:x.unit,priority:x.priority,notes:x.notes.trim()||null,status:"ordered"}));
     const {error}=await supabase.from("parts_orders").insert(payload);
-    if(error)setPartsMessage("Could not submit: "+error.message);else{setPartsMessage(lines.length+" part line(s) submitted successfully.");setPartLines([{part_name:"",part_number:"",quantity:"1",unit:"Pcs",priority:"normal",notes:""}]);setOrderVehicleId("");await loadPartsOrders();await loadCounts(profile);}
+    if(error)setPartsMessage("Could not submit: "+error.message);else{
+      let statusNote="";
+      if(orderVehicleId){
+        const reason="Waiting for parts: "+lines.map(x=>x.part_name.trim()).join(", ");
+        const {error:statusError}=await supabase.from("vehicle_visits").update({vehicle_status:"Waiting for Parts",vehicle_status_updated_at:new Date().toISOString(),open_reason:reason}).eq("id",orderVehicleId).eq("status","IN");
+        if(statusError)statusNote=" Parts request saved, but vehicle status could not update: "+statusError.message;
+      }
+      setPartsMessage(lines.length+" part line(s) submitted successfully."+statusNote);setPartLines([{part_name:"",part_number:"",quantity:"1",unit:"Pcs",priority:"normal",notes:""}]);setOrderVehicleId("");await loadPartsOrders();await loadCounts(profile);
+    }
     setPartsSaving(false);
   }
   async function saveStoreRequest(id:string){
@@ -426,7 +435,27 @@ export default function Home() {
     if(q>remaining){setPartsMessage("Received quantity cannot exceed the remaining quantity ("+remaining+" "+(selectedOrder?.unit||"")+").");return;}
     setReceiptSaving(true);setPartsMessage("");const {data:{user}}=await supabase.auth.getUser();
     const {error}=await supabase.from("parts_receipts").insert({order_id:targetOrderId,received_by:user?.id,quantity_received:q,remarks:receiptRemarks.trim()||null});
-    if(error)setPartsMessage("Could not record receipt: "+error.message);else{setPartsMessage("Parts receipt recorded successfully.");setReceiptOrderId("");setReceiptQty("1");setReceiptRemarks("");await loadPartsOrders();await loadCounts(profile);}setReceiptSaving(false);
+    if(error)setPartsMessage("Could not record receipt: "+error.message);else{
+      let statusNote="";
+      if(selectedOrder?.vehicle_visit_id){
+        const visitId=selectedOrder.vehicle_visit_id;
+        const {data:linkedOrders,error:ordersError}=await supabase.from("parts_orders").select("id,quantity").eq("vehicle_visit_id",visitId);
+        if(!ordersError&&linkedOrders?.length){
+          const ids=linkedOrders.map((x:any)=>x.id);
+          const {data:receivedRows,error:receivedError}=await supabase.from("parts_receipts").select("order_id,quantity_received").in("order_id",ids);
+          if(!receivedError){
+            const allReceived=linkedOrders.every((order:any)=>((receivedRows||[]).filter((r:any)=>r.order_id===order.id).reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0)+0.000001)>=Number(order.quantity||0));
+            const linkedVehicle=vehicles.find(v=>v.id===visitId);
+            const nextStatus=allReceived?"Work in Progress":"Waiting for Parts";
+            const update:any={vehicle_status:nextStatus,vehicle_status_updated_at:new Date().toISOString(),open_reason:allReceived?null:"Waiting for remaining parts"};
+            if(allReceived&&!linkedVehicle?.repair_started_at)update.repair_started_at=new Date().toISOString();
+            const {error:statusError}=await supabase.from("vehicle_visits").update(update).eq("id",visitId).eq("status","IN");
+            if(statusError)statusNote=" Receipt saved, but vehicle status could not update: "+statusError.message;
+          }
+        } else if(ordersError) statusNote=" Receipt saved, but linked orders could not be checked: "+ordersError.message;
+      }
+      setPartsMessage("Parts receipt recorded successfully."+statusNote);setReceiptOrderId("");setReceiptQty("1");setReceiptRemarks("");await loadPartsOrders();await loadCounts(profile);
+    }setReceiptSaving(false);
   }
   async function generateReport(e:React.FormEvent) {
     e.preventDefault();
@@ -630,43 +659,8 @@ export default function Home() {
           <div className="siteListHeader"><div><h3>Report results</h3><p>{reportRows.length} vehicle visit(s) · {reportFrom} to {reportTo}</p></div><button className="secondaryBtn" onClick={downloadReport} disabled={!reportRows.length}><FileBarChart2 size={15}/> Download CSV</button></div>
           <VisitTable rows={reportRows}/>
         </section>}
-        {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role!=="storekeeper" && <section className="sitePage">
-          <div className="siteIntro"><div><span className="eyebrow dark">GARAGE OPERATIONS</span><h1>{section==="vehicle-in"?"Vehicle IN":section==="vehicle-out"?"Vehicle OUT":section==="vehicle-in-history"?"Vehicle IN History":"Vehicle OUT History"}</h1><p>{section==="vehicle-in"?"Register a new vehicle arriving at the garage.":section==="vehicle-out"?"Record completed work and confirm vehicle release.":section==="vehicle-in-history"?"Review all vehicle entry records.":"Review all vehicle release records and work details."}</p></div><button className="refreshBtn" onClick={loadVehicles}><RefreshCw size={16}/> Refresh</button></div>
-          {vehicleMessage && <div className={vehicleMessage.includes("successfully") ? "siteSuccess" : "siteError"}>{vehicleMessage}</div>}
-          {(section==="vehicle-in"||section==="vehicle-out")&&<div className="vehicleForms">
-            {section==="vehicle-in"&&<div className="siteFormCard">
-              <div className="siteFormTitle"><div className="siteIcon"><CarFront size={20}/></div><div><h3>Vehicle IN</h3><p>Record a new vehicle arriving at the garage.</p></div></div>
-              <form className="siteForm" onSubmit={saveVehicleIn}>
-                <div className="siteFields">
-                  {profile.role==="admin" && <label>Site<select value={vehicleSiteId} onChange={e=>setVehicleSiteId(e.target.value)} required><option value="">Select site</option>{sites.filter(x=>x.is_active).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-                  <label>PTC ID (optional)<input value={ptcId} onChange={e=>setPtcId(e.target.value)} placeholder="Enter PTC ID"/></label>
-                  <label>Vehicle Type<input value={vehicleType} onChange={e=>setVehicleType(e.target.value)} placeholder="e.g. Bus / Van / Pickup" required/></label>
-                  <label>Complaint<input value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Reason for garage visit" required/></label>
-                  <label>Work Description<input value={workDescription} onChange={e=>setWorkDescription(e.target.value)} placeholder="Work to be carried out"/></label>
-                  <label>{tr("Purpose of Visit")}<select value={visitPurpose} onChange={e=>{setVisitPurpose(e.target.value);setVisitPurposeOther("");}} required><option value="">{tr("Select purpose")}</option><option value="Breakdown">{tr("Vehicle Breakdown")}</option><option value="Maintenance">{tr("Maintenance")}</option><option value="Preventive Maintenance">{tr("Preventive Maintenance")}</option><option value="General Maintenance">{tr("General Maintenance")}</option><option value="Inspection">{tr("Inspection")}</option><option value="Tyre Change / Repair">{tr("Tyre Change / Repair")}</option><option value="Battery Issue">{tr("Battery Issue")}</option><option value="Accident Repair">{tr("Accident Repair")}</option><option value="Electrical Work">{tr("Electrical Work")}</option><option value="Washing / Cleaning">{tr("Washing / Cleaning")}</option><option value="Other">{tr("Other")}</option></select></label>
-                  {visitPurpose === "Other" && <label>Other Purpose Details<input value={visitPurposeOther} onChange={e=>setVisitPurposeOther(e.target.value)} placeholder="Please specify purpose" required/></label>}
-                  <label className="siteAddress">IN Remarks<input value={inRemark} onChange={e=>setInRemark(e.target.value)} placeholder="Additional remarks"/></label>
-                </div>
-                <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={vehicleSaving}>{vehicleSaving?"Saving...":"Register Vehicle IN"} <ArrowUpRight size={17}/></button></div>
-              </form>
-            </div>}
-            {section==="vehicle-out"&&<div className="siteFormCard">
-              <div className="siteFormTitle"><div className="siteIcon"><LogOut size={20}/></div><div><h3>Vehicle OUT</h3><p>Only vehicles currently inside the garage can be released.</p></div></div>
-              <form className="siteForm" onSubmit={saveVehicleOut}>
-                <div className="siteFields">
-                  <label className="siteAddress">Select vehicle<select value={selectedOutId} onChange={e=>setSelectedOutId(e.target.value)} required><option value="">Select vehicle currently IN</option>{vehicles.filter(v=>v.status==="IN").map(v=><option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {v.complaint}</option>)}</select></label>
-                  <div className="siteAddress workTeamBlock"><div className="workTeamHeading"><b>Staff who worked on this vehicle</b><button type="button" className="secondaryBtn" onClick={()=>setWorkTeam([...workTeam,{name:"",designation:"",work_done:""}])}><Plus size={15}/> Add staff</button></div>{workTeam.map((worker,index)=><div className="workTeamRow" key={index}><label>Staff name<input value={worker.name} onChange={e=>setWorkTeam(workTeam.map((w,i)=>i===index?{...w,name:e.target.value}:w))} placeholder="Enter employee name" required/></label><label>Designation<input value={worker.designation} onChange={e=>setWorkTeam(workTeam.map((w,i)=>i===index?{...w,designation:e.target.value}:w))} placeholder="e.g. Mechanic" required/></label><label>Work done<input value={worker.work_done} onChange={e=>setWorkTeam(workTeam.map((w,i)=>i===index?{...w,work_done:e.target.value}:w))} placeholder="Describe work completed" required/></label>{workTeam.length>1&&<button type="button" className="iconAction deactivate" onClick={()=>setWorkTeam(workTeam.filter((_,i)=>i!==index))}><X size={15}/> Remove</button>}</div>)}</div><label className="siteAddress">OUT Remarks<input value={outRemark} onChange={e=>setOutRemark(e.target.value)} placeholder="Final inspection / release remarks"/></label>
-                </div>
-                <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={vehicleSaving || !selectedOutId}>{vehicleSaving?"Saving...":"Confirm Vehicle OUT"} <ArrowUpRight size={17}/></button></div>
-              </form>
-            </div>}
-          </div>}
-          { (section==="vehicle-in"||section==="vehicle-out"||section==="vehicle-in-history"||section==="vehicle-out-history")&&<>
-          <div className="siteListHeader"><div><h3>{section==="vehicle-in"||section==="vehicle-in-history"?"Vehicle IN records":"Vehicle OUT records"}</h3><p>{vehicles.filter(v=>v.status==="IN").length} currently in garage · {vehicles.length} total records</p></div><span className="siteCount">{vehicles.filter(v=>section==="vehicle-in"||section==="vehicle-in-history"?v.status==="IN":v.status==="OUT").length} Records</span></div>
-          {vehicleLoading?<div className="siteEmpty"><div className="spinner"/> Loading vehicle records...</div>:<div className="recordCardGrid">{vehicles.filter(v=>section==="vehicle-in"||section==="vehicle-in-history"?v.status==="IN":v.status==="OUT").map(v=><article className="recordCard" key={v.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{v.ptc_id||"No PTC ID"}</span><h3>{v.vehicle_type}</h3><small>{v.purpose_of_visit||"Garage visit"}</small></div><span className={v.status==="IN"?"statusActive":"statusInactive"}>{v.status}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Complaint</small><b>{v.complaint||"—"}</b></div><div className="recordCardField"><small>IN date / time</small><b>{formatDateTime(v.in_at)}</b></div><div className="recordCardField"><small>OUT date / time</small><b>{v.out_at?formatDateTime(v.out_at):"—"}</b></div><div className="recordCardField"><small>Garage duration</small><b>{formatDuration(v.in_at,v.out_at)}</b></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Work description</small><b>{v.work_description||"—"}</b></div><div className="recordCardField"><small>IN remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Work team</small><b>{v.work_details?.length?v.work_details.map(w=>w.name+" ("+w.designation+"): "+w.work_done).join("; "):"—"}</b></div></div></details></article>)}{vehicles.filter(v=>section==="vehicle-in"||section==="vehicle-in-history"?v.status==="IN":v.status==="OUT").length===0&&<div className="siteEmpty">No vehicle records found.</div>}</div>}
-          <div className="siteFootnote"><LockKeyhole size={15}/> {profile.role==="admin"?"You can view vehicle movements across all sites.":"You can view vehicle movements for your assigned site only."} IN / OUT timestamps are recorded automatically.</div>
-          </>}
-        </section>}
+        {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role!=="storekeeper" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} />}
+
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Employee Directory</h1><p>Manage every garage and support employee, whether they have an app login or not.</p></div><div className="siteActions"><button className="refreshBtn" onClick={()=>{setEmployeeMessage("");void loadEmployeeDirectory();void loadTeamUsers();}}><RefreshCw size={16}/> Refresh</button><button className="primaryBtn siteSave" onClick={startNewEmployee}><Plus size={16}/> Add Employee</button></div></div>
           {employeeFormOpen && <div className="siteFormCard">
