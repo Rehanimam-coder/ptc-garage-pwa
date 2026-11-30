@@ -24,6 +24,15 @@ const localInput = (value?: string | null) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 const isoValue = (value: string) => value ? new Date(value).toISOString() : null;
+const formatElapsedDuration = (startAt: string, endAt: string | null) => {
+  const start = new Date(startAt).getTime();
+  const end = endAt ? new Date(endAt).getTime() : Date.now();
+  if (!Number.isFinite(start) || end < start) return "—";
+  const totalHours = Math.floor((end - start) / 3600000);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return [days ? `${days} day${days === 1 ? "" : "s"}` : "", hours ? `${hours} hour${hours === 1 ? "" : "s"}` : ""] .filter(Boolean).join(" ") || "Less than 1 hour";
+};
 
 export default function VehicleRepairWorkflow({ section, profile, sites }: { section: string; profile: Profile; sites: Site[] }) {
   const [vehicles, setVehicles] = useState<Visit[]>([]);
@@ -34,7 +43,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [previewMode, setPreviewMode] = useState(true);
   const [siteFilter, setSiteFilter] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
-  const [vehicleNumber, setVehicleNumber] = useState("");
+  const [vehicleType, setVehicleNumber] = useState("");
   const [problem, setProblem] = useState("");
   const [purpose, setPurpose] = useState("Breakdown");
   const [otherPurpose, setOtherPurpose] = useState("");
@@ -42,8 +51,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [statusEdits, setStatusEdits] = useState<Record<string, { status: string; reason: string }>>({});
   const [selectedId, setSelectedId] = useState("");
   const [workers, setWorkers] = useState<Worker[]>([{ name: "", designation: "Mechanic", work_done: "" }]);
-  const [repairStart, setRepairStart] = useState("");
-  const [repairComplete, setRepairComplete] = useState(localInput());
   const [partsUsed, setPartsUsed] = useState("");
   const [finalWork, setFinalWork] = useState("");
   const [completedBy, setCompletedBy] = useState("");
@@ -98,8 +105,8 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     if (!supabase) return;
     const actualSite = isAdmin ? siteFilter : profile.site_id;
     if (!actualSite) { setMessage("Please select a site before registering the vehicle."); return; }
-    if (!ptcId.trim() || !vehicleNumber.trim() || !problem.trim()) {
-      setMessage("PTC ID, Vehicle Number and Problem Description are required.");
+    if (!ptcId.trim() || !vehicleType.trim() || !problem.trim()) {
+      setMessage("PTC ID, Vehicle Type and Problem Description are required.");
       return;
     }
     if (purpose === "Other" && !otherPurpose.trim()) { setMessage("Please describe the Other purpose."); return; }
@@ -108,7 +115,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     const { error } = await supabase.from("vehicle_visits").insert({
       site_id: actualSite,
       ptc_id: ptcId.trim(),
-      vehicle_type: vehicleNumber.trim(),
+      vehicle_type: vehicleType.trim(),
       complaint: problem.trim(),
       purpose_of_visit: purpose === "Other" ? "Other: " + otherPurpose.trim() : purpose,
       in_remark: inRemarks.trim() || null,
@@ -144,8 +151,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
 
   function selectForRelease(vehicle: Visit) {
     setSelectedId(vehicle.id);
-    setRepairStart(localInput(vehicle.repair_started_at || (vehicle.vehicle_status === "Work in Progress" ? vehicle.vehicle_status_updated_at : null)));
-    setRepairComplete(localInput());
     setPartsUsed(vehicle.parts_used || "");
     setFinalWork(vehicle.final_work_description || vehicle.work_description || "");
     setCompletedBy(vehicle.work_completed_by || profile.full_name || "");
@@ -159,10 +164,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     e.preventDefault();
     if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
     if (!supabase || !selectedVehicle) return;
-    if (!repairStart || !repairComplete || new Date(repairComplete) < new Date(repairStart)) {
-      setMessage("Enter valid Repair Start and Completion date/time. Completion cannot be before repair start.");
-      return;
-    }
     if (!finalWork.trim() || !completedBy.trim()) { setMessage("Final Work Description and Work Completed By are required."); return; }
     if (workers.some(w => !w.name.trim() || !w.designation.trim() || !w.work_done.trim())) {
       setMessage("Complete every mechanic's name, designation and work description, or remove the empty row.");
@@ -178,8 +179,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       released_by: user?.id,
       out_remark: outRemarks.trim() || null,
       work_details: workers.map(w => ({ name: w.name.trim(), designation: w.designation.trim(), work_done: w.work_done.trim() })),
-      repair_started_at: isoValue(repairStart),
-      repair_completed_at: isoValue(repairComplete),
+      repair_completed_at: now,
       parts_used: partsUsed.trim() || null,
       final_work_description: finalWork.trim(),
       work_completed_by: completedBy.trim(),
@@ -193,7 +193,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     else {
       setMessage("Vehicle OUT confirmed. Repair details and driver handover saved.");
       setSelectedId(""); setWorkers([{ name: "", designation: "Mechanic", work_done: "" }]);
-      setRepairStart(""); setRepairComplete(localInput()); setPartsUsed(""); setFinalWork(""); setCompletedBy("");
+      setPartsUsed(""); setFinalWork(""); setCompletedBy("");
       setDriverConfirmed(false); setDriverName(""); setOutRemarks("");
       await load();
     }
@@ -217,12 +217,12 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     {message && <div className={message.toLowerCase().includes("successfully") || message.includes("confirmed.") ? "siteSuccess" : "siteError"}>{message}</div>}
 
     {section === "vehicle-in" && <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon">01</div><div><h3>Register Vehicle IN</h3><p>PTC ID, vehicle number, site and problem are recorded at garage entry.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon">01</div><div><h3>Register Vehicle IN</h3><p>PTC ID, vehicle type, site and problem are recorded at garage entry.</p></div></div>
       <form className="siteForm" onSubmit={registerVehicleIn}>
         <div className="siteFields">
           {isAdmin && <label>Site<select required value={siteFilter} onChange={e => setSiteFilter(e.target.value)}><option value="">Select site</option>{sites.filter(s => s.is_active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
           <label>PTC ID<input value={ptcId} onChange={e => setPtcId(e.target.value)} placeholder="Enter PTC ID" required /></label>
-          <label>Vehicle Number<input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder="Registration / fleet number" required /></label>
+          <label>Vehicle Type<input value={vehicleType} onChange={e => setVehicleNumber(e.target.value)} placeholder="Registration / fleet number" required /></label>
           <label>Problem Description<input value={problem} onChange={e => setProblem(e.target.value)} placeholder="Describe the problem" required /></label>
           <label>Purpose of Visit<select value={purpose} onChange={e => { setPurpose(e.target.value); setOtherPurpose(""); }}><option value="">Select purpose</option>{purposes.map(p => <option key={p}>{p}</option>)}</select></label>
           {purpose === "Other" && <label>Other purpose<input value={otherPurpose} onChange={e => setOtherPurpose(e.target.value)} required /></label>}
@@ -240,7 +240,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       {selectedVehicle && <form className="siteForm" onSubmit={releaseVehicle}>
         <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle / breakdown details</b><span className="statusActive">{statusFor(selectedVehicle)}</span></div>
           <div className="selectedVehicleGrid">
-            <div><small>PTC ID</small><strong>{selectedVehicle.ptc_id || "—"}</strong></div><div><small>Vehicle Number</small><strong>{selectedVehicle.vehicle_type}</strong></div><div><small>Site</small><strong>{siteName(selectedVehicle.site_id)}</strong></div>
+            <div><small>PTC ID</small><strong>{selectedVehicle.ptc_id || "—"}</strong></div><div><small>Vehicle Type</small><strong>{selectedVehicle.vehicle_type}</strong></div><div><small>Site</small><strong>{siteName(selectedVehicle.site_id)}</strong></div>
             <div><small>Garage IN</small><strong>{formatDateTime(selectedVehicle.in_at)}</strong></div><div className="selectedVehicleWide"><small>Problem</small><strong>{selectedVehicle.complaint}</strong></div>
             <div className="selectedVehicleWide"><small>Current open reason</small><strong>{selectedVehicle.open_reason || selectedVehicle.complaint}</strong></div>
           </div>
@@ -254,8 +254,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           </div>
         </div>}
         <div className="siteFields">
-          <label>Repair Start Date & Time<input type="datetime-local" value={repairStart} onChange={e => setRepairStart(e.target.value)} required /></label>
-          <label>Repair Completion Date & Time<input type="datetime-local" value={repairComplete} onChange={e => setRepairComplete(e.target.value)} required /></label>
           <label className="siteAddress">Parts Used<input value={partsUsed} onChange={e => setPartsUsed(e.target.value)} placeholder="List parts fitted / used" /></label>
           <label className="siteAddress">Final Work Description<textarea value={finalWork} onChange={e => setFinalWork(e.target.value)} placeholder="Describe the final repair and checks completed" required /></label>
           <label>Work Completed By<input value={completedBy} onChange={e => setCompletedBy(e.target.value)} placeholder="Technician / responsible person" required /></label>
@@ -282,8 +280,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{vehicle.ptc_id || "No PTC ID"} · {siteName(vehicle.site_id)}</span><h3>{vehicle.vehicle_type}</h3><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
       <div className="recordCardFields">
         <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div><div className="recordCardField"><small>Garage IN</small><b>{formatDateTime(vehicle.in_at)}</b></div>
-        <div className="recordCardField"><small>Repair duration</small><b>{vehicle.repair_started_at ? formatDateTime(vehicle.repair_started_at) + " → " + (vehicle.repair_completed_at ? formatDateTime(vehicle.repair_completed_at) : "In progress") : "Not started"}</b></div>
-        <div className="recordCardField"><small>Garage duration</small><b>{vehicle.out_at ? formatDateTime(vehicle.out_at) : "Still in garage"}</b></div>
+        <div className="recordCardField"><small>Repair Time / Garage Duration</small><b>{formatElapsedDuration(vehicle.in_at, vehicle.out_at)}</b></div>
         <div className="recordCardField"><small>Open reason</small><b>{vehicle.open_reason || (vehicle.status === "IN" ? vehicle.complaint : "—")}</b></div>
       </div>
       <details className="recordCardDetails"><summary>View complete details & status history <span>→</span></summary>
@@ -300,6 +297,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     </article>)}
     {!loading && visibleVehicles.length === 0 && (section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="siteEmpty">No vehicle history records found.</div>}
     {loading && <div className="siteEmpty">Loading vehicle records...</div>}
-    <div className="siteFootnote">Vehicle IN/OUT timestamps are automatic. Repair time is calculated from Repair Start to Repair Completion; garage duration is calculated from IN to OUT. Existing historical records remain available.</div>
+    <div className="siteFootnote">Vehicle IN and OUT timestamps are automatic. Repair Time / Garage Duration is calculated from Vehicle IN to Vehicle OUT. Existing historical records remain available.</div>
   </section>;
 }
