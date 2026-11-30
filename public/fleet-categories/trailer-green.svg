@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+<defs><linearGradient id="deck" x2="0" y2="1"><stop stop-color="#45b84d"/><stop offset="1" stop-color="#087a35"/></linearGradient><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#6b7280"/><stop offset="1" stop-color="#202938"/></linearGradient></defs>
+<rect width="600" height="400" fill="#fff"/><ellipse cx="310" cy="333" rx="235" ry="20" fill="#dfe5e8"/>
+<!-- low-bed platform and gooseneck -->
+<path d="M80 194 L148 166 L193 166 L193 204 L515 204 L515 238 L190 238 L163 220 L80 220 Z" fill="url(#deck)" stroke="#075b2d" stroke-width="5"/>
+<path d="M80 194 L148 166 L193 166 L193 204 L80 220 Z" fill="#159447" stroke="#075b2d" stroke-width="5"/>
+<path d="M193 204 L515 204 L515 220 L193 220 Z" fill="#7ddc7c" opacity=".9"/>
+<path d="M198 238 L510 238 L500 267 L212 267 Z" fill="url(#steel)"/>
+<path d="M215 250 L500 250" stroke="#aeb8c2" stroke-width="5"/>
+<path d="M225 267 L225 294 M285 267 L285 294 M345 267 L345 294 M405 267 L405 294 M465 267 L465 294" stroke="#303b48" stroke-width="8"/>
+<!-- ramps -->
+<path d="M500 238 L542 238 L553 275 L520 275 Z" fill="#168a3d" stroke="#075b2d" stroke-width="5"/>
+<!-- wheels -->
+<g fill="#171d25" stroke="#0c1015" stroke-width="4">
+<circle cx="275" cy="301" r="33"/><circle cx="350" cy="301" r="33"/><circle cx="425" cy="301" r="33"/><circle cx="470" cy="301" r="33"/>
+</g><g fill="#aeb8c2" stroke="#4b5563" stroke-width="5">
+<circle cx="275" cy="301" r="13"/><circle cx="350" cy="301" r="13"/><circle cx="425" cy="301" r="13"/><circle cx="470" cy="301" r="13"/>
+</g><g fill="#e5e7eb"><circle cx="275" cy="301" r="4"/><circle cx="350" cy="301" r="4"/><circle cx="425" cy="301" r="4"/><circle cx="470" cy="301" r="4"/></g>
+<!-- reflectors and details -->
+<path d="M205 226 L490 226" stroke="#d9f99d" stroke-width="4" stroke-dasharray="16 12"/>
+<rect x="130" y="178" width="20" height="10" rx="3" fill="#fef08a"/><rect x="505" y="245" width="14" height="8" rx="2" fill="#ef4444"/>
+</svg>
