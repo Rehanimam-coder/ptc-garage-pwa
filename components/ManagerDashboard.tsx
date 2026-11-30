@@ -1,0 +1,197 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { supabase } from "@/lib/supabase";
+import { formatDate, formatDateTime } from "@/lib/date-format";
+import { Download, FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck } from "lucide-react";
+
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager"; site_id: string | null };
+type Site = { id: string; name: string; code: string };
+type ReportData = {
+  vehicles: any[]; orders: any[]; receipts: any[]; breakdowns: any[];
+  maintenance: any[]; schedules: any[]; assets: any[]; stores: any[];
+};
+const localToday = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const emptyData: ReportData = { vehicles: [], orders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], assets: [], stores: [] };
+const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
+const label: React.CSSProperties = { display: "block", color: "#64748b", fontSize: 12, fontWeight: 700, marginBottom: 6 };
+const field: React.CSSProperties = { width: "100%", minHeight: 42, border: "1px solid #cbd5e1", borderRadius: 10, padding: "9px 11px", background: "#fff", color: "#0f172a" };
+const button: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 40, borderRadius: 10, border: "1px solid #cbd5e1", background: "#fff", color: "#17324d", padding: "9px 14px", fontWeight: 700, cursor: "pointer" };
+const money = (value: unknown) => Number(value || 0).toLocaleString("en-AE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
+const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
+const flatten = (rows: any[]) => rows.map(row => Object.fromEntries(Object.entries(row || {}).map(([key, value]) => [key, Array.isArray(value) || (value && typeof value === "object") ? JSON.stringify(value) : value])));
+
+export default function ManagerDashboard({ profile }: { profile: Profile }) {
+  const [from, setFrom] = useState(localToday);
+  const [to, setTo] = useState(localToday);
+  const [siteId, setSiteId] = useState("all");
+  const [sites, setSites] = useState<Site[]>([]);
+  const [data, setData] = useState<ReportData>(emptyData);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatedAt, setUpdatedAt] = useState("");
+
+  const load = useCallback(async () => {
+    if (!supabase || !from || !to || from > to) { setError("Please select a valid date range."); return; }
+    setLoading(true); setError("");
+    const start = new Date(from + "T00:00:00").toISOString();
+    const end = new Date(to + "T23:59:59.999").toISOString();
+    const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
+    const [siteResult, vehicleResult, orderResult, receiptResult, breakdownResult, historyResult, scheduleResult, assetResult, storeResult] = await Promise.all([
+      supabase.from("sites").select("id,name,code").order("name"),
+      applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }).limit(5000)),
+      applySite(supabase.from("parts_orders").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
+      supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false }).limit(5000),
+      applySite(supabase.from("breakdown_jobs").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
+      applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }).limit(5000)),
+      applySite(supabase.from("preventive_maintenance").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
+      applySite(supabase.from("ptc_assets").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
+      applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false }).limit(5000))
+    ]);
+    const results = [siteResult, vehicleResult, orderResult, receiptResult, breakdownResult, historyResult, scheduleResult, assetResult, storeResult];
+    const failed = results.find((r: any) => r.error);
+    if (failed) { setError("Some report data could not be loaded: " + failed.error.message); setLoading(false); return; }
+    const orderRows = orderResult.data || [];
+    const orderIds = new Set(orderRows.map((r: any) => r.id));
+    const receiptRows = (receiptResult.data || []).filter((r: any) => orderIds.has(r.order_id));
+    setSites((siteResult.data || []) as Site[]);
+    setData({
+      vehicles: vehicleResult.data || [], orders: orderRows, receipts: receiptRows,
+      breakdowns: breakdownResult.data || [], maintenance: historyResult.data || [],
+      schedules: scheduleResult.data || [], assets: assetResult.data || [], stores: storeResult.data || []
+    });
+    setUpdatedAt(new Date().toLocaleString());
+    setLoading(false);
+  }, [from, to, siteId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const breakdownVisits = useMemo(() => data.vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")), [data.vehicles]);
+  const inGarage = data.vehicles.filter(v => v.status === "IN").length;
+  const released = data.vehicles.filter(v => v.status === "OUT").length;
+  const openOrders = data.orders.filter(o => !["received", "completed", "cancelled", "closed"].includes(String(o.status || "").toLowerCase())).length;
+  const totalCost = data.orders.reduce((sum, o) => sum + Number(o.invoice_cost ?? o.total_cost ?? 0), 0);
+  const sitesSummary = useMemo(() => sites.map(site => {
+    const vehicles = data.vehicles.filter(v => v.site_id === site.id);
+    const orders = data.orders.filter(o => o.site_id === site.id);
+    return { site: site.name, vehicles: vehicles.length, breakdowns: vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).length, open: vehicles.filter(v => v.status === "IN").length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: orders.reduce((s, o) => s + Number(o.invoice_cost ?? o.total_cost ?? 0), 0) };
+  }).filter(s => siteId === "all" || sites.find(x => x.name === s.site)?.id === siteId), [sites, data, siteId]);
+
+  const visitRows = data.vehicles.map(v => ({
+    "PTC ID": v.ptc_id || "", "Vehicle / Equipment": v.vehicle_type || "", "Site": siteName(sites, v.site_id),
+    "Purpose": v.purpose_of_visit || "", "Problem": v.complaint || "", "Work Description": v.work_description || "",
+    "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "", "OUT Date/Time": v.out_at ? formatDateTime(v.out_at) : "",
+    "Status": v.status || "", "Mechanics / Work Details": (v.work_details || []).map((w: any) => [w.name, w.designation, w.work_done].filter(Boolean).join(" - ")).join(" | "),
+    "IN Remarks": v.in_remark || "", "OUT Remarks": v.out_remark || ""
+  }));
+  const orderRows = data.orders.map(o => ({
+    "Request Number": o.request_number || "", "Request Date": o.request_date || "", "Site": siteName(sites, o.site_id),
+    "PTC ID": o.vehicle_ptc_id || "", "Vehicle": o.vehicle_type || "", "Part": o.part_name || "",
+    "Part Number": o.part_number || "", "Quantity": o.quantity || "", "Unit": o.unit || "",
+    "Status": o.status || "", "Supplier": o.supplier_company_name || "", "Invoice Number": o.invoice_number || "",
+    "Invoice Date": o.invoice_date || "", "Currency": o.invoice_currency || "", "Invoice Cost": o.invoice_cost ?? o.total_cost ?? "",
+    "Notes": o.notes || ""
+  }));
+  const receiptRows = data.receipts.map(r => {
+    const order = data.orders.find(o => o.id === r.order_id);
+    return { "Received Date/Time": r.received_at ? formatDateTime(r.received_at) : "", "Request Number": order?.request_number || "", "Site": order ? siteName(sites, order.site_id) : "", "Part": order?.part_name || "", "Quantity Received": r.quantity_received || "", "Remarks": r.remarks || "" };
+  });
+  const breakdownRows = data.breakdowns.map(b => ({ "Date": b.created_at ? formatDateTime(b.created_at) : "", "Site": siteName(sites, b.site_id), "PTC ID": b.ptc_id || "", "Vehicle": b.vehicle_type || "", "Problem": b.complaint || "", "Priority": b.priority || "", "Status": b.status || "", "Assigned To": b.assigned_to || "", "Started": b.started_at ? formatDateTime(b.started_at) : "", "Completed": b.completed_at ? formatDateTime(b.completed_at) : "", "Remarks": b.remarks || "" }));
+  const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date || "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
+  const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date || "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
+  const assetRows = data.assets.map(a => ({ "PTC ID": a.ptc_id || "", "Asset": a.asset_name || "", "Type": a.asset_type || "", "Serial Number": a.serial_number || "", "Make / Model": a.make_model || "", "Status": a.status || "", "Site": siteName(sites, a.site_id), "Created": a.created_at ? formatDateTime(a.created_at) : "" }));
+  const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
+
+  const exportSheets = [
+    ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
+    ["Breakdown Jobs", breakdownRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
+    ["PTC Assets", assetRows], ["General Stores", storeRows], ["Site Summary", sitesSummary]
+  ] as [string, any[]][];
+
+  function downloadExcel() {
+    const wb = XLSX.utils.book_new();
+    const summary = [
+      ["PTC GARAGE MANAGEMENT - MANAGER REPORT"], ["Date From", from, "Date To", to], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
+      ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length + data.breakdowns.length],
+      ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
+      ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost", totalCost]
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
+    for (const [name, rows] of exportSheets) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ "No records": "No records in selected period" }]), name.slice(0, 31));
+    XLSX.writeFile(wb, "PTC_Manager_Report_" + from + "_to_" + to + ".xlsx");
+  }
+
+  function downloadPdf() {
+    const popup = window.open("", "_blank", "width=1100,height=800");
+    if (!popup) { setError("Please allow pop-ups to export the PDF report."); return; }
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
+    const makeTable = (title: string, rows: any[]) => {
+      const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
+      return "<h2>" + esc(title) + "</h2><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
+        (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
+    };
+    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Manager Report</h1><p>Period: " + esc(from) + " to " + esc(to) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
+      "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + (breakdownVisits.length + data.breakdowns.length) + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + money(totalCost) + "</p>" +
+      exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</body></html>";
+    popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
+  }
+
+  const metricCards = [
+    { label: "Vehicle Entries", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
+    { label: "Breakdown Activity", value: breakdownVisits.length + data.breakdowns.length, icon: AlertTriangle, note: "Breakdown visits and job records" },
+    { label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status" },
+    { label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status" },
+    { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
+    { label: "Purchase Cost", value: money(totalCost), icon: DollarSign, note: "Invoice cost in recorded currency values" }
+  ];
+
+  const sectionTable = (title: string, rows: any[], empty: string) => (
+    <section style={panel}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+        <div><h3 style={{ margin: 0, color: "#142c46", fontSize: 16 }}>{title}</h3><small style={{ color: "#64748b" }}>{rows.length} record(s)</small></div>
+      </div>
+      {rows.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12, minWidth: 700 }}><thead><tr>{Object.keys(rows[0]).map(k => <th key={k} style={{ textAlign: "left", padding: 9, background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead><tbody>{rows.slice(0, 40).map((row, i) => <tr key={i}>{Object.keys(rows[0]).map(k => <td key={k} style={{ padding: 9, borderBottom: "1px solid #edf1f5", verticalAlign: "top" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{rows.length > 40 && <p style={{ color: "#64748b", fontSize: 12 }}>Showing first 40 rows. Excel/PDF export includes all loaded rows.</p>}</div> : <p style={{ color: "#64748b", margin: 0 }}>{empty}</p>}
+    </section>
+  );
+
+  return <main style={{ display: "grid", gap: 18 }}>
+    <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
+      <div><span style={{ color: "#0f766e", fontSize: 11, fontWeight: 800, letterSpacing: 1.3 }}>HEAD OFFICE · REPORTING</span><h1 style={{ margin: "5px 0", color: "#142c46", fontSize: 28 }}>Manager Dashboard</h1><p style={{ margin: 0, color: "#64748b" }}>All-site daily operations, maintenance, parts and purchasing reports.</p></div>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#ecfdf5", color: "#047857", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
+    </header>
+    <section style={panel}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#142c46", fontWeight: 800 }}><CalendarDays size={18}/> Report Filters</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+        <label><span style={label}>From Date</span><input style={field} type="date" value={from} max={to} onChange={e => setFrom(e.target.value)}/></label>
+        <label><span style={label}>To Date</span><input style={field} type="date" value={to} min={from} onChange={e => setTo(e.target.value)}/></label>
+        <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
+          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Loading..." : "Refresh"}</button>
+          <button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button>
+          <button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button>
+        </div>
+      </div>
+      <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Default report is today. Change the date range to review daily, weekly or monthly activity. Last refreshed: {updatedAt || "—"}</p>
+      {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
+    </section>
+    <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12 }}>
+      {metricCards.map(item => { const Icon = item.icon; return <article key={item.label} style={{ ...panel, padding: 16 }}><div style={{ display: "flex", justifyContent: "space-between", color: "#64748b", fontSize: 12, fontWeight: 700 }}><span>{item.label}</span><Icon size={18}/></div><b style={{ display: "block", fontSize: 27, color: "#142c46", margin: "9px 0 4px" }}>{item.value}</b><small style={{ color: "#64748b" }}>{item.note}</small></article>; })}
+    </section>
+    {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
+    {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
+    {sectionTable("Breakdown Jobs", breakdownRows, "No breakdown job records found for this period.")}
+    {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
+    {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
+    {sectionTable("Mechanic & Maintenance History", historyRows, "No maintenance history found for this period.")}
+    {sectionTable("Preventive Maintenance", scheduleRows, "No preventive maintenance records found for this period.")}
+    {sectionTable("Site-wise Performance", sitesSummary, "No site data found.")}
+    {sectionTable("PTC Assets", assetRows, "No assets added in this period.")}
+    {sectionTable("General Stores Snapshot", storeRows, "No general store updates found in this period.")}
+    <p style={{ color: "#64748b", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}><MapPin size={13}/> Report access is read-only. Your account cannot create, edit or delete operational records.</p>
+  </main>;
+}
