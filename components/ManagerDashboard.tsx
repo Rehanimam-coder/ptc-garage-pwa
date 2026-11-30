@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
-import { formatDateTime } from "@/lib/date-format";
+import { formatDate, formatDateTime } from "@/lib/date-format";
 import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck } from "lucide-react";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "storekeeper"; site_id: string | null };
@@ -28,6 +28,8 @@ const costSummary = (rows: any[]) => {
   return Object.entries(totals).map(([currency, amount]) => currency + " " + money(amount)).join(" | ") || "—";
 };
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
+const durationBetween = (start?: string | null, end?: string | null) => { if (!start) return "—"; const a = new Date(start).getTime(); const b = end ? new Date(end).getTime() : Date.now(); if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return "—"; const total = Math.floor((b - a) / 60000); const days = Math.floor(total / 1440); const hours = Math.floor((total % 1440) / 60); const minutes = total % 60; return [days ? days + "d" : "", hours ? hours + "h" : "", minutes + "m"].filter(Boolean).join(" "); };
+const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-CA") : "";
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
 export default function ManagerDashboard({ profile }: { profile: Profile }) {
@@ -96,11 +98,11 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     "IN Remarks": v.in_remark || "", "OUT Remarks": v.out_remark || ""
   }));
   const orderRows = data.orders.map(o => ({
-    "Request Number": o.request_number || "", "Request Date": o.request_date || "", "Site": siteName(sites, o.site_id),
+    "Request Number": o.request_number || "", "Request Date": o.request_date ? formatDate(o.request_date) : "", "Site": siteName(sites, o.site_id),
     "PTC ID": o.vehicle_ptc_id || "", "Vehicle": o.vehicle_type || "", "Part": o.part_name || "",
     "Part Number": o.part_number || "", "Quantity": o.quantity || "", "Unit": o.unit || "",
     "Status": o.status || "", "Supplier": o.supplier_company_name || "", "Invoice Number": o.invoice_number || "",
-    "Invoice Date": o.invoice_date || "", "Currency": o.invoice_currency || "", "Invoice Cost": o.invoice_cost ?? o.total_cost ?? "",
+    "Invoice Date": o.invoice_date ? formatDate(o.invoice_date) : "", "Currency": o.invoice_currency || "", "Invoice Cost": o.invoice_cost ?? o.total_cost ?? "",
     "Notes": o.notes || ""
   }));
   const receiptRows = data.receipts.map(r => {
@@ -108,21 +110,28 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     return { "Received Date/Time": r.received_at ? formatDateTime(r.received_at) : "", "Request Number": order?.request_number || "", "Site": order ? siteName(sites, order.site_id) : "", "Part": order?.part_name || "", "Quantity Received": r.quantity_received || "", "Remarks": r.remarks || "" };
   });
   const breakdownRows = data.breakdowns.map(b => ({ "Date": b.created_at ? formatDateTime(b.created_at) : "", "Site": siteName(sites, b.site_id), "PTC ID": b.ptc_id || "", "Vehicle": b.vehicle_type || "", "Problem": b.complaint || "", "Priority": b.priority || "", "Status": b.status || "", "Assigned To": b.assigned_to || "", "Started": b.started_at ? formatDateTime(b.started_at) : "", "Completed": b.completed_at ? formatDateTime(b.completed_at) : "", "Remarks": b.remarks || "" }));
-  const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date || "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
-  const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date || "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
+  const allBreakdownVisits = [...new Map([...data.vehicles, ...data.openVehicles].filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).map(v => [v.id, v])).values()];
+  const breakdownDailyRows = Array.from({ length: Math.max(0, Math.round((new Date(to + "T00:00:00").getTime() - new Date(from + "T00:00:00").getTime()) / 86400000) + 1) }, (_, i) => {
+    const date = new Date(from + "T00:00:00"); date.setDate(date.getDate() + i); const key = date.toLocaleDateString("en-CA");
+    const opened = allBreakdownVisits.filter(v => dayKey(v.in_at) === key);
+    return { "Breakdown Date": formatDate(key), "Total Breakdowns": opened.length, "Closed": opened.filter(v => v.status === "OUT" || !!v.out_at).length, "Open": opened.filter(v => v.status === "IN" && !v.out_at).length, "Sites": [...new Set(opened.map(v => siteName(sites, v.site_id)))].filter(x => x !== "—").join(", ") || "—", "Open Breakdown Reasons": opened.filter(v => v.status === "IN" && !v.out_at).map(v => [v.ptc_id, v.complaint || v.in_remark || v.work_description || "Reason not recorded"].filter(Boolean).join(": ")).join(" | ") || "—", "Repair Time": opened.map(v => (v.ptc_id || "Vehicle") + ": " + durationBetween(v.in_at, v.out_at)).join(" | ") || "—" };
+  });
+  const breakdownDetailRows = allBreakdownVisits.map(v => ({ "Breakdown Date": v.in_at ? formatDateTime(v.in_at) : "—", "PTC ID": v.ptc_id || "—", "Vehicle": v.vehicle_type || "—", "Site": siteName(sites, v.site_id), "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—", "Status": v.status === "OUT" || v.out_at ? "Closed" : "Open", "Closed Date": v.out_at ? formatDateTime(v.out_at) : "—", "Repair Time": durationBetween(v.in_at, v.out_at) }));
+  const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
+  const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const assetRows = data.assets.map(a => ({ "PTC ID": a.ptc_id || "", "Asset": a.asset_name || "", "Type": a.asset_type || "", "Serial Number": a.serial_number || "", "Make / Model": a.make_model || "", "Status": a.status || "", "Site": siteName(sites, a.site_id), "Created": a.created_at ? formatDateTime(a.created_at) : "" }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
-    ["Breakdown Jobs", breakdownRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
+    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Jobs", breakdownRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
     ["PTC Assets", assetRows], ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
   function downloadExcel() {
     const wb = XLSX.utils.book_new();
     const summary = [
-      ["PTC GARAGE MANAGEMENT - MANAGER REPORT"], ["Date From", from, "Date To", to], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
+      ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", from, "Date To", to], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
       ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Jobs", data.breakdowns.length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
@@ -141,7 +150,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       return "<h2>" + esc(title) + "</h2><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
     };
-    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Manager Report</h1><p>Period: " + esc(from) + " to " + esc(to) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
+    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Maintenance Manager</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
       "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + breakdownVisits.length + " | Breakdown Jobs: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
       exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</body></html>";
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
@@ -162,7 +171,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
         <div><h3 style={{ margin: 0, color: "#142c46", fontSize: 16 }}>{title}</h3><small style={{ color: "#64748b" }}>{rows.length} record(s)</small></div>
       </div>
-      {rows.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12, minWidth: 700 }}><thead><tr>{Object.keys(rows[0]).map(k => <th key={k} style={{ textAlign: "left", padding: 9, background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead><tbody>{rows.slice(0, 40).map((row, i) => <tr key={i}>{Object.keys(rows[0]).map(k => <td key={k} style={{ padding: 9, borderBottom: "1px solid #edf1f5", verticalAlign: "top" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{rows.length > 40 && <p style={{ color: "#64748b", fontSize: 12 }}>Showing first 40 rows. Excel/PDF export includes all loaded rows.</p>}</div> : <p style={{ color: "#64748b", margin: 0 }}>{empty}</p>}
+      {rows.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13, minWidth: 700 }}><thead><tr>{Object.keys(rows[0]).map(k => <th key={k} style={{ textAlign: "left", padding: "12px 14px", background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead><tbody>{rows.slice(0, 40).map((row, i) => <tr key={i}>{Object.keys(rows[0]).map(k => <td key={k} style={{ padding: "12px 14px", borderBottom: "1px solid #edf1f5", verticalAlign: "middle", whiteSpace: "nowrap" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{rows.length > 40 && <p style={{ color: "#64748b", fontSize: 12 }}>Showing first 40 rows. Excel/PDF export includes all loaded rows.</p>}</div> : <p style={{ color: "#64748b", margin: 0 }}>{empty}</p>}
     </section>
   );
 
@@ -191,6 +200,8 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     </section>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
+    {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
+    {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Jobs", breakdownRows, "No breakdown job records found for this period.")}
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
