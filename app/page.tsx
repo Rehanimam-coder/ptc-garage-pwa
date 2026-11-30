@@ -10,6 +10,22 @@ import ReferencePages from "@/components/ReferencePages";
 import ArabicTranslator from "@/components/ArabicTranslator";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History } from "lucide-react";
 
+function formatPartsWaitDuration(startAt: string | null | undefined, receipts: any[], orderedQty: number) {
+  if (!startAt) return "Start time unavailable";
+  const receivedQty = (receipts || []).reduce((sum, receipt) => sum + Number(receipt.quantity_received || 0), 0);
+  const completed = receivedQty + 0.000001 >= Number(orderedQty || 0);
+  const latestReceipt = (receipts || []).reduce((latest, receipt) => {
+    const time = receipt.received_at ? new Date(receipt.received_at).getTime() : 0;
+    return Math.max(latest, time);
+  }, 0);
+  const endMs = completed && latestReceipt ? latestReceipt : Date.now();
+  const hours = Math.max(0, Math.floor((endMs - new Date(startAt).getTime()) / 3600000));
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  const duration = [days ? `${days} day${days === 1 ? "" : "s"}` : "", remainingHours ? `${remainingHours} hour${remainingHours === 1 ? "" : "s"}` : ""] .filter(Boolean).join(" ") || "Less than 1 hour";
+  return completed ? duration : `Waiting · ${duration}`;
+}
+
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null; is_active: boolean };
 type Counts = { inGarage: number; openOrders: number; receivedToday: number; users: number };
 type Site = { id: string; name: string; code: string; address: string | null; is_active: boolean; created_at?: string };
@@ -436,25 +452,8 @@ export default function Home() {
     setReceiptSaving(true);setPartsMessage("");const {data:{user}}=await supabase.auth.getUser();
     const {error}=await supabase.from("parts_receipts").insert({order_id:targetOrderId,received_by:user?.id,quantity_received:q,remarks:receiptRemarks.trim()||null});
     if(error)setPartsMessage("Could not record receipt: "+error.message);else{
-      let statusNote="";
-      if(selectedOrder?.vehicle_visit_id){
-        const visitId=selectedOrder.vehicle_visit_id;
-        const {data:linkedOrders,error:ordersError}=await supabase.from("parts_orders").select("id,quantity").eq("vehicle_visit_id",visitId);
-        if(!ordersError&&linkedOrders?.length){
-          const ids=linkedOrders.map((x:any)=>x.id);
-          const {data:receivedRows,error:receivedError}=await supabase.from("parts_receipts").select("order_id,quantity_received").in("order_id",ids);
-          if(!receivedError){
-            const allReceived=linkedOrders.every((order:any)=>((receivedRows||[]).filter((r:any)=>r.order_id===order.id).reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0)+0.000001)>=Number(order.quantity||0));
-            const linkedVehicle=vehicles.find(v=>v.id===visitId);
-            const nextStatus=allReceived?"Work in Progress":"Waiting for Parts";
-            const update:any={vehicle_status:nextStatus,vehicle_status_updated_at:new Date().toISOString(),open_reason:allReceived?null:"Waiting for remaining parts"};
-            if(allReceived&&!linkedVehicle?.repair_started_at)update.repair_started_at=new Date().toISOString();
-            const {error:statusError}=await supabase.from("vehicle_visits").update(update).eq("id",visitId).eq("status","IN");
-            if(statusError)statusNote=" Receipt saved, but vehicle status could not update: "+statusError.message;
-          }
-        } else if(ordersError) statusNote=" Receipt saved, but linked orders could not be checked: "+ordersError.message;
-      }
-      setPartsMessage("Parts receipt recorded successfully."+statusNote);setReceiptOrderId("");setReceiptQty("1");setReceiptRemarks("");await loadPartsOrders();await loadCounts(profile);
+      // Physical receipt is confirmed by the Supervisor. Repair status changes remain Admin-only.
+      setPartsMessage("Parts receipt recorded successfully. Admin can update the repair status when appropriate.");setReceiptOrderId("");setReceiptQty("1");setReceiptRemarks("");await loadPartsOrders();await loadCounts(profile);
     }setReceiptSaving(false);
   }
   async function generateReport(e:React.FormEvent) {
@@ -602,7 +601,7 @@ export default function Home() {
           {section!=="new-requests"&&<div className="vehicleFilters">{orderStatusFilters.map(v=><button key={v} className={partsFilter===v?"filterActive":"filterBtn"} onClick={()=>setPartsFilter(v)}>{v==="all"?"All":v==="partially_received"?"Part received":v==="purchased"?"Purchased":v==="received"?"Completed":"Ordered"}</button>)}</div>}
           {partsLoading?<div className="siteEmpty">Loading parts orders...</div>:<div className="recordCardGrid">{filteredPartOrders.map(o=>{const locked=!!(o.invoice_number&&o.invoice_cost!==null&&o.invoice_cost!==undefined);const canEditPurchasing=profile.role==="admin"||profile.role==="storekeeper";return <article className="recordCard" key={o.id}>
             <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{profile.role==="storekeeper"?"Parts request · "+o.site_name:o.site_name+" · "+(o.vehicle?.ptc_id||o.vehicle_ptc_id||"General request")}</span><h3>{o.part_name}</h3><small>{o.part_number||"No part number"}{profile.role==="storekeeper"?"":" · "+(o.vehicle?.vehicle_type||o.vehicle_type||"Not linked to vehicle")}</small></div><span className="recordStatus">{o.status}</span></div>
-            <div className="recordCardFields"><div className="recordCardField"><small>Quantity ordered</small><b>{o.quantity} {o.unit}</b></div><div className="recordCardField"><small>Received quantity</small><b>{o.receipts.reduce((a:number,r:any)=>a+Number(r.quantity_received),0)} / {o.quantity}</b></div><div className="recordCardField"><small>Request number</small><b>{o.request_number||"Pending"}</b></div><div className="recordCardField"><small>Request date</small><b>{o.request_date?formatDate(o.request_date):"Pending"}</b></div><div className="recordCardField"><small>Supplier company</small><b>{o.supplier_company_name||"—"}</b></div><div className="recordCardField"><small>Invoice number</small><b>{o.invoice_number||"—"}</b></div><div className="recordCardField"><small>Total Cost</small><b>{o.invoice_cost==null?"Cost pending":(o.invoice_currency||"AED")+" "+Number(o.invoice_cost).toFixed(2)}</b></div></div>
+            <div className="recordCardFields"><div className="recordCardField"><small>Quantity ordered</small><b>{o.quantity} {o.unit}</b></div><div className="recordCardField"><small>Received quantity</small><b>{o.receipts.reduce((a:number,r:any)=>a+Number(r.quantity_received),0)} / {o.quantity}</b></div><div className="recordCardField"><small>Parts waiting time</small><b>{formatPartsWaitDuration(o.ordered_at||o.created_at,o.receipts,Number(o.quantity))}</b></div><div className="recordCardField"><small>Request number</small><b>{o.request_number||"Pending"}</b></div><div className="recordCardField"><small>Request date</small><b>{o.request_date?formatDate(o.request_date):"Pending"}</b></div><div className="recordCardField"><small>Supplier company</small><b>{o.supplier_company_name||"—"}</b></div><div className="recordCardField"><small>Invoice number</small><b>{o.invoice_number||"—"}</b></div><div className="recordCardField"><small>Total Cost</small><b>{o.invoice_cost==null?"Cost pending":(o.invoice_currency||"AED")+" "+Number(o.invoice_cost).toFixed(2)}</b></div></div>
             {o.notes&&<p className="recordCardNote">{o.notes}</p>}
             {section==="new-requests"&&(profile.role==="storekeeper"||profile.role==="admin")&&<div className="storeEditForm recordCardStoreEdit"><div className="storeEditHeading"><div><b>Request registration</b><small>Enter the manually generated request reference</small></div><span>NEW REQUEST</span></div>
               <section className="storeEditSection"><label>Request Number<input type="text" placeholder="Enter request number" value={storeEdits[o.id]?.request_number??""} onChange={e=>setStoreEdits(p=>({...p,[o.id]:{...(p[o.id]||{}),request_number:e.target.value}}))}/></label><label>Request Date<input type="date" value={storeEdits[o.id]?.request_date??""} onChange={e=>setStoreEdits(p=>({...p,[o.id]:{...(p[o.id]||{}),request_date:e.target.value}}))}/></label></section>
