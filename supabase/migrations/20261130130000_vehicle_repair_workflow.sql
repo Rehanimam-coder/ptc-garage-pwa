@@ -26,15 +26,12 @@ alter table public.vehicle_visits
 alter table public.vehicle_visits
   drop constraint if exists vehicle_visits_vehicle_status_check;
 
-alter table public.vehicle_visits
-  add constraint vehicle_visits_vehicle_status_check
-  check (vehicle_status in ('Check In Progress', 'Waiting for Parts', 'Work in Progress', 'Complete'));
 
 create table if not exists public.vehicle_status_history (
   id uuid primary key default gen_random_uuid(),
   vehicle_visit_id uuid not null references public.vehicle_visits(id) on delete cascade,
   site_id uuid not null references public.sites(id) on delete cascade,
-  vehicle_status text not null check (vehicle_status in ('Check In Progress', 'Waiting for Parts', 'Work in Progress', 'Complete')),
+  vehicle_status text not null,
   reason text,
   changed_by uuid references auth.users(id) on delete set null,
   changed_at timestamptz not null default now()
