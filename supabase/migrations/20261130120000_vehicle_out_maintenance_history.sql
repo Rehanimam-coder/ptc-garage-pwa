@@ -16,6 +16,7 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 declare
+  v_item record;
   v_worker jsonb;
   v_ordinal bigint;
   v_site_name text;
@@ -27,18 +28,21 @@ begin
     from public.sites s
    where s.id = new.site_id;
 
-  for v_worker, v_ordinal in
-    select item.value, item.ordinality
+  for v_item in
+    select item.value as worker, item.ordinality as ordinality
       from jsonb_array_elements(coalesce(new.work_details, '[]'::jsonb))
            with ordinality as item(value, ordinality)
   loop
+    v_worker := v_item.worker;
+    v_ordinal := v_item.ordinality;
+
     if nullif(trim(coalesce(v_worker ->> 'name', '')), '') is null
        or nullif(trim(coalesce(v_worker ->> 'work_done', '')), '') is null then
       continue;
     end if;
 
     v_ref_number := new.id::text || ':' || v_ordinal::text;
-    v_remark := concat_ws(E'\n',
+    v_remark := concat_ws(E'\\n',
       case when nullif(trim(coalesce(v_worker ->> 'designation', '')), '') is not null
         then 'Designation: ' || trim(v_worker ->> 'designation') end,
       case when nullif(trim(coalesce(new.final_work_description, '')), '') is not null
