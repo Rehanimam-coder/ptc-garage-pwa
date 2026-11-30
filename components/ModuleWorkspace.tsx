@@ -25,7 +25,7 @@ const configs: Record<string, Config> = {
   ]},
   "ptc-assets": { table:"ptc_assets", title:"PTC Asset Register", description:"Maintain the master register of PTC vehicles, trailers and equipment. Site assignment can be completed later.", fields:[
     {key:"ptc_id",label:"PTC ID",required:true},{key:"asset_name",label:"Vehicle / Equipment name",required:true},{key:"registration_number",label:"Registration number"},
-    {key:"manufacturer",label:"Manufacturer"},{key:"model_year",label:"Model year"},{key:"chassis_number",label:"Chassis number"},{key:"vehicle_category",label:"Vehicle category"},
+    {key:"fleet_category",label:"Fleet category",required:true},{key:"manufacturer",label:"Manufacturer"},{key:"model_year",label:"Model year"},{key:"chassis_number",label:"Chassis number"},{key:"vehicle_category",label:"Vehicle category (Heavy / Light / Machine)"},
     {key:"status",label:"Status",type:"select",options:["Active","Under Repair","Disposed"]},{key:"remarks",label:"Remarks",type:"textarea"}
   ]},
   "general-stores": { table:"general_store_items", title:"General Stores", description:"Manage stock levels, available quantities and reorder points across assigned sites.", storeAllowed:true, fields:[
