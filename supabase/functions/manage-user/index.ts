@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     if (!/^[a-z0-9._-]{3,32}$/.test(userId)) return Response.json({ error: "User ID must be 3–32 characters (letters, numbers, dot, underscore, hyphen)." }, { status: 400, headers: corsHeaders });
     if (fullName.length < 2 || fullName.length > 100) return Response.json({ error: "Enter a valid full name." }, { status: 400, headers: corsHeaders });
     if (password.length < 12) return Response.json({ error: "Password must contain at least 12 characters." }, { status: 400, headers: corsHeaders });
-    if (!["supervisor", "storekeeper"].includes(role)) return Response.json({ error: "Admin can create Supervisor or Store Keeper accounts only." }, { status: 400, headers: corsHeaders });
+    if (!["supervisor", "storekeeper", "manager"].includes(role)) return Response.json({ error: "Admin can create Supervisor, Store Keeper or Manager accounts only." }, { status: 400, headers: corsHeaders });
     if (role === "supervisor" && !siteId) return Response.json({ error: "Select a site for the Supervisor." }, { status: 400, headers: corsHeaders });
     if (role === "storekeeper" && siteId) return Response.json({ error: "Store Keeper accounts are not assigned to a single site." }, { status: 400, headers: corsHeaders });
 
