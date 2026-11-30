@@ -298,7 +298,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <div className="recordCardFields expanded">{logsFor(vehicle.id).map(log => <div className="recordCardField" key={log.id}><small>{formatDateTime(log.changed_at)}</small><b>{log.vehicle_status}{log.reason ? " · " + log.reason : ""}</b></div>)}</div>
       </details>
     </article>)}
-    {!loading && visibleVehicles.length === 0 && <div className="siteEmpty">{section === "vehicle-in" || section === "vehicle-out" ? "No matching vehicles found." : "No vehicle history records found."}</div>}
+    {!loading && visibleVehicles.length === 0 && (section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="siteEmpty">No vehicle history records found.</div>}
     {loading && <div className="siteEmpty">Loading vehicle records...</div>}
     <div className="siteFootnote">Vehicle IN/OUT timestamps are automatic. Repair time is calculated from Repair Start to Repair Completion; garage duration is calculated from IN to OUT. Existing historical records remain available.</div>
   </section>;
