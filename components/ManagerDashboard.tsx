@@ -131,7 +131,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   function downloadExcel() {
     const wb = XLSX.utils.book_new();
     const summary = [
-      ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", from, "Date To", to], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
+      ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", formatDate(from), "Date To", formatDate(to)], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
       ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Jobs", data.breakdowns.length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
