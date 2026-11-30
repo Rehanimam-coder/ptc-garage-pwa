@@ -1,5 +1,8 @@
--- Lock Store Keeper purchasing fields after Invoice Number and Total Cost are both saved.
--- Admin retains unrestricted correction access. Receipt-triggered status updates remain allowed.
+-- Enforce the approved parts workflow at the database layer.
+-- Supervisors may create requests and confirm receipts for their assigned site,
+-- but cannot directly edit purchasing/order fields. Receipt triggers may update status.
+-- Store Keeper purchasing lock remains unchanged; Admin retains correction access.
+
 create or replace function public.guard_parts_order_updates()
 returns trigger
 language plpgsql
@@ -46,6 +49,67 @@ begin
       new.purchased_by := auth.uid();
     end if;
   end if;
+
+  if public.current_app_role() = 'supervisor' then
+    if pg_trigger_depth() <= 1 then
+      if new is distinct from old then
+        raise exception 'Supervisors can create parts requests and confirm physical receipts; only Admin or Store Keeper can update purchasing details.';
+      end if;
+    elsif (to_jsonb(new) - 'status' - 'updated_at') is distinct from (to_jsonb(old) - 'status' - 'updated_at') then
+      raise exception 'Receipt processing may update only the parts order status.';
+    end if;
+  end if;
+
   return new;
+end;
+$function$;
+
+-- Reject over-receipts while preserving partial and completed status transitions.
+create or replace function public.sync_parts_order_receipt_status()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  target_order_id uuid;
+  ordered_qty numeric;
+  received_qty numeric;
+  invoice text;
+begin
+  if tg_op = 'DELETE' then
+    target_order_id := old.order_id;
+  else
+    target_order_id := new.order_id;
+  end if;
+
+  select quantity, invoice_number
+    into ordered_qty, invoice
+  from public.parts_orders
+  where id = target_order_id;
+
+  if ordered_qty is null then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
+  select coalesce(sum(quantity_received), 0)
+    into received_qty
+  from public.parts_receipts
+  where order_id = target_order_id;
+
+  if tg_op <> 'DELETE' and received_qty > ordered_qty then
+    raise exception 'Total received quantity (%) exceeds ordered quantity (%) for this parts order.', received_qty, ordered_qty;
+  end if;
+
+  update public.parts_orders
+  set status = case
+    when received_qty >= ordered_qty then 'received'
+    when received_qty > 0 then 'partially_received'
+    when invoice is not null and length(trim(invoice)) > 0 then 'purchased'
+    else 'ordered'
+  end
+  where id = target_order_id;
+
+  if tg_op = 'DELETE' then return old; else return new; end if;
 end;
 $function$;
