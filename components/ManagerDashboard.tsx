@@ -57,8 +57,9 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const results = [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, assetResult, storeResult];
     const failed = results.find((r: any) => r.error);
     if (failed) { setError("Some report data could not be loaded: " + failed.error.message); setLoading(false); return; }
-    const orderRows = orderResult.data || [];
-    const orderIds = new Set(orderRows.map((r: any) => r.id));
+    const allOrders = orderResult.data || [];
+    const orderRows = allOrders.filter((o: any) => (o.created_at >= start && o.created_at <= end) || (o.invoice_date >= from && o.invoice_date <= to));
+    const orderIds = new Set(allOrders.map((r: any) => r.id));
     const receiptRows = (receiptResult.data || []).filter((r: any) => orderIds.has(r.order_id));
     setSites((siteResult.data || []) as Site[]);
     setData({
@@ -80,7 +81,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const sitesSummary = useMemo(() => sites.map(site => {
     const vehicles = data.vehicles.filter(v => v.site_id === site.id);
     const orders = data.orders.filter(o => o.site_id === site.id);
-    return { site: site.name, vehicles: vehicles.length, breakdowns: vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).length, open: vehicles.filter(v => v.status === "IN").length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: orders.reduce((s, o) => s + Number(o.invoice_cost ?? o.total_cost ?? 0), 0) };
+    return { site: site.name, vehicles: vehicles.length, breakdowns: vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).length, open: data.openVehicles.filter(v => v.site_id === site.id).length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: orders.reduce((s, o) => s + Number(o.invoice_cost ?? o.total_cost ?? 0), 0) };
   }).filter(s => siteId === "all" || sites.find(x => x.name === s.site)?.id === siteId), [sites, data, siteId]);
 
   const visitRows = data.vehicles.map(v => ({
@@ -144,7 +145,8 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
 
   const metricCards = [
     { label: "Vehicle Entries", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
-    { label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown" },\n    { label: "Breakdown Jobs", value: data.breakdowns.length, icon: Wrench, note: "Workshop breakdown job records" },
+    { label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown" },
+    { label: "Breakdown Jobs", value: data.breakdowns.length, icon: Wrench, note: "Workshop breakdown job records" },
     { label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status" },
     { label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status" },
     { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
