@@ -6,7 +6,7 @@ import { formatDate, formatDateTime } from "@/lib/date-format";
 import MaintenanceHistory from "@/components/MaintenanceHistory";
 import GeneralStoreHistory from "@/components/GeneralStoreHistory";
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper"; site_id: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null };
 type Site = { id: string; name: string; is_active: boolean };
 type Field = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; options?: string[] };
 type Config = { table: string; title: string; description: string; fields: Field[]; adminOnly?: boolean; storeAllowed?: boolean };
