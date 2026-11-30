@@ -70,6 +70,13 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
+  if tg_op = 'UPDATE'
+     and (new.vehicle_status is distinct from old.vehicle_status
+          or new.open_reason is distinct from old.open_reason)
+     and public.current_app_role() is distinct from 'admin' then
+    raise exception 'Only Admin can update repair status.';
+  end if;
+
   if tg_op = 'INSERT'
      or new.vehicle_status is distinct from old.vehicle_status
      or new.open_reason is distinct from old.open_reason then
