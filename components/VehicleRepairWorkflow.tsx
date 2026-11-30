@@ -56,8 +56,9 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const siteName = (id: string) => sites.find(s => s.id === id)?.name || "—";
   const visibleVehicles = useMemo(() => {
     const rows = siteFilter ? vehicles.filter(v => v.site_id === siteFilter) : vehicles;
-    if (section === "vehicle-in") return rows.filter(v => v.status === "IN");
-    if (section === "vehicle-out") return rows.filter(v => v.status === "IN");
+    // Operational pages show only their IN / OUT forms.
+    // Every saved IN movement is listed in IN History; released vehicles appear in OUT History.
+    if (section === "vehicle-in" || section === "vehicle-out") return [];
     if (section === "vehicle-in-history") return rows;
     return rows.filter(v => v.status === "OUT");
   }, [vehicles, siteFilter, section]);
@@ -244,6 +245,14 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
             <div className="selectedVehicleWide"><small>Current open reason</small><strong>{selectedVehicle.open_reason || selectedVehicle.complaint}</strong></div>
           </div>
         </div>
+        {isAdmin && <div className="storeEditForm recordCardStoreEdit" style={{ marginTop: 16 }}>
+          <div className="storeEditHeading"><div><b>Update repair status</b><small>Each change is automatically added to status history.</small></div><span>ADMIN</span></div>
+          <div className="storeEditSection">
+            <label>Vehicle Status<input type="text" value={statusEdits[selectedVehicle.id]?.status ?? statusFor(selectedVehicle)} onChange={e => setStatusEdits(p => ({ ...p, [selectedVehicle.id]: { status: e.target.value, reason: p[selectedVehicle.id]?.reason ?? selectedVehicle.open_reason ?? "" } }))} placeholder="Type repair status manually" required /></label>
+            <label>Reason / Parts Required<input value={statusEdits[selectedVehicle.id]?.reason ?? selectedVehicle.open_reason ?? ""} onChange={e => setStatusEdits(p => ({ ...p, [selectedVehicle.id]: { status: p[selectedVehicle.id]?.status ?? statusFor(selectedVehicle), reason: e.target.value } }))} placeholder="Why is the vehicle still open?" /></label>
+            <button type="button" className="primaryBtn siteSave" disabled={saving || previewMode} onClick={() => updateVehicleStatus(selectedVehicle)}>Save Status</button>
+          </div>
+        </div>}
         <div className="siteFields">
           <label>Repair Start Date & Time<input type="datetime-local" value={repairStart} onChange={e => setRepairStart(e.target.value)} required /></label>
           <label>Repair Completion Date & Time<input type="datetime-local" value={repairComplete} onChange={e => setRepairComplete(e.target.value)} required /></label>
@@ -269,7 +278,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       </form>}
     </div>}
 
-    {section === "vehicle-out" && <div className="siteListHeader"><div><h3>Vehicles waiting in the garage</h3><p>Update the operational stage and the reason when work is not yet complete.</p></div><span className="siteCount">{vehicles.filter(v => v.status === "IN").length} Open</span></div>}
     {visibleVehicles.map(vehicle => <article className="recordCard" key={vehicle.id}>
       <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{vehicle.ptc_id || "No PTC ID"} · {siteName(vehicle.site_id)}</span><h3>{vehicle.vehicle_type}</h3><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
       <div className="recordCardFields">
@@ -278,14 +286,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <div className="recordCardField"><small>Garage duration</small><b>{vehicle.out_at ? formatDateTime(vehicle.out_at) : "Still in garage"}</b></div>
         <div className="recordCardField"><small>Open reason</small><b>{vehicle.open_reason || (vehicle.status === "IN" ? vehicle.complaint : "—")}</b></div>
       </div>
-      {vehicle.status === "IN" && isAdmin && <div className="storeEditForm recordCardStoreEdit">
-        <div className="storeEditHeading"><div><b>Update repair status</b><small>Each change is automatically added to status history.</small></div><span>WORKFLOW</span></div>
-        <div className="storeEditSection">
-          <label>Vehicle Status<input type="text" value={statusEdits[vehicle.id]?.status ?? statusFor(vehicle)} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: e.target.value, reason: p[vehicle.id]?.reason ?? vehicle.open_reason ?? "" } }))} placeholder="Type repair status manually" required /></label>
-          <label>Reason / Parts Required<input value={statusEdits[vehicle.id]?.reason ?? vehicle.open_reason ?? ""} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: p[vehicle.id]?.status ?? statusFor(vehicle), reason: e.target.value } }))} placeholder="Why is the vehicle still open?" /></label>
-          <button type="button" className="primaryBtn siteSave" disabled={saving || previewMode} onClick={() => updateVehicleStatus(vehicle)}>Save Status</button>
-        </div>
-      </div>}
       <details className="recordCardDetails"><summary>View complete details & status history <span>→</span></summary>
         <div className="recordCardFields expanded">
           <div className="recordCardField"><small>IN Remarks</small><b>{vehicle.in_remark || "—"}</b></div><div className="recordCardField"><small>Repair Start</small><b>{vehicle.repair_started_at ? formatDateTime(vehicle.repair_started_at) : "—"}</b></div>
