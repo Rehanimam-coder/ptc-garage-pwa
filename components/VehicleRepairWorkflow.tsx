@@ -32,6 +32,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [previewMode, setPreviewMode] = useState(true);
   const [siteFilter, setSiteFilter] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
@@ -87,11 +88,13 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     setLoading(false);
   }
 
+  useEffect(() => { setPreviewMode(window.location.hostname !== "ptc-garage.vercel.app"); }, []);
   useEffect(() => { if (!isAdmin) setSiteFilter(profile.site_id || ""); }, [profile.user_id, profile.role, profile.site_id]);
   useEffect(() => { void load(); }, [profile.user_id, section]);
 
   async function registerVehicleIn(e: FormEvent) {
     e.preventDefault();
+    if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
     if (!supabase) return;
     const actualSite = isAdmin ? siteFilter : profile.site_id;
     if (!actualSite) { setMessage("Please select a site before registering the vehicle."); return; }
@@ -121,6 +124,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   }
 
   async function updateVehicleStatus(vehicle: Visit) {
+    if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
     if (!supabase) return;
     const edit = statusEdits[vehicle.id] || { status: vehicle.vehicle_status || "Check In Progress", reason: vehicle.open_reason || "" };
     if (edit.status === "Waiting for Parts" && !edit.reason.trim()) {
@@ -155,6 +159,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
 
   async function releaseVehicle(e: FormEvent) {
     e.preventDefault();
+    if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
     if (!supabase || !selectedVehicle) return;
     if (!repairStart || !repairComplete || new Date(repairComplete) < new Date(repairStart)) {
       setMessage("Enter valid Repair Start and Completion date/time. Completion cannot be before repair start.");
@@ -210,6 +215,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <button className="refreshBtn" onClick={load}>Refresh</button>
       </div>
     </div>
+    {previewMode && <div className="siteFootnote" style={{marginBottom:16}}>PREVIEW MODE — read-only. Saving is disabled so test actions cannot change live company records.</div>}
     {message && <div className={message.toLowerCase().includes("successfully") || message.includes("confirmed.") ? "siteSuccess" : "siteError"}>{message}</div>}
 
     {section === "vehicle-in" && <div className="siteFormCard">
@@ -224,7 +230,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           {purpose === "Other" && <label>Other purpose<input value={otherPurpose} onChange={e => setOtherPurpose(e.target.value)} required /></label>}
           <label className="siteAddress">IN Remarks<input value={inRemarks} onChange={e => setInRemarks(e.target.value)} placeholder="Additional notes (optional)" /></label>
         </div>
-        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving..." : "Register Vehicle IN"}</button></div>
+        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving || previewMode}>{saving ? "Saving..." : "Register Vehicle IN"}</button></div>
       </form>
     </div>}
 
@@ -262,7 +268,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           <div className="siteFields"><label>Driver Name<input value={driverName} onChange={e => setDriverName(e.target.value)} required /></label><label className="siteAddress">OUT Remarks<input value={outRemarks} onChange={e => setOutRemarks(e.target.value)} placeholder="Final inspection / release remarks" /></label></div>
           <label className="siteFootnote" style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16 }}><input type="checkbox" checked={driverConfirmed} onChange={e => setDriverConfirmed(e.target.checked)} /> I confirm the vehicle has been handed over to the driver.</label>
         </div>
-        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving..." : "Confirm Vehicle OUT"}</button></div>
+        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving || previewMode}>{saving ? "Saving..." : "Confirm Vehicle OUT"}</button></div>
       </form>}
     </div>}
 
@@ -280,7 +286,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <div className="storeEditSection">
           <label>Vehicle Status<select value={statusEdits[vehicle.id]?.status || statusFor(vehicle)} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: e.target.value, reason: p[vehicle.id]?.reason ?? vehicle.open_reason ?? "" } }))}>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>
           <label>Reason / Parts Required<input value={statusEdits[vehicle.id]?.reason ?? vehicle.open_reason ?? ""} onChange={e => setStatusEdits(p => ({ ...p, [vehicle.id]: { status: p[vehicle.id]?.status ?? statusFor(vehicle), reason: e.target.value } }))} placeholder="Why is the vehicle still open?" /></label>
-          <button type="button" className="primaryBtn siteSave" disabled={saving} onClick={() => updateVehicleStatus(vehicle)}>Save Status</button>
+          <button type="button" className="primaryBtn siteSave" disabled={saving || previewMode} onClick={() => updateVehicleStatus(vehicle)}>Save Status</button>
         </div>
       </div>}
       <details className="recordCardDetails"><summary>View complete details & status history <span>→</span></summary>
