@@ -73,8 +73,13 @@ begin
   if tg_op = 'UPDATE'
      and (new.vehicle_status is distinct from old.vehicle_status
           or new.open_reason is distinct from old.open_reason)
-     and public.current_app_role() is distinct from 'admin' then
-    raise exception 'Only Admin can update repair status.';
+     and public.current_app_role() is distinct from 'admin'
+     and not (
+       public.current_app_role() = 'supervisor'
+       and new.vehicle_status is distinct from old.vehicle_status
+       and new.vehicle_status in ('Waiting for Parts', 'Work in Progress')
+     ) then
+    raise exception 'Only Admin can manually edit repair status. Supervisors may only trigger the standard parts workflow statuses.';
   end if;
 
   if tg_op = 'INSERT'
