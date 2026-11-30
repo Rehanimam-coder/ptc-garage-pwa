@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
+import ManagerDashboard from "@/components/ManagerDashboard";
 import ReferencePages from "@/components/ReferencePages";
 import ArabicTranslator from "@/components/ArabicTranslator";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History } from "lucide-react";
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper"; site_id: string | null; is_active: boolean };
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null; is_active: boolean };
 type Counts = { inGarage: number; openOrders: number; receivedToday: number; users: number };
 type Site = { id: string; name: string; code: string; address: string | null; is_active: boolean; created_at?: string };
 type WorkDetail = { name: string; designation: string; work_done: string };
@@ -93,7 +94,7 @@ export default function Home() {
   const [newUserId,setNewUserId]=useState("");
   const [newUserName,setNewUserName]=useState("");
   const [newUserPassword,setNewUserPassword]=useState("");
-  const [newUserRole,setNewUserRole]=useState<"supervisor"|"storekeeper">("supervisor");
+  const [newUserRole,setNewUserRole]=useState<"supervisor"|"storekeeper"|"manager">("supervisor");
   const [newUserSiteId,setNewUserSiteId]=useState("");
   const todayISO = new Date().toISOString().slice(0,10);
   const [reportFrom,setReportFrom]=useState(todayISO);
@@ -461,10 +462,11 @@ export default function Home() {
   }
 
   const storekeeperSections = new Set(["orders","new-requests","receipts","general-stores","parts-purchasing","notifications","my-profile","help-guide"]);
+  const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
   const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","ptc-assets","parts-order","orders","receipts","general-stores","help-guide"]);
-  const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "storekeeper" ? storekeeperSections.has(section) : supervisorSections.has(section));
+  const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "storekeeper" ? storekeeperSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
-    if (profile && !sectionAllowed) setSection(profile.role === "storekeeper" ? "orders" : profile.role === "supervisor" ? "vehicle-in" : "overview");
+    if (profile && !sectionAllowed) setSection(profile.role === "storekeeper" ? "orders" : profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : "overview");
   }, [profile, section, sectionAllowed]);
 
   if (checking) return <main className="loading"><div className="spinner"/><span>Loading PTC Garage...</span></main>;
@@ -492,7 +494,12 @@ export default function Home() {
   </main></ArabicTranslator>;
 
   const isStore = profile.role === "storekeeper";
-  const navGroups = isStore
+  const navGroups = profile.role === "manager"
+    ? [
+      {label:"OVERVIEW",items:[{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
+      {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
+    ]
+    : isStore
     ? [
       {label:"OVERVIEW",items:[{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"PARTS AND SERVICES",items:[{id:"orders",label:"Parts Orders",icon:Package},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Parts Received",icon:Boxes},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
@@ -509,7 +516,7 @@ export default function Home() {
       {label:"MAINTENANCE",items:[{id:"breakdown-dashboard",label:"Breakdown dashboard",icon:Gauge},{id:"breakdowns",label:"Breakdowns and jobs",icon:AlertTriangle},{id:"maintenance",label:"Preventive maintenance",icon:Wrench},{id:"maintenance-history",label:"Maintenance History",icon:History}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
       {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
-      {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
+      {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2},{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard}]},
       ...(profile.role==="admin" ? [
         {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit}]}
       ] : []),
@@ -608,6 +615,7 @@ export default function Home() {
           <VisitTable rows={breakdownVehicles.slice(0,12)}/>
         </section>}
         {(section==="breakdowns"||section==="maintenance")&&profile.role!=="storekeeper"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+        {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role!=="storekeeper"&&<section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">REPORT CENTRE</span><h1>Report Creation</h1><p>Generate vehicle activity reports for any date range.</p></div></div>
           <div className="siteFormCard reportFormCard"><div className="siteFormTitle"><div className="siteIcon"><FileBarChart2 size={20}/></div><div><h3>Choose report filters</h3><p>Reports use the vehicle IN date and respect your account permissions.</p></div></div>
@@ -696,15 +704,15 @@ export default function Home() {
           <div className="siteFootnote"><LockKeyhole size={15}/> Employee records are separate from login accounts. Creating, editing or deactivating a directory record does not create or disable a sign-in account.</div>
         </section>}
         {section==="users" && profile.role==="admin" && <section className="sitePage">
-          <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create Supervisor and Store Keeper accounts and control access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
+          <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create Supervisor, Store Keeper and read-only Manager accounts and control access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
           <div className="siteFormCard">
-            <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>Create a team account</h3><p>Supervisor must be assigned to one active site. Store Keeper can view parts records across all sites.</p></div></div>
+            <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>Create a team account</h3><p>Supervisor must be assigned to one active site. Store Keeper manages parts across sites. Manager can only view all-site reports and export Excel/PDF.</p></div></div>
             <form className="siteForm" onSubmit={createTeamUser}>
               <div className="siteFields">
                 <label>User ID<input value={newUserId} onChange={e=>setNewUserId(e.target.value)} placeholder="e.g. SUP001" minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" required/></label>
                 <label>Full name<input value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="Employee full name" minLength={2} maxLength={100} required/></label>
                 <label>Password<input type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="At least 12 characters" minLength={12} required autoComplete="new-password"/></label>
-                <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"storekeeper")}><option value="supervisor">Supervisor</option><option value="storekeeper">Store Keeper</option></select></label>
+                <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"storekeeper"|"manager")}><option value="supervisor">Supervisor</option><option value="storekeeper">Store Keeper</option><option value="manager">Manager (Read only)</option></select></label>
                 {newUserRole==="supervisor" && <label>Assigned site<select value={newUserSiteId} onChange={e=>setNewUserSiteId(e.target.value)} required><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
               </div>
               {userMessage && <div className={userMessage.includes("successfully")?"siteSuccess":"siteError"}>{userMessage}</div>}
@@ -712,7 +720,7 @@ export default function Home() {
             </form>
           </div>
           <div className="siteListHeader"><div><h3>Team accounts</h3><p>{teamUsers.filter(u=>u.is_active).length} active · {teamUsers.length} total accounts</p></div><span className="siteCount">{teamUsers.length} Users</span></div>
-          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":"Store Keeper"}</small></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):"All sites (parts only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div><div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
+          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="manager"?"Manager (Read only)":"Store Keeper"}</small></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="manager"?"All sites (reports only)":"All sites (parts only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div><div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> Passwords are not displayed after creation. Deactivated users are blocked at sign-in; existing records remain unchanged.</div>
         </section>}
         {section==="sites" && profile.role==="admin" && <section className="sitePage">
