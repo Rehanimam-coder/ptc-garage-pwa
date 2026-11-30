@@ -23,8 +23,9 @@ const configs: Record<string, Config> = {
     {key:"last_done_value",label:"Meter reading at last service",type:"number"},{key:"current_value",label:"Current meter reading",type:"number"},{key:"expected_due_date",label:"Next due date",type:"date"},
     {key:"responsible_person",label:"Assigned to"},{key:"status",label:"Status",type:"select",options:["Active","Paused","Completed"]},{key:"remarks",label:"Remarks",type:"textarea"}
   ]},
-  "ptc-assets": { table:"ptc_assets", title:"PTC Asset Register", description:"Maintain the register of PTC vehicles and equipment.", fields:[
-    {key:"ptc_id",label:"PTC ID / asset ID"},{key:"asset_name",label:"Asset name",required:true},{key:"asset_type",label:"Asset type"},{key:"serial_number",label:"Serial number"},{key:"make_model",label:"Make and model"},
+  "ptc-assets": { table:"ptc_assets", title:"PTC Asset Register", description:"Maintain the master register of PTC vehicles, trailers and equipment. Site assignment can be completed later.", fields:[
+    {key:"ptc_id",label:"PTC ID",required:true},{key:"asset_name",label:"Vehicle / Equipment name",required:true},{key:"registration_number",label:"Registration number"},
+    {key:"fleet_category",label:"Fleet category",required:true},{key:"manufacturer",label:"Manufacturer"},{key:"model_year",label:"Model year"},{key:"chassis_number",label:"Chassis number"},{key:"vehicle_category",label:"Vehicle category (Heavy / Light / Machine)"},
     {key:"status",label:"Status",type:"select",options:["Active","Under Repair","Disposed"]},{key:"remarks",label:"Remarks",type:"textarea"}
   ]},
   "general-stores": { table:"general_store_items", title:"General Stores", description:"Manage stock levels, available quantities and reorder points across assigned sites.", storeAllowed:true, fields:[
@@ -130,12 +131,13 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     const {data,error}=await supabase.from("notifications").select("*").order("created_at",{ascending:false}).limit(200);
     if(error)setMessage("Could not load notifications: "+error.message);else setRows(data||[]);
   }
-  function startAdd(){if(!config)return;setEditing(null);setForm(empty(config.fields));setBreakdownMode("easy");setBreakdownSummary("");setBreakdownFaultType("Mechanical");setFormOpen(true);setMessage("");}
-  function startEdit(row:any){if(!config)return;setEditing(row);const values=Object.fromEntries(config.fields.map(f=>[f.key,row[f.key]==null?"":String(row[f.key]).slice(0,10)])) as Record<string,string>;if(section==="breakdowns"){const raw=String(row.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]||"";const fault=raw.match(/^Fault type:\s*(.*)$/m)?.[1]||"Mechanical";const description=raw.replace(/^Summary:\s*.*\n?/m,"").replace(/^Fault type:\s*.*\n?/m,"").trim();values.complaint=description;setBreakdownSummary(summary);setBreakdownFaultType(fault);}setForm(values);setBreakdownMode("advanced");setFormOpen(true);setMessage("");}
+  function startAdd(){if(!config)return;setEditing(null);if(isAdmin&&config.table==="ptc_assets")setSiteId("");setForm(empty(config.fields));setBreakdownMode("easy");setBreakdownSummary("");setBreakdownFaultType("Mechanical");setFormOpen(true);setMessage("");}
+  function startEdit(row:any){if(!config)return;setEditing(row);if(isAdmin)setSiteId(row.site_id||"");const values=Object.fromEntries(config.fields.map(f=>[f.key,row[f.key]==null?"":String(row[f.key]).slice(0,10)])) as Record<string,string>;if(section==="breakdowns"){const raw=String(row.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]||"";const fault=raw.match(/^Fault type:\s*(.*)$/m)?.[1]||"Mechanical";const description=raw.replace(/^Summary:\s*.*\n?/m,"").replace(/^Fault type:\s*.*\n?/m,"").trim();values.complaint=description;setBreakdownSummary(summary);setBreakdownFaultType(fault);}setForm(values);setBreakdownMode("advanced");setFormOpen(true);setMessage("");}
   async function save(e:React.FormEvent){
     e.preventDefault(); if(!supabase||!config)return;
     const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? siteId : profile.site_id;
-    if(config.table!=="tasks_projects" && !actualSite){setMessage("Select a site to continue. If no site is available, contact your administrator.");return;}
+    const siteRequired = config.table !== "tasks_projects" && !(config.table === "ptc_assets" && isAdmin);
+    if(siteRequired && !actualSite){setMessage("Select a site to continue. If no site is available, contact your administrator.");return;}
     const payload:any={};
     config.fields.forEach(f=>{const v=form[f.key]?.trim()||null;payload[f.key]=f.type==="number"?(v===null?null:Number(v)):v;});
     if(section==="breakdowns"){
@@ -182,7 +184,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
       {message&&<div className={message.includes("successfully")?"siteSuccess":"siteError"}>{message}</div>}
       {formOpen&&<div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon">＋</div><div><h3>{editing?"Update record":"Add new record"}</h3><p>Fields marked required must be completed.</p></div></div>
         <form className="siteForm" onSubmit={save}>
-          {(isAdmin||(profile.role==="storekeeper"&&config.table==="general_store_items"))&&<div className="siteFields"><label>Site<select required value={siteId} onChange={e=>setSiteId(e.target.value)}><option value="">Select site</option>{sites.filter(s=>s.is_active).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div>}
+          {(isAdmin||(profile.role==="storekeeper"&&config.table==="general_store_items"))&&<div className="siteFields"><label>{config.table==="ptc_assets"?"Site (optional — assign later)":"Site"}<select required={config.table!=="ptc_assets"} value={siteId} onChange={e=>setSiteId(e.target.value)}><option value="">{config.table==="ptc_assets"?"Unassigned":"Select site"}</option>{sites.filter(s=>s.is_active).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div>}
           {section==="breakdowns"?<div className="breakdownReportForm">
             <div className="breakdownModeTabs" role="tablist" aria-label="Breakdown form mode">
               <button type="button" className={breakdownMode==="easy"?"active":""} onClick={()=>setBreakdownMode("easy")}>Quick entry <small>Basic details</small></button>
