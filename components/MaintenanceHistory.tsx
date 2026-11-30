@@ -92,7 +92,46 @@ export default function MaintenanceHistory({profile,sites}:{profile:Profile;site
   <div className="recordTabs"><button className={tab==="history"?"recordTab active":"recordTab"} onClick={()=>setTab("history")}><History size={16}/> History</button>{isAdmin&&<button className={tab==="imports"?"recordTab active":"recordTab"} onClick={()=>setTab("imports")}><FileSpreadsheet size={16}/> Import from Excel</button>}</div>
   {tab==="history"&&<><div className="maintenanceToolbar"><input value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Search by PTC ID, work description, site, mechanic or reference"/><select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All available sites</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><label className="dateFilter">From<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="dateFilter">To<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><select value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select><button className="secondaryBtn" onClick={exportHistory}><Download size={15}/> Export CSV</button></div>
    <div className="moduleStats"><article><small>Maintenance records</small><b>{filteredHistory.length}</b></article><article><small>Total maintenance cost</small><b>{filteredHistory.reduce((s,r)=>s+Number(r.price||0),0).toLocaleString(undefined,{maximumFractionDigits:2})}</b></article><article><small>Vehicles and PTC IDs</small><b>{new Set(filteredHistory.map(r=>r.ptc_id).filter(Boolean)).size}</b></article></div>
-   <div className="recordCardGrid">{visible.map(r=><article className="recordCard" key={r.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{r.maintenance_date?formatDate(r.maintenance_date+"T00:00:00"):"Date not available"} · {r.source_sheet||"Workbook"}</span><h3>{r.ptc_id||"PTC ID missing"} · {r.work_spare_parts}</h3><small>{siteName(r.site_id)} · {r.vehicle_number||"Vehicle not available"}</small></div><span className="recordStatus">History</span></div><div className="recordCardFields"><div className="recordCardField"><small>Unit / Quantity</small><b>{[r.unit,r.quantity].filter(Boolean).join(" / ")||"—"}</b></div><div className="recordCardField"><small>Price</small><b>{r.price===null?"—":Number(r.price).toLocaleString()}</b></div><div className="recordCardField"><small>Mechanic</small><b>{r.mechanic_name||"—"}</b></div><div className="recordCardField"><small>Reference number</small><b>{r.ref_number||"—"}</b></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Remark</small><b>{r.remark||"—"}</b></div><div className="recordCardField"><small>Source workbook</small><b>{r.source_file||"—"}</b></div></div></details></article>)}{visible.length===0&&<div className="siteEmpty">No maintenance history found for these filters.</div>}</div>
+   <div style={{display:"grid",gap:14,marginTop:18}}>
+    {visible.map((r:any,index:number)=><article key={r.id} style={{display:"grid",gridTemplateColumns:"minmax(105px,150px) minmax(0,1fr)",gap:18,background:"var(--card,#fff)",border:"1px solid #e5eaf0",borderRadius:16,padding:18,boxShadow:"0 3px 12px rgba(15,23,42,.04)"}}>
+      <div style={{borderRight:"1px solid #e8edf2",paddingRight:14}}>
+       <div style={{fontSize:12,fontWeight:700,color:"#64748b",letterSpacing:".04em",textTransform:"uppercase"}}>{r.maintenance_date?formatDate(r.maintenance_date+"T00:00:00"):"Date unavailable"}</div>
+       <div style={{marginTop:9,display:"inline-flex",alignItems:"center",gap:6,borderRadius:999,background:"#eef6ff",color:"#245b91",padding:"5px 9px",fontSize:11,fontWeight:700}}><History size={13}/> HISTORY</div>
+       <div style={{fontSize:11,color:"#64748b",marginTop:12,lineHeight:1.5}}>{r.source_sheet||"Imported record"}</div>
+      </div>
+      <div style={{minWidth:0}}>
+       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap"}}>
+        <div style={{minWidth:0}}>
+         <div style={{fontSize:11,fontWeight:800,color:"#087a46",letterSpacing:".08em"}}>{r.ptc_id||"PTC ID missing"}</div>
+         <h3 style={{fontSize:17,lineHeight:1.35,margin:"4px 0 5px",color:"var(--foreground,#172033)"}}>{r.work_spare_parts||"Maintenance work"}</h3>
+         <div style={{fontSize:12,color:"#64748b"}}>{siteName(r.site_id)} <span style={{padding:"0 5px"}}>·</span> {r.vehicle_number||"Vehicle number unavailable"}</div>
+        </div>
+        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+         {r.quantity!==null&&r.quantity!==""&&<span style={{fontSize:12,fontWeight:700,background:"#f1f5f9",padding:"6px 9px",borderRadius:8}}>{[r.quantity,r.unit].filter(Boolean).join(" ")}</span>}
+         {r.price!==null&&r.price!==""&&<span style={{fontSize:12,fontWeight:700,background:"#edf8f1",color:"#17643b",padding:"6px 9px",borderRadius:8}}>Cost: {Number(r.price).toLocaleString()}</span>}
+        </div>
+       </div>
+       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:10,marginTop:14}}>
+        <div style={{background:"#f8fafc",borderRadius:10,padding:"10px 12px"}}>
+         <div style={{fontSize:10,fontWeight:800,color:"#64748b",textTransform:"uppercase",letterSpacing:".06em"}}>Mechanic</div>
+         <div style={{fontSize:13,fontWeight:700,marginTop:4,color:"#1e293b"}}>{r.mechanic_name||"Not recorded"}</div>
+        </div>
+        <div style={{background:"#f8fafc",borderRadius:10,padding:"10px 12px"}}>
+         <div style={{fontSize:10,fontWeight:800,color:"#64748b",textTransform:"uppercase",letterSpacing:".06em"}}>Reference No.</div>
+         <div style={{fontSize:13,fontWeight:700,marginTop:4,color:"#1e293b"}}>{r.ref_number||"—"}</div>
+        </div>
+       </div>
+       <details style={{marginTop:12,borderTop:"1px solid #edf0f4",paddingTop:10}}>
+        <summary style={{cursor:"pointer",fontSize:12,fontWeight:700,color:"#087a46",listStyle:"none"}}>View full maintenance details <span style={{float:"right"}}>＋</span></summary>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginTop:12}}>
+         <div><div style={{fontSize:10,color:"#64748b",fontWeight:700,textTransform:"uppercase"}}>Remarks</div><div style={{fontSize:13,marginTop:3}}>{r.remark||"—"}</div></div>
+         <div><div style={{fontSize:10,color:"#64748b",fontWeight:700,textTransform:"uppercase"}}>Source workbook</div><div style={{fontSize:13,marginTop:3,overflowWrap:"anywhere"}}>{r.source_file||"—"}</div></div>
+        </div>
+       </details>
+      </div>
+     </article>)}
+    {visible.length===0&&<div className="siteEmpty">No maintenance history found for these filters.</div>}
+   </div>
    <div className="pager"><span>Showing {filteredHistory.length?((page-1)*PAGE_SIZE+1):0}–{Math.min(page*PAGE_SIZE,filteredHistory.length)} of {filteredHistory.length}</span><div><button className="secondaryBtn" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={15}/> Previous</button><button className="secondaryBtn" disabled={page>=pages} onClick={()=>setPage(p=>p+1)}>Next <ChevronRight size={15}/></button></div></div>
   </>}
   {tab==="imports"&&isAdmin&&<><div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><FileSpreadsheet size={20}/></div><div><h3>Maintenance workbook (.xlsx)</h3><p>Upload the approved workbook. The app stages the records first; nothing is imported until you select and confirm it.</p></div></div><div className="workbookUpload"><input type="file" accept=".xlsx,.xls" onChange={e=>setFile(e.target.files?.[0]||null)}/><button className="primaryBtn siteSave" disabled={!file||busy} onClick={stageWorkbook}>{busy?"Reading workbook...":"Upload and stage workbook"} <Upload size={16}/></button></div></div>
