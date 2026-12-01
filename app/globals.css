@@ -444,3 +444,9 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .fleetAssetPreviewInfo .wide,.fleetAssetPreviewInfo .identity{grid-column:1/-1}
 .fleetAssetPreviewInfo .identity{color:#087a46;text-align:center;margin-top:4px}
 @media(max-width:700px){.fleetAssetPreview{left:0;top:calc(100% + 8px);transform:translateY(5px);width:min(340px,calc(100vw - 40px))}.fleetAssetPreviewWrap:hover .fleetAssetPreview,.fleetAssetPreviewWrap:focus-within .fleetAssetPreview{transform:translateY(0)}}
+
+
+/* Vehicle movement cards: make PTC ID/site prominent and vehicle type secondary */
+.vehicleMovementCard .recordCardEyebrow{font-size:15px;line-height:1.35;letter-spacing:.02em}
+.vehicleMovementCard .recordCardTitle h3{font-size:14px;line-height:1.35}
+@media(max-width:600px){.vehicleMovementCard .recordCardEyebrow{font-size:14px}.vehicleMovementCard .recordCardTitle h3{font-size:13px}}
