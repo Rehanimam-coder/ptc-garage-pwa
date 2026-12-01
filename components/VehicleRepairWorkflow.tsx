@@ -207,7 +207,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           <label>Vehicle Type<input value={vehicleType} onChange={e => setVehicleNumber(e.target.value)} placeholder="e.g. Truck, Excavator, Pickup, Bus" required /></label>
           <label>Problem Description<input value={problem} onChange={e => setProblem(e.target.value)} placeholder="Describe the problem" required /></label>
           <label>Purpose of Visit<select value={purpose} onChange={e => { setPurpose(e.target.value); setOtherPurpose(""); }}><option value="">Select purpose</option>{purposes.map(p => <option key={p}>{p}</option>)}</select></label>
-          <label>Vehicle Status<select value={vehicleStatus} onChange={e => setVehicleStatus(e.target.value)}><option>Check in Progress</option><option>Waiting for Parts</option><option>Work in Progress</option><option>Completed</option></select></label>
+          <label>Vehicle Status<select value={vehicleStatus} onChange={e => setVehicleStatus(e.target.value)}><option>Check in Progress</option><option>Waiting for Parts</option><option>Work in Progress</option></select></label>
           {purpose === "Other" && <label>Other purpose<input value={otherPurpose} onChange={e => setOtherPurpose(e.target.value)} required /></label>}
           <label className="siteAddress">IN Remarks<input value={inRemarks} onChange={e => setInRemarks(e.target.value)} placeholder="Additional notes (optional)" /></label>
         </div>
