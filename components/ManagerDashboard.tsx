@@ -124,7 +124,6 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const order = data.allOrders.find(o => o.id === r.order_id);
     return { "Received Date/Time": r.received_at ? formatDateTime(r.received_at) : "", "Request Number": order?.request_number || "", "Site": order ? siteName(sites, order.site_id) : "", "Part": order?.part_name || "", "Quantity Received": r.quantity_received || "", "Remarks": r.remarks || "" };
   });
-  const breakdownRows = data.breakdowns.map(b => ({ "Date": b.created_at ? formatDateTime(b.created_at) : "", "Site": siteName(sites, b.site_id), "PTC ID": b.ptc_id || "", "Vehicle": b.vehicle_type || "", "Problem": b.complaint || "", "Priority": b.priority || "", "Status": b.status || "", "Assigned To": b.assigned_to || "", "Started": b.started_at ? formatDate(b.started_at) : "", "Completed": b.completed_at ? formatDate(b.completed_at) : "", "Repair Duration": b.started_at && b.completed_at ? durationBetween(b.started_at, b.completed_at) : b.started_at ? "In progress" : "—", "Remarks": b.remarks || "" }));
   const allBreakdownVisits = [...new Map([...data.vehicles, ...data.openVehicles].filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).map(v => [v.id, v])).values()];
   const breakdownDailyRows = Array.from({ length: Math.max(0, Math.round((new Date(to + "T00:00:00").getTime() - new Date(from + "T00:00:00").getTime()) / 86400000) + 1) }, (_, i) => {
     const date = new Date(from + "T00:00:00"); date.setDate(date.getDate() + i); const key = date.toLocaleDateString("en-CA");
@@ -139,7 +138,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
-    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Jobs", breakdownRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
+    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
     ["PTC Assets", assetRows], ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
@@ -147,7 +146,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const wb = XLSX.utils.book_new();
     const summary = [
       ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", formatDate(from), "Date To", formatDate(to)], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
-      ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Jobs", data.breakdowns.length],
+      ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
@@ -166,7 +165,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
         (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
     };
     const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Maintenance Manager</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
-      "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + breakdownVisits.length + " | Breakdown Jobs: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
+      "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + breakdownVisits.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
       exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</body></html>";
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
   }
@@ -174,7 +173,6 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const metricCards = [
     { label: "Vehicle Entries", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
     { label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown" },
-    { label: "Breakdown Jobs", value: data.breakdowns.length, icon: Wrench, note: "Workshop breakdown job records" },
     { label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status" },
     { label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status" },
     { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
@@ -229,7 +227,6 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
-    {sectionTable("Breakdown Jobs", breakdownRows, "No breakdown job records found for this period.")}
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
     {sectionTable("Mechanic & Maintenance History", historyRows, "No maintenance history found for this period.")}
