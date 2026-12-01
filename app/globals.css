@@ -507,3 +507,34 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .managerMetricCard:hover b{color:#9a6b12!important}
 @media(hover:none){.managerMetricCard:hover{transform:none;box-shadow:none!important;filter:none}}
 @media(prefers-reduced-motion:reduce){.managerMetricCard{transition:none;will-change:auto}.managerMetricCard:hover{transform:none}}
+
+
+/* Consistent premium hover effect for record cards in Card View only. */
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard{
+  position:relative;
+  z-index:0;
+  transform:translateZ(0);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .25s ease,filter .25s ease;
+  will-change:transform;
+}
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover{
+  z-index:2;
+  transform:translateY(-7px) scale(1.025);
+  border-color:#c49a3a!important;
+  box-shadow:0 16px 32px rgba(35,55,80,.18),0 0 0 3px rgba(196,154,58,.12)!important;
+  filter:saturate(1.06);
+}
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover .recordCardTitle h3{
+  color:#9a6b12;
+}
+@media(hover:none){
+  .recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover{
+    transform:none;
+    box-shadow:inherit;
+    filter:none;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .recordCardGrid:not(.recordCardGridCompact)>.recordCard{transition:none;will-change:auto}
+  .recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover{transform:none}
+}
