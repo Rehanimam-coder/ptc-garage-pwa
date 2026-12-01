@@ -106,8 +106,7 @@ begin
       status,
       started_at,
       source_vehicle_visit_id,
-      created_by,
-      remarks
+      created_by
     )
     values (
       new.site_id,
@@ -118,8 +117,7 @@ begin
       'Check in Progress',
       coalesce(new.in_at, now()),
       new.id,
-      coalesce(new.received_by, auth.uid()),
-      'Automatically created from Vehicle IN. Garage entry: ' || coalesce(new.in_at::text, '')
+      coalesce(new.received_by, auth.uid())
     )
     on conflict (source_vehicle_visit_id)
       where source_vehicle_visit_id is not null
@@ -146,8 +144,7 @@ insert into public.breakdown_jobs (
   started_at,
   completed_at,
   source_vehicle_visit_id,
-  created_by,
-  remarks
+  created_by
 )
 select
   v.site_id,
@@ -164,8 +161,7 @@ select
   case when v.status = 'OUT' or v.vehicle_status in ('Completed', 'Complete')
     then coalesce(v.repair_completed_at, v.out_at) else null end,
   v.id,
-  coalesce(v.received_by, v.released_by),
-  'Backfilled from existing Vehicle IN record. Garage entry: ' || coalesce(v.in_at::text, '')
+  coalesce(v.received_by, v.released_by)
 from public.vehicle_visits v
 where lower(coalesce(v.purpose_of_visit, '')) like '%breakdown%'
 on conflict (source_vehicle_visit_id)
