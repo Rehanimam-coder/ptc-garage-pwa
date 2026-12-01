@@ -155,7 +155,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       released_by: user?.id,
       out_remark: outRemarks.trim() || null,
       work_details: workers.map(w => ({ name: w.name.trim(), designation: w.designation.trim(), work_done: w.work_done.trim() })),
-      repair_completed_at: now,
+      repair_completed_at: selectedVehicle.repair_completed_at || now,
       parts_used: partsUsed.trim() || null,
       final_work_description: finalWork.trim(),
       work_completed_by: completedBy.trim(),
@@ -212,7 +212,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     {section === "vehicle-out" && <div className="siteFormCard">
       <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Repair Completion & Vehicle OUT</h3><p>Select a vehicle ready for release. Breakdown vehicles become available after Admin marks them Completed.</p></div></div>
       <div className="siteFields">
-        <label className="siteAddress">Select vehicle currently in garage<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
+        <label className="siteAddress">Select vehicle ready for Vehicle OUT<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
       </div>
       {selectedVehicle && <form className="siteForm" onSubmit={releaseVehicle}>
         <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle / breakdown details</b><span className="statusActive">{statusFor(selectedVehicle)}</span></div>
