@@ -12,9 +12,10 @@ type OvertimeRow = { id:string; employee_id:string; site_id:string|null; overtim
 type Draft = { work_date:string; employee_code:string; employee_name:string; employee_role:string; working_location:string; in_time:string; lunch_start:string; lunch_end:string; out_time:string; overtime:string; remarks:string };
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
 const monthNow=()=>today().slice(0,7);
-const monthRange=(month:string)=>{const [y,m]=month.split("-").map(Number);return {from:month+"-01",to:new Date(y,m,0).toISOString().slice(0,10),days:new Date(y,m,0).getDate()};};
+const monthRange=(month:string)=>{const [y,m]=month.split("-").map(Number);return {from:month+"-01",to:month+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"),days:new Date(y,m,0).getDate()};};
 const dayName=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("en-US",{weekday:"long"});
 const timeValue=(v:string|null|undefined)=>v?v.slice(0,5):"";
+const calcHours=(d:Draft)=>{if(!d.in_time||!d.out_time)return null;const mins=(v:string)=>{const [h,m]=v.split(":").map(Number);return h*60+m;};let span=mins(d.out_time)-mins(d.in_time);if(span<0)span+=1440;if(d.lunch_start&&d.lunch_end){let lunch=mins(d.lunch_end)-mins(d.lunch_start);if(lunch<0)lunch+=1440;span-=lunch;}return Math.max(0,span/60);};
 const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sites:Site[]}) {
@@ -137,7 +138,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
     const rows=monthDays.map(date=>{
       const d=getDraft(employee,date);const saved=recordMap.get(keyFor(employee.id,date));
       const ot=overtimeMap.get(keyFor(employee.id,date));
-      const h=saved?.working_hours;
+      const h=calcHours(d)??saved?.working_hours;
       return [d.employee_code,d.employee_name,d.employee_role,d.working_location,d.in_time,d.lunch_start,d.lunch_end,d.out_time,h,ot?.hours||d.overtime,dayName(d.work_date),d.work_date];
     });
     const header=["ID NO","Name","Role","Working Location","In","Lunch Start","Lunch End","Out","Hrs","OT","Day","Date"];
@@ -165,7 +166,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
         <div className="employeeSheetTabs" role="tablist">{visibleEmployees.map(emp=><button key={emp.id} role="tab" aria-selected={employee?.id===emp.id} className={employee?.id===emp.id?"active":""} onClick={()=>setActiveEmployee(emp.id)}><b>{emp.full_name}</b><small>{emp.employee_code||"No ID"}</small></button>)}</div>
         {employee&&<><div className="timesheetSummary"><div><small>EMPLOYEE</small><b>{employee.full_name}</b><span>{employee.employee_code} · {employee.designation||employee.department||"—"}</span></div><div><small>MONTHLY WORK HOURS</small><b>{totalHours.toFixed(2)}</b></div><div><small>OVERTIME HOURS</small><b>{totalOt.toFixed(2)}</b></div><button className="secondaryBtn" onClick={exportEmployee}><Download size={15}/> Export Excel CSV</button></div>
           <div className="timesheetTableWrap"><table className="siteTable employeeTimesheetTable"><thead><tr><th>ID NO</th><th>Name</th><th>Role</th><th>Working Location</th><th>In</th><th>Lunch</th><th>Lunch</th><th>Out</th><th>Hrs</th><th>OT</th><th>Day</th><th>Date</th><th>Save</th></tr></thead><tbody>
-            {monthDays.map(date=>{const draft=getDraft(employee,date);const saved=recordMap.get(keyFor(employee.id,date));const ot=overtimeMap.get(keyFor(employee.id,date));const hours=saved?.working_hours;const day=dayName(draft.work_date);return <tr key={date}>
+            {monthDays.map(date=>{const draft=getDraft(employee,date);const saved=recordMap.get(keyFor(employee.id,date));const ot=overtimeMap.get(keyFor(employee.id,date));const hours=calcHours(draft);const day=dayName(draft.work_date);return <tr key={date}>
               <td><input aria-label="ID number" value={draft.employee_code} onChange={e=>changeDraft(employee,date,"employee_code",e.target.value)}/></td>
               <td><input aria-label="Employee name" value={draft.employee_name} onChange={e=>changeDraft(employee,date,"employee_name",e.target.value)}/></td>
               <td><input aria-label="Role" value={draft.employee_role} onChange={e=>changeDraft(employee,date,"employee_role",e.target.value)}/></td>
