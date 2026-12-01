@@ -28,7 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install existing application dependencies
         run: npm install --no-audit --no-fund
@@ -38,6 +37,10 @@ jobs:
 
       - name: Add Cloudflare Workers configuration non-destructively
         run: npx --yes vinext init --platform=cloudflare --name=ptc-garage-cloudflare-preview --cdn-cache=none --data-cache=none --image-optimization=none
+
+      - name: Include generated Cloudflare types
+        run: |
+          node -e "const fs=require('fs'); const p='tsconfig.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.include=Array.from(new Set([...(c.include||[]),'.cloudflare/types/**/*.ts'])); fs.writeFileSync(p, JSON.stringify(c,null,2)+'\n');"
 
       - name: Build the Cloudflare preview
         run: npm run build:vinext
