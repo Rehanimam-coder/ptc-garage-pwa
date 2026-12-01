@@ -447,3 +447,35 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 
 /* Attendance and overtime workspace */
 .attendancePage{max-width:1320px}.attendanceTabs{display:flex;gap:9px;margin:0 0 18px}.attendanceFilters{grid-template-columns:repeat(3,minmax(0,1fr))}.attendanceTable{min-width:980px}.attendanceTable select,.attendanceRemark{min-width:125px;height:36px;border:1px solid #dce2e8;border-radius:7px;padding:0 9px;background:#fff;color:var(--ink);font-size:11px}.attendanceTable td{vertical-align:middle}.attendanceTable .iconAction:disabled{opacity:.5}@media(max-width:700px){.attendanceFilters{grid-template-columns:1fr}.attendanceTabs{flex-wrap:wrap}}
+
+/* Employee-wise monthly timesheet */
+.timesheetPage{max-width:100%;min-width:0}
+.timesheetToolbar{padding:15px 18px}
+.timesheetToolbar .attendanceFilters{grid-template-columns:minmax(180px,260px) minmax(220px,320px);align-items:end}
+.employeeSheetTabs{display:flex;gap:0;overflow-x:auto;white-space:nowrap;border-bottom:1px solid #cbd5df;margin:14px 0 0;background:#f3f5f6;scrollbar-width:thin}
+.employeeSheetTabs button{flex:0 0 auto;display:grid;gap:3px;min-width:112px;padding:11px 14px;border:1px solid #d7dee5;border-bottom:0;border-radius:8px 8px 0 0;background:#e9edf0;color:#536273;text-align:left;cursor:pointer}
+.employeeSheetTabs button b{font-size:12px}.employeeSheetTabs button small{font-size:10px;color:#788694}
+.employeeSheetTabs button.active{background:#fff;color:#087a46;border-color:#b8c9be;box-shadow:inset 0 3px #0a9c55}
+.timesheetSummary{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:14px 16px;background:#fff;border:1px solid #dfe6eb;border-top:0}
+.timesheetSummary>div{display:grid;gap:3px;min-width:100px}.timesheetSummary small{font-size:9px;letter-spacing:.07em;color:#7a8794;font-weight:800}.timesheetSummary b{font-size:18px;color:#18334b}.timesheetSummary span{font-size:10px;color:#718096}
+.timesheetSummary .secondaryBtn{margin-left:auto}
+.timesheetTableWrap{width:100%;overflow:auto;background:#fff;border:1px solid #d4dbe1;border-top:0}
+.employeeTimesheetTable{width:100%;min-width:1320px;border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px}
+.employeeTimesheetTable th{position:sticky;top:0;z-index:1;background:#eef2f4;color:#1f2937;text-align:center;white-space:nowrap;padding:9px 7px;border:1px solid #aeb8c1;font-weight:700}
+.employeeTimesheetTable td{padding:3px 4px;border:1px solid #c2cbd2;text-align:center;white-space:nowrap;height:35px}
+.employeeTimesheetTable td input{width:100%;min-width:70px;height:29px;border:1px solid transparent;border-radius:2px;background:transparent;color:#182a3b;text-align:center;padding:2px 4px;font:inherit}
+.employeeTimesheetTable td input:hover{border-color:#b9c8d4;background:#fbfdff}
+.employeeTimesheetTable td input:focus{outline:1px solid #0b8d50;border-color:#0b8d50;background:#fff}
+.employeeTimesheetTable td:nth-child(1) input{min-width:65px}
+.employeeTimesheetTable td:nth-child(2) input{min-width:125px}
+.employeeTimesheetTable td:nth-child(3) input{min-width:95px}
+.employeeTimesheetTable td:nth-child(4) input{min-width:105px}
+.employeeTimesheetTable td input[type=time]{min-width:92px}
+.employeeTimesheetTable td input[type=date]{min-width:125px}
+.employeeTimesheetTable .hoursCell{background:#f2f5f7;font-weight:800;color:#182b3e;min-width:52px}
+.employeeTimesheetTable .otCellInput{min-width:48px;max-width:62px;font-weight:700}
+.employeeTimesheetTable .fridayCell{background:#8bd34e;color:#173d12;font-weight:800}
+.timesheetSaveBtn{display:inline-grid;place-items:center;width:28px;height:27px;border:1px solid #b7d9c5;border-radius:5px;background:#edf8f1;color:#087a46;cursor:pointer}
+.timesheetSaveBtn:disabled{opacity:.45;cursor:wait}
+.timesheetHint{margin:8px 2px 0;color:#748294;font-size:11px}
+@media(max-width:760px){.timesheetToolbar .attendanceFilters{grid-template-columns:1fr}.timesheetSummary{gap:12px}.timesheetSummary .secondaryBtn{margin-left:0;width:100%}.employeeSheetTabs button{min-width:100px;padding:10px}}
