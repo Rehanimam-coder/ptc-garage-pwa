@@ -327,7 +327,7 @@ create or replace function public.require_completed_breakdown_before_vehicle_out
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if old.status = 'IN'
      and new.status = 'OUT'
@@ -342,7 +342,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists vehicle_visits_require_completed_breakdown_for_out on public.vehicle_visits;
 create trigger vehicle_visits_require_completed_breakdown_for_out
