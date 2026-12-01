@@ -18,6 +18,15 @@ const localToday = () => {
 };
 const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], assets: [], stores: [] };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
+const metricPalette = [
+  { bg: "#eff6ff", border: "#bfdbfe", accent: "#2563eb", iconBg: "#dbeafe" },
+  { bg: "#fff7ed", border: "#fed7aa", accent: "#ea580c", iconBg: "#ffedd5" },
+  { bg: "#f5f3ff", border: "#ddd6fe", accent: "#7c3aed", iconBg: "#ede9fe" },
+  { bg: "#ecfeff", border: "#a5f3fc", accent: "#0891b2", iconBg: "#cffafe" },
+  { bg: "#ecfdf5", border: "#a7f3d0", accent: "#059669", iconBg: "#d1fae5" },
+  { bg: "#fdf2f8", border: "#fbcfe8", accent: "#db2777", iconBg: "#fce7f3" },
+  { bg: "#fffbeb", border: "#fde68a", accent: "#d97706", iconBg: "#fef3c7" }
+];
 const label: React.CSSProperties = { display: "block", color: "#64748b", fontSize: 12, fontWeight: 700, marginBottom: 6 };
 const field: React.CSSProperties = { width: "100%", minHeight: 36, border: "1px solid #cbd5e1", borderRadius: 8, padding: "7px 9px", background: "#fff", color: "#0f172a" };
 const button: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 40, borderRadius: 10, border: "1px solid #cbd5e1", background: "#fff", color: "#17324d", padding: "9px 14px", fontWeight: 700, cursor: "pointer" };
@@ -172,25 +181,34 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     { label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values" }
   ];
 
-  const sectionTable = (title: string, rows: any[], empty: string) => (
-    <details style={{ ...panel, padding: 0, overflow: "hidden" }}>
-      <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", cursor: "pointer", listStyle: "none", background: "#fff" }}>
-        <span style={{ color: "#142c46", fontSize: 13, fontWeight: 800 }}>{title}</span>
-        <span style={{ color: "#64748b", fontSize: 11, whiteSpace: "nowrap" }}>{rows.length} records　⌄</span>
+  const sectionTable = (title: string, rows: any[], empty: string) => {
+    const sectionThemes = [
+      { bg: "#eff6ff", border: "#bfdbfe", text: "#1d4ed8" }, { bg: "#fff7ed", border: "#fed7aa", text: "#c2410c" },
+      { bg: "#f5f3ff", border: "#ddd6fe", text: "#6d28d9" }, { bg: "#ecfeff", border: "#a5f3fc", text: "#0e7490" },
+      { bg: "#ecfdf5", border: "#a7f3d0", text: "#047857" }, { bg: "#fdf2f8", border: "#fbcfe8", text: "#be185d" }
+    ];
+    const themeIndex = Math.abs(title.split("").reduce((n, ch) => n + ch.charCodeAt(0), 0)) % sectionThemes.length;
+    const theme = sectionThemes[themeIndex];
+    return (
+    <details style={{ ...panel, padding: 0, overflow: "hidden", borderColor: theme.border }}>
+      <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", cursor: "pointer", listStyle: "none", background: theme.bg }}>
+        <span style={{ color: theme.text, fontSize: 13, fontWeight: 800 }}>{title}</span>
+        <span style={{ color: theme.text, fontSize: 11, whiteSpace: "nowrap", fontWeight: 700 }}>{rows.length} records　⌄</span>
       </summary>
       <div style={{ padding: "0 12px 12px" }}>
         {rows.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: 11, minWidth: 700 }}><thead><tr>{Object.keys(rows[0]).map(k => <th key={k} style={{ textAlign: "left", padding: "8px 10px", background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead><tbody>{rows.slice(0, 40).map((row, i) => <tr key={i}>{Object.keys(rows[0]).map(k => <td key={k} style={{ padding: "8px 10px", borderBottom: "1px solid #edf1f5", verticalAlign: "middle", whiteSpace: "nowrap" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{rows.length > 40 && <p style={{ color: "#64748b", fontSize: 11 }}>Showing first 40 rows. Excel/PDF export includes all loaded rows.</p>}</div> : <p style={{ color: "#64748b", margin: 0, fontSize: 12 }}>{empty}</p>}
       </div>
     </details>
-  );
+    );
+  };
 
   return <main style={{ display: "grid", gap: 10 }}>
-    <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-      <div><span style={{ color: "#0f766e", fontSize: 11, fontWeight: 800, letterSpacing: 1.3 }}>HEAD OFFICE · REPORTING</span><h1 style={{ margin: "5px 0", color: "#142c46", fontSize: 23 }}>Manager Dashboard</h1><p style={{ margin: 0, color: "#64748b" }}>All-site daily operations, maintenance, parts and purchasing reports. Welcome, {profile.full_name}.</p></div>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#ecfdf5", color: "#047857", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
+    <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, padding: "17px 19px", borderRadius: 17, background: "linear-gradient(115deg,#e0f2fe 0%,#ede9fe 52%,#fce7f3 100%)", border: "1px solid #dbeafe", boxShadow: "0 5px 18px rgba(59,130,246,.08)" }}>
+      <div><span style={{ color: "#5b21b6", fontSize: 11, fontWeight: 800, letterSpacing: 1.3 }}>HEAD OFFICE · REPORTING</span><h1 style={{ margin: "5px 0", color: "#172554", fontSize: 23 }}>Manager Dashboard</h1><p style={{ margin: 0, color: "#475569" }}>All-site daily operations, maintenance, parts and purchasing reports. Welcome, {profile.full_name}.</p></div>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
     </header>
-    <section style={panel}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#142c46", fontWeight: 800 }}><CalendarDays size={18}/> Report Filters</div>
+    <section style={{ ...panel, background: "linear-gradient(135deg,#ffffff,#f0f9ff)", borderColor: "#bae6fd" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#075985", fontWeight: 800 }}><span style={{ display: "inline-flex", padding: 7, borderRadius: 9, background: "#dbeafe" }}><CalendarDays size={17}/></span> Report Filters</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         <label><span style={label}>From Date</span><input style={field} type="date" value={from} max={to} onChange={e => setFrom(e.target.value)}/></label>
         <label><span style={label}>To Date</span><input style={field} type="date" value={to} min={from} onChange={e => setTo(e.target.value)}/></label>
@@ -205,7 +223,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
     </section>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
-      {metricCards.map(item => { const Icon = item.icon; return <article key={item.label} style={{ ...panel, padding: 12 }}><div style={{ display: "flex", justifyContent: "space-between", color: "#64748b", fontSize: 11, fontWeight: 700 }}><span>{item.label}</span><Icon size={18}/></div><b style={{ display: "block", fontSize: 23, color: "#142c46", margin: "6px 0 3px" }}>{item.value}</b><small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small></article>; })}
+      {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; return <article key={item.label} style={{ ...panel, padding: 12, background: `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: theme.border, boxShadow: "0 4px 12px rgba(15,23,42,.045)" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: theme.accent, fontSize: 11, fontWeight: 800 }}><span>{item.label}</span><span style={{ display: "inline-flex", padding: 7, borderRadius: 10, background: theme.iconBg }}><Icon size={17}/></span></div><b style={{ display: "block", fontSize: 23, color: "#172554", margin: "6px 0 3px" }}>{item.value}</b><small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small></article>; })}
     </section>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
