@@ -64,6 +64,7 @@ begin
 end;
 $$;
 
+drop trigger if exists breakdown_jobs_status_timestamps on public.breakdown_jobs;
 drop trigger if exists breakdown_job_status_timestamps on public.breakdown_jobs;
 create trigger breakdown_job_status_timestamps
 before insert or update of status on public.breakdown_jobs
