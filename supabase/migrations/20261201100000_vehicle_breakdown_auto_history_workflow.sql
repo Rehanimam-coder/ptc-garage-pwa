@@ -309,6 +309,34 @@ on conflict (ref_number)
   where source_sheet = 'Vehicle Breakdown' and ref_number is not null
 do nothing;
 
+-- Enforce the same release rule in the database, not only in the Vehicle OUT dropdown.
+create or replace function public.require_completed_breakdown_before_vehicle_out()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if old.status = 'IN'
+     and new.status = 'OUT'
+     and lower(coalesce(new.purpose_of_visit, '')) like '%breakdown%'
+     and not exists (
+       select 1
+       from public.breakdown_jobs b
+       where b.source_vehicle_visit_id = new.id
+         and b.status = 'Completed'
+     ) then
+    raise exception 'Admin must mark this breakdown Completed before Vehicle OUT.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists vehicle_visits_require_completed_breakdown_for_out on public.vehicle_visits;
+create trigger vehicle_visits_require_completed_breakdown_for_out
+before update of status on public.vehicle_visits
+for each row
+execute function public.require_completed_breakdown_before_vehicle_out();
+
 -- At Vehicle OUT, update the existing breakdown history row instead of creating duplicates.
 -- Non-breakdown visits retain the previous per-mechanic Vehicle OUT history behavior.
 create or replace function public.record_vehicle_out_in_maintenance_history()
