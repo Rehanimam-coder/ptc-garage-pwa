@@ -123,7 +123,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     config.fields.forEach(f=>{if(section==="breakdowns"&&(f.key==="started_at"||f.key==="completed_at"))return;const v=form[f.key]?.trim()||null;payload[f.key]=f.type==="number"?(v===null?null:Number(v)):v;});
     if(section==="breakdowns"){
       const description=form.complaint?.trim()||"";
-      payload.complaint=[`Summary: ${breakdownSummary.trim()}`,`Fault type: ${breakdownFaultType}`,description].filter(Boolean).join("\n\n");
+      payload.complaint=[breakdownSummary.trim()?`Summary: ${breakdownSummary.trim()}`:"",breakdownFaultType!=="Mechanical"?`Fault type: ${breakdownFaultType}`:"",description].filter(Boolean).join("\n\n");
     }
     if(config.table==="ptc_assets" && assetImageFile){
       const ext=(assetImageFile.name.split(".").pop()||"jpg").toLowerCase();
@@ -195,7 +195,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
               <section className="breakdownFormPanel">
                 <div className="breakdownPanelHeading"><span className="breakdownStep">02</span><div><h4>Describe the issue</h4><p>Provide a clear summary of the problem for the workshop team.</p></div></div>
                 <div className="siteFields">
-                  <label>Problem summary<input value={breakdownSummary} required placeholder="Enter a brief problem summary" onChange={e=>setBreakdownSummary(e.target.value)}/></label>
+                  <label>Problem summary<input value={breakdownSummary} required={!editing} placeholder="Enter a brief problem summary" onChange={e=>setBreakdownSummary(e.target.value)}/></label>
                   <label>Fault type<select value={breakdownFaultType} onChange={e=>setBreakdownFaultType(e.target.value)}>{["Mechanical","Electrical","Tyre / wheel","Hydraulic","Engine","Body / exterior","Other"].map(x=><option key={x}>{x}</option>)}</select></label>
                   <label className="breakdownDescriptionField">Problem description<textarea value={form.complaint||""} required placeholder="Describe the symptoms, when they started and any warning signs." onChange={e=>setForm(p=>({...p,complaint:e.target.value}))}/></label>
                 </div>
