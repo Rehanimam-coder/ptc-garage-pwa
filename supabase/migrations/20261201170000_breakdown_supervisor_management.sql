@@ -74,38 +74,54 @@ returns trigger language plpgsql set search_path = public, pg_temp as $$
 declare
   v_done boolean;
 begin
-  if new.source_vehicle_visit_id is null then return new; end if;
   if TG_OP = 'UPDATE' and new.status is not distinct from old.status then return new; end if;
   v_done := new.status in ('Completed','Done');
 
-  update public.vehicle_visits
-  set vehicle_status = case when v_done then 'Completed' else new.status end,
-      vehicle_status_updated_at = now(),
-      open_reason = case when new.status = 'Waiting for Parts'
-        then nullif(trim(coalesce(new.remarks, '')), '') else open_reason end,
-      repair_started_at = case when new.status in ('Check in Progress','Work in Progress') or v_done
-        then coalesce(repair_started_at, new.started_at, now()) else repair_started_at end,
-      repair_completed_at = case when v_done
-        then coalesce(repair_completed_at, new.completed_at, now()) else repair_completed_at end
-  where id = new.source_vehicle_visit_id and status = 'IN';
+  if new.source_vehicle_visit_id is not null then
+    update public.vehicle_visits
+    set vehicle_status = case when v_done then 'Completed' else new.status end,
+        vehicle_status_updated_at = now(),
+        open_reason = case when new.status = 'Waiting for Parts'
+          then nullif(trim(coalesce(new.remarks, '')), '') else open_reason end,
+        repair_started_at = case when new.status in ('Check in Progress','Work in Progress') or v_done
+          then coalesce(repair_started_at, new.started_at, now()) else repair_started_at end,
+        repair_completed_at = case when v_done
+          then coalesce(repair_completed_at, new.completed_at, now()) else repair_completed_at end
+    where id = new.source_vehicle_visit_id and status = 'IN';
 
-  if v_done then
+    if v_done then
+      insert into public.maintenance_history (
+        maintenance_date, ptc_id, vehicle_number, site_id, source_site,
+        work_spare_parts, ref_number, remark, source_sheet, source_file,
+        created_by, vehicle_type, work_description
+      )
+      select
+        (coalesce(v.repair_completed_at, new.completed_at, now()) at time zone 'Asia/Dubai')::date,
+        v.ptc_id, v.vehicle_type, v.site_id, s.name, v.complaint,
+        'VEHICLE-BREAKDOWN:' || v.id::text,
+        concat_ws(' | ', 'Breakdown marked ' || new.status || '. Vehicle remains IN until Supervisor completes Vehicle OUT.',
+          'Original complaint: ' || coalesce(v.complaint, '—')),
+        'Vehicle Breakdown', 'PTC Garage App', coalesce(v.received_by, new.created_by),
+        v.vehicle_type, coalesce(nullif(v.final_work_description,''), v.complaint)
+      from public.vehicle_visits v
+      left join public.sites s on s.id = v.site_id
+      where v.id = new.source_vehicle_visit_id
+      on conflict (ref_number) where source_sheet = 'Vehicle Breakdown' and ref_number is not null do nothing;
+    end if;
+  elsif v_done then
     insert into public.maintenance_history (
       maintenance_date, ptc_id, vehicle_number, site_id, source_site,
       work_spare_parts, ref_number, remark, source_sheet, source_file,
       created_by, vehicle_type, work_description
     )
     select
-      (coalesce(v.repair_completed_at, new.completed_at, now()) at time zone 'Asia/Dubai')::date,
-      v.ptc_id, v.vehicle_type, v.site_id, s.name, v.complaint,
-      'VEHICLE-BREAKDOWN:' || v.id::text,
-      concat_ws(' | ', 'Breakdown marked ' || new.status || '. Vehicle remains IN until Supervisor completes Vehicle OUT.',
-        'Original complaint: ' || coalesce(v.complaint, '—')),
-      'Vehicle Breakdown', 'PTC Garage App', coalesce(v.received_by, new.created_by),
-      v.vehicle_type, coalesce(nullif(v.final_work_description,''), v.complaint)
-    from public.vehicle_visits v
-    left join public.sites s on s.id = v.site_id
-    where v.id = new.source_vehicle_visit_id
+      (coalesce(new.completed_at, now()) at time zone 'Asia/Dubai')::date,
+      new.ptc_id, new.vehicle_type, new.site_id, s.name, new.complaint,
+      'BREAKDOWN-JOB:' || new.id::text,
+      concat_ws(' | ', 'Standalone breakdown marked ' || new.status || '.', nullif(trim(new.remarks),'')),
+      'Vehicle Breakdown', 'PTC Garage App', new.created_by,
+      new.vehicle_type, new.complaint
+    from public.sites s where s.id = new.site_id
     on conflict (ref_number) where source_sheet = 'Vehicle Breakdown' and ref_number is not null do nothing;
   end if;
   return new;
