@@ -1,0 +1,49 @@
+name: PTC Garage Cloudflare preview
+
+on:
+  push:
+    branches:
+      - cloudflare-vinext-preview-20261201
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility-and-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Checkout isolated migration branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install existing application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check Next.js compatibility with vinext
+        run: npx --yes vinext check
+
+      - name: Add Cloudflare Workers configuration non-destructively
+        run: npx --yes vinext init --platform=cloudflare --name=ptc-garage-cloudflare-preview --cdn-cache=none --data-cache=none --image-optimization=none
+
+      - name: Build the Cloudflare preview
+        run: npm run build:vinext
+
+      - name: Deploy isolated Cloudflare preview (only when credentials are configured)
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && env.NEXT_PUBLIC_SUPABASE_URL != '' && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY != '' }}
+        run: |
+          npx --yes @vinext/cloudflare deploy --dry-run
+          npx --yes @vinext/cloudflare deploy
