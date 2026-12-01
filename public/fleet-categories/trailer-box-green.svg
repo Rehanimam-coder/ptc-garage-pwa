@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 288">
+<defs>
+ <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#62d84e"/><stop offset=".48" stop-color="#18a832"/><stop offset="1" stop-color="#087126"/></linearGradient>
+ <linearGradient id="front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9af078"/><stop offset="1" stop-color="#16852d"/></linearGradient>
+ <linearGradient id="rail" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b5ff88"/><stop offset="1" stop-color="#16802b"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#59636c"/><stop offset=".5" stop-color="#171e25"/><stop offset="1" stop-color="#69747d"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur stdDeviation="7"/></filter>
+</defs>
+<ellipse cx="245" cy="242" rx="205" ry="15" fill="#111827" opacity=".17" filter="url(#shadow)"/>
+<!-- open top, visible inner floor -->
+<path d="M70 76 L375 52 L430 82 L126 113 Z" fill="#155b25"/>
+<path d="M78 80 L374 59 L416 82 L125 105 Z" fill="#263b2a"/>
+<!-- front bulkhead -->
+<path d="M70 76 L125 105 L125 197 L70 165 Z" fill="url(#front)" stroke="#086b25" stroke-width="3"/>
+<path d="M70 76 L125 105 L125 116 L70 87 Z" fill="url(#rail)"/>
+<!-- long open-top sideboard -->
+<path d="M125 105 L416 82 L416 170 L125 197 Z" fill="url(#side)" stroke="#087126" stroke-width="3"/>
+<!-- side panels/ribs -->
+<g stroke="#087126" stroke-width="3" opacity=".9">
+ <path d="M157 103 L157 194 M190 100 L190 191 M223 97 L223 188 M256 94 L256 185 M289 92 L289 182 M322 89 L322 179 M355 86 L355 176 M388 84 L388 173"/>
+</g>
+<path d="M125 105 L416 82 L416 94 L125 117 Z" fill="url(#rail)"/>
+<path d="M125 185 L416 158 L416 170 L125 197 Z" fill="#086d27"/>
+<!-- rear gate -->
+<path d="M416 82 L448 101 L448 183 L416 170 Z" fill="#159432" stroke="#086b25" stroke-width="3"/>
+<path d="M416 82 L448 101 L448 112 L416 94 Z" fill="#a1f17a"/>
+<!-- chassis and drawbar -->
+<path d="M121 198 L419 173 L451 185 L150 213 Z" fill="url(#metal)"/>
+<path d="M110 204 L55 221 L42 216 L103 195 Z" fill="#252d35"/>
+<path d="M145 211 L425 187" stroke="#aeb8c0" stroke-width="4"/>
+<!-- axles -->
+<path d="M310 202 L310 222 M362 197 L362 218 M398 194 L398 215" stroke="#242b32" stroke-width="7"/>
+<!-- wheels -->
+<g>
+ <g transform="translate(305 220)"><ellipse rx="19" ry="25" fill="#15191d"/><ellipse rx="10" ry="15" fill="#77828b"/><ellipse rx="5" ry="8" fill="#d4dbe0"/></g>
+ <g transform="translate(355 216)"><ellipse rx="19" ry="25" fill="#15191d"/><ellipse rx="10" ry="15" fill="#77828b"/><ellipse rx="5" ry="8" fill="#d4dbe0"/></g>
+ <g transform="translate(405 211)"><ellipse rx="19" ry="25" fill="#15191d"/><ellipse rx="10" ry="15" fill="#77828b"/><ellipse rx="5" ry="8" fill="#d4dbe0"/></g>
+ <g transform="translate(120 222)"><ellipse rx="13" ry="18" fill="#171c20"/><ellipse rx="6" ry="10" fill="#87929b"/></g>
+</g>
+<path d="M136 214 L286 202" stroke="#d8e0e5" stroke-width="3" opacity=".7"/>
+</svg>
