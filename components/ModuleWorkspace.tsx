@@ -182,6 +182,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     const payload:any={};
     config.fields.forEach(f=>{if(section==="breakdowns"&&(f.key==="started_at"||f.key==="completed_at"))return;const v=form[f.key]?.trim()||null;payload[f.key]=f.type==="number"?(v===null?null:Number(v)):v;});
     if(section==="breakdowns"){
+       payload.vehicle_type=payload.vehicle_type||"Vehicle";
       const description=form.complaint?.trim()||"";
       payload.complaint=[breakdownSummary.trim()?`Summary: ${breakdownSummary.trim()}`:"",breakdownFaultType!=="Mechanical"?`Fault type: ${breakdownFaultType}`:"",description].filter(Boolean).join("\n\n");
     }
