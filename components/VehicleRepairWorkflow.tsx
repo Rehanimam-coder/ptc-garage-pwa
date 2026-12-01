@@ -6,12 +6,12 @@ import { formatDateTime } from "@/lib/date-format";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null };
 type Site = { id: string; name: string; is_active: boolean };
-type Worker = { name: string; designation: string; work_done: string };
+type Worker = { name: string; designation: string; work_done: string; unit: string; quantity: string; reference_number: string; remarks: string };
 type Visit = {
   id: string; site_id: string; ptc_id: string | null; vehicle_type: string; complaint: string;
   work_description: string | null; purpose_of_visit: string | null; status: "IN" | "OUT";
   in_at: string; out_at: string | null; in_remark: string | null; out_remark: string | null;
-  work_details: Worker[]; vehicle_status?: string; vehicle_status_updated_at?: string;
+  work_details: Worker[]; problem_category?: string | null; vehicle_status?: string; vehicle_status_updated_at?: string;
   open_reason?: string | null; repair_started_at?: string | null; repair_completed_at?: string | null;
   parts_used?: string | null; final_work_description?: string | null; work_completed_by?: string | null;
   driver_handover_confirmed?: boolean; driver_name?: string | null;
@@ -46,11 +46,13 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [vehicleType, setVehicleNumber] = useState("");
   const [problem, setProblem] = useState("");
   const [purpose, setPurpose] = useState("Breakdown");
+  const [problemCategory, setProblemCategory] = useState("Breakdown");
   const [vehicleStatus, setVehicleStatus] = useState("Check in Progress");
   const [otherPurpose, setOtherPurpose] = useState("");
   const [inRemarks, setInRemarks] = useState("");
   const [selectedId, setSelectedId] = useState("");
-  const [workers, setWorkers] = useState<Worker[]>([{ name: "", designation: "Mechanic", work_done: "" }]);
+  const emptyWorker: Worker = { name: "", designation: "Mechanic", work_done: "", unit: "", quantity: "", reference_number: "", remarks: "" };
+  const [workers, setWorkers] = useState<Worker[]>([{ ...emptyWorker }]);
   const [partsUsed, setPartsUsed] = useState("");
   const [finalWork, setFinalWork] = useState("");
   const [completedBy, setCompletedBy] = useState("");
@@ -117,6 +119,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       vehicle_type: vehicleType.trim(),
       complaint: problem.trim(),
       purpose_of_visit: purpose === "Other" ? "Other: " + otherPurpose.trim() : purpose,
+      problem_category: purpose.toLowerCase().includes("breakdown") ? problemCategory : null,
       in_remark: inRemarks.trim() || null,
       vehicle_status: vehicleStatus,
       received_by: user?.id
@@ -124,7 +127,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     if (error) setMessage("Could not register Vehicle IN: " + error.message);
     else {
       setMessage(`Vehicle IN registered successfully. Status: ${vehicleStatus}.`);
-      setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setOtherPurpose(""); setVehicleStatus("Check in Progress"); setInRemarks("");
+      setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setProblemCategory("Breakdown"); setOtherPurpose(""); setVehicleStatus("Check in Progress"); setInRemarks("");
       await load();
     }
     setSaving(false);
@@ -136,7 +139,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     setFinalWork(vehicle.final_work_description || vehicle.work_description || "");
     setCompletedBy(vehicle.work_completed_by || profile.full_name || "");
     setOutRemarks(vehicle.out_remark || "");
-    setWorkers(vehicle.work_details?.length ? vehicle.work_details : [{ name: "", designation: "Mechanic", work_done: "" }]);
+    setWorkers(vehicle.work_details?.length ? vehicle.work_details.map(w => ({ ...emptyWorker, ...w })) : [{ ...emptyWorker }]);
   }
 
   async function releaseVehicle(e: FormEvent) {
@@ -156,7 +159,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       out_at: now,
       released_by: user?.id,
       out_remark: outRemarks.trim() || null,
-      work_details: workers.map(w => ({ name: w.name.trim(), designation: w.designation.trim(), work_done: w.work_done.trim() })),
+      work_details: workers.map(w => ({ name: w.name.trim(), designation: w.designation.trim(), work_done: w.work_done.trim(), unit: w.unit.trim(), quantity: w.quantity.trim(), reference_number: w.reference_number.trim(), remarks: w.remarks.trim() })),
       repair_completed_at: selectedVehicle.repair_completed_at || now,
       parts_used: partsUsed.trim() || null,
       final_work_description: finalWork.trim(),
@@ -168,7 +171,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     if (error) setMessage("Could not register Vehicle OUT: " + error.message);
     else {
       setMessage("Vehicle OUT confirmed. Repair details and release remarks saved.");
-      setSelectedId(""); setWorkers([{ name: "", designation: "Mechanic", work_done: "" }]);
+      setSelectedId(""); setWorkers([{ ...emptyWorker }]);
       setPartsUsed(""); setFinalWork(""); setCompletedBy("");
       setOutRemarks("");
       await load();
@@ -207,7 +210,8 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           <label>Vehicle Type<input value={vehicleType} onChange={e => setVehicleNumber(e.target.value)} placeholder="e.g. Truck, Excavator, Pickup, Bus" required /></label>
           <label>Problem Description<input value={problem} onChange={e => setProblem(e.target.value)} placeholder="Describe the problem" required /></label>
           <label>Purpose of Visit<select value={purpose} onChange={e => { setPurpose(e.target.value); setOtherPurpose(""); }}><option value="">Select purpose</option>{purposes.map(p => <option key={p}>{p}</option>)}</select></label>
-          <label>Vehicle Status<select value={vehicleStatus} onChange={e => setVehicleStatus(e.target.value)}><option>Check in Progress</option><option>Waiting for Parts</option><option>Work in Progress</option></select></label>
+          {purpose.toLowerCase().includes("breakdown") && <label>Problem Category<select value={problemCategory} onChange={e => setProblemCategory(e.target.value)}><option>Breakdown</option><option>Minor Fault</option></select></label>}
+          {purpose.toLowerCase().includes("breakdown") && <label>Repair Progress<select value={vehicleStatus} onChange={e => setVehicleStatus(e.target.value)}><option>Check in Progress</option><option>Waiting for Parts</option><option>Work in Progress</option></select></label>}
           {purpose === "Other" && <label>Other purpose<input value={otherPurpose} onChange={e => setOtherPurpose(e.target.value)} required /></label>}
           <label className="siteAddress">IN Remarks<input value={inRemarks} onChange={e => setInRemarks(e.target.value)} placeholder="Additional notes (optional)" /></label>
         </div>
@@ -221,7 +225,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <label className="siteAddress">Select vehicle ready for Vehicle OUT<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
       </div>
       {selectedVehicle && <form className="siteForm" onSubmit={releaseVehicle}>
-        <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle / breakdown details</b><span className="statusActive">{statusFor(selectedVehicle)}</span></div>
+        <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle / visit details</b><span className="statusActive">{statusFor(selectedVehicle)}</span></div>
           <div className="selectedVehicleGrid">
             <div><small>PTC ID</small><strong>{selectedVehicle.ptc_id || "—"}</strong></div><div><small>Vehicle Type</small><strong>{selectedVehicle.vehicle_type}</strong></div><div><small>Site</small><strong>{siteName(selectedVehicle.site_id)}</strong></div>
             <div><small>Garage IN</small><strong>{formatDateTime(selectedVehicle.in_at)}</strong></div><div className="selectedVehicleWide"><small>Problem</small><strong>{selectedVehicle.complaint}</strong></div>
@@ -234,11 +238,17 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           <label>Work Completed By<input value={completedBy} onChange={e => setCompletedBy(e.target.value)} placeholder="Technician / responsible person" required /></label>
         </div>
         <div className="siteFormCard" style={{ marginTop: 18 }}>
-          <div className="workTeamHeading"><b>Mechanic / Technician details</b><button type="button" className="secondaryBtn" onClick={() => setWorkers(p => [...p, { name: "", designation: "Mechanic", work_done: "" }])}>+ Add mechanic</button></div>
+          <div className="workTeamHeading"><div><b>Work entries & mechanic details</b><p className="workEntryHint">Add one row for each work item. You can enter multiple mechanic names separated by commas.</p></div><button type="button" className="secondaryBtn" onClick={() => setWorkers(p => [...p, { ...emptyWorker }])}>+ Add work entry</button></div>
           {workers.map((worker, index) => <div className="workTeamRow" key={index}>
-            <label>Mechanic Name<input value={worker.name} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, name: e.target.value } : w))} required /></label>
+            <label>Mechanic Name(s)<input value={worker.name} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, name: e.target.value } : w))} placeholder="e.g. Shyed, Ranjan" required /></label>
             <label>Designation<input value={worker.designation} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, designation: e.target.value } : w))} required /></label>
             <label>Work Details<input value={worker.work_done} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, work_done: e.target.value } : w))} required /></label>
+            <div className="workEntryExtras">
+              <label>Unit<input value={worker.unit} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, unit: e.target.value } : w))} placeholder="Pcs / Litre / Set" /></label>
+              <label>Quantity<input type="number" min="0" step="any" value={worker.quantity} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, quantity: e.target.value } : w))} placeholder="Optional" /></label>
+              <label>Reference Number<input value={worker.reference_number} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, reference_number: e.target.value } : w))} placeholder="Optional" /></label>
+              <label>Work Remarks<input value={worker.remarks} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, remarks: e.target.value } : w))} placeholder="Optional" /></label>
+            </div>
             {workers.length > 1 && <button type="button" className="iconAction deactivate" onClick={() => setWorkers(p => p.filter((_, i) => i !== index))}>Remove</button>}
           </div>)}
         </div>
