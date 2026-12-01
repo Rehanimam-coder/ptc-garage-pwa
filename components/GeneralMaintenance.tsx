@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { CalendarDays, Plus, Trash2, Save, History } from "lucide-react";
 
@@ -11,6 +11,7 @@ const blankLine = (): WorkLine => ({ work: "", mechanic: "", unit: "Pcs", quanti
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
 
 export default function GeneralMaintenance({ profile, sites, onNavigate }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void }) {
+  const [assignedSiteName, setAssignedSiteName] = useState("");
   const [date, setDate] = useState(today());
   const [siteId, setSiteId] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
@@ -24,6 +25,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const isAdmin = profile.role === "admin";
   const activeSites = useMemo(() => sites.filter(s => s.is_active), [sites]);
   const selectedSite = sites.find(s => s.id === siteId);
+  useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
   const updateLine = (index: number, patch: Partial<WorkLine>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -40,7 +42,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         vehicle_number: vehicleType.trim(),
         vehicle_type: vehicleType.trim(),
         site_id: siteId,
-        source_site: selectedSite?.name || "",
+        source_site: selectedSite?.name || assignedSiteName || "",
         work_spare_parts: line.work.trim(),
         work_description: line.work.trim(),
         unit: line.unit.trim() || null,
@@ -71,7 +73,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
           <label>Maintenance Date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
-          {isAdmin ? <label>Site<select value={siteId} onChange={e=>setSiteId(e.target.value)} required><option value="">Select site</option>{activeSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label> : <label>Assigned Site<input value={selectedSite?.name || "Assigned site"} readOnly/></label>}
+          {isAdmin ? <label>Site<select value={siteId} onChange={e=>setSiteId(e.target.value)} required><option value="">Select site</option>{activeSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label> : <label>Assigned Site<input value={selectedSite?.name || assignedSiteName || "Assigned site"} readOnly/></label>}
           <label>PTC ID<input value={ptcId} onChange={e=>setPtcId(e.target.value)} placeholder="Enter PTC ID" required/></label>
           <label>Vehicle / Equipment Type<input value={vehicleType} onChange={e=>setVehicleType(e.target.value)} placeholder="e.g. Truck, Trailer, Excavator" required/></label>
           <label className="siteAddress">Overall Work Description<input value={overallWork} onChange={e=>setOverallWork(e.target.value)} placeholder="Optional summary of this maintenance visit"/></label>
