@@ -231,7 +231,7 @@ begin
       s.name,
       v.complaint,
       'VEHICLE-BREAKDOWN:' || v.id::text,
-      'Breakdown marked Completed by Admin. Vehicle remains IN until Supervisor completes Vehicle OUT.',
+      concat_ws(' | ', 'Breakdown marked Completed by Admin. Vehicle remains IN until Supervisor completes Vehicle OUT.', 'Original complaint: ' || coalesce(v.complaint, '—')),
       'Vehicle Breakdown',
       'PTC Garage App',
       coalesce(v.received_by, new.created_by),
@@ -349,6 +349,8 @@ begin
     v_remark := concat_ws(' | ',
       case when nullif(trim(coalesce(new.final_work_description, '')), '') is not null
         then 'Final work: ' || trim(new.final_work_description) end,
+      case when nullif(trim(coalesce(v_worker_descriptions, '')), '') is not null
+        then 'Mechanic work: ' || trim(v_worker_descriptions) end,
       case when nullif(trim(coalesce(new.parts_used, '')), '') is not null
         then 'Parts used: ' || trim(new.parts_used) end,
       case when nullif(trim(coalesce(new.work_completed_by, '')), '') is not null
@@ -361,6 +363,7 @@ begin
 
     update public.maintenance_history
        set mechanic_name = coalesce(nullif(v_mechanic_names, ''), mechanic_name),
+           work_spare_parts = coalesce(nullif(trim(coalesce(new.final_work_description, '')), ''), work_spare_parts),
            work_description = coalesce(
              nullif(trim(coalesce(new.final_work_description, '')), ''),
              nullif(v_worker_descriptions, ''),
