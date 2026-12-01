@@ -426,3 +426,21 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .recordCardStoreEdit .storeEditCostRow{gap:12px}
 .recordCardStoreEdit>.siteSave{grid-column:1/-1;justify-self:stretch;width:100%;height:44px;border-radius:10px;font-size:12px;letter-spacing:.1px}
 @media(max-width:700px){.recordCardStoreEdit{grid-template-columns:1fr;padding:12px}.storeEditHeading{align-items:flex-start;flex-direction:column}.recordCardStoreEdit .storeEditSection{grid-template-columns:1fr}.recordCardStoreEdit .storeEditSectionTitle,.recordCardStoreEdit .storeEditCostRow{grid-column:1}.recordCardStoreEdit>.siteSave{width:100%}}
+
+
+/* PTC Assets: visible fleet thumbnails and a single hover identity preview */
+.fleetAssetPreviewWrap{position:relative;display:inline-flex;vertical-align:middle;flex:0 0 auto;z-index:2;margin-right:10px}
+.fleetAssetThumb{display:flex;width:144px;height:106px;align-items:center;justify-content:center;overflow:hidden;border:1px solid #dce5ee;border-radius:13px;background:#fff;cursor:zoom-in}
+.fleetAssetThumb img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.fleetAssetSprite{display:block;width:100%;height:100%;background-repeat:no-repeat;background-size:400% 300%;background-color:#fff}
+.fleetAssetPreview{position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%) translateX(5px);display:flex;align-items:stretch;gap:12px;width:340px;min-height:220px;padding:12px;border:1px solid #dce5ee;border-radius:15px;background:#fff;box-shadow:0 14px 38px rgba(18,38,63,.2);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:100}
+.fleetAssetPreviewWrap:hover .fleetAssetPreview,.fleetAssetPreviewWrap:focus-within .fleetAssetPreview{opacity:1;visibility:visible;transform:translateY(-50%) translateX(0)}
+.fleetAssetPreviewPhoto{display:flex;flex:0 0 48%;min-width:0;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:#fff}
+.fleetAssetPreviewPhoto img{display:block;width:100%;height:100%;max-height:220px;object-fit:contain;object-position:center}
+.fleetAssetPreviewInfo{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:7px 10px;min-width:0;flex:1;color:#172b43;font-size:11px}
+.fleetAssetPreviewInfo>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fleetAssetPreviewInfo small{color:#718096;font-size:9px}
+.fleetAssetPreviewInfo strong{font-size:10px;overflow-wrap:anywhere}
+.fleetAssetPreviewInfo .wide,.fleetAssetPreviewInfo .identity{grid-column:1/-1}
+.fleetAssetPreviewInfo .identity{color:#087a46;text-align:center;margin-top:4px}
+@media(max-width:700px){.fleetAssetPreview{left:0;top:calc(100% + 8px);transform:translateY(5px);width:min(340px,calc(100vw - 40px))}.fleetAssetPreviewWrap:hover .fleetAssetPreview,.fleetAssetPreviewWrap:focus-within .fleetAssetPreview{transform:translateY(0)}}
