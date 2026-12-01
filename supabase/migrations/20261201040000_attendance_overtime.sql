@@ -56,7 +56,7 @@ with check (
         where e.id=employee_attendance.employee_id
           and e.site_id=public.current_app_site_id()
           and coalesce(e.department,'') not ilike '%preventive maintenance%'
-          and e.employment_status='Active'
+          and e.employment_status in ('Active','On Leave')
       )
     )
   )
