@@ -13,7 +13,7 @@ type Field = { key: string; label: string; type?: "text" | "number" | "date" | "
 type Config = { table: string; title: string; description: string; fields: Field[]; adminOnly?: boolean; storeAllowed?: boolean };
 
 const configs: Record<string, Config> = {
-  breakdowns: { table: "breakdown_jobs", title: "Breakdown Management", description: "Record workshop issues, assign responsibility and track repair progress.", fields: [
+  breakdowns: { table: "breakdown_jobs", title: "Breakdown Details", description: "Enter and update breakdown information received from the WhatsApp group.", fields: [
     {key:"ptc_id",label:"PTC ID"},{key:"vehicle_type",label:"Vehicle or equipment"},{key:"problem_category",label:"Problem category",type:"select",options:["Breakdown","Minor Fault"],required:true},{key:"complaint",label:"Problem description",type:"textarea",required:true},
     {key:"priority",label:"Priority",type:"select",options:["Low","Normal","High","Urgent"],required:true},{key:"status",label:"Vehicle status",type:"select",options:["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"],required:true},
     {key:"assigned_to",label:"Assigned to"},{key:"started_at",label:"Work started",type:"date"},{key:"completed_at",label:"Completed date",type:"date"},{key:"remarks",label:"Remarks",type:"textarea"}
@@ -59,22 +59,22 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
   const label=(r:any)=>String(r.status||"Open");
   return <div className="breakdownBoard">
-    <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><h2>Breakdown job tracker</h2><p>Follow every vehicle from breakdown entry through repair completion and Vehicle OUT.</p></div><div className="breakdownBoardLive"><i/> Live job register</div></div>
+    <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><h2>Breakdown Details</h2><p>Update vehicle breakdown information from WhatsApp group reports.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
     <div className="breakdownKpis">
-      <div className="breakdownKpi"><span>Total jobs</span><strong>{rows.length}</strong><small>All recorded breakdowns</small></div>
+      <div className="breakdownKpi"><span>Total breakdowns</span><strong>{rows.length}</strong><small>All reported vehicles</small></div>
       <div className="breakdownKpi"><span>Active jobs</span><strong>{active}</strong><small>Vehicles still under attention</small></div>
       <div className="breakdownKpi"><span>Waiting for parts</span><strong>{waiting}</strong><small>Parts required before repair</small></div>
       <div className="breakdownKpi"><span>In progress</span><strong>{checking}</strong><small>Inspection or repair underway</small></div>
       <div className="breakdownKpi"><span>Completed</span><strong>{completed}</strong><small>Ready for Vehicle OUT process</small></div>
     </div>
     <div className="breakdownBoardToolbar">
-      <input aria-label="Search breakdown jobs" placeholder="Search PTC ID, vehicle, site or problem..." value={search} onChange={e=>setSearch(e.target.value)}/>
-      <select aria-label="Filter breakdown jobs" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
-        <option value="all">All jobs</option><option value="open">Active jobs</option>{Array.from(new Set(rows.map(r=>String(r.status||"").trim()).filter(Boolean))).sort().map(v=><option key={v} value={v}>{v}</option>)}
+      <input aria-label="Search breakdown details" placeholder="Search PTC ID, vehicle, site or problem..." value={search} onChange={e=>setSearch(e.target.value)}/>
+      <select aria-label="Filter breakdown details" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+        <option value="all">All breakdowns</option><option value="open">Active jobs</option>{Array.from(new Set(rows.map(r=>String(r.status||"").trim()).filter(Boolean))).sort().map(v=><option key={v} value={v}>{v}</option>)}
       </select>
-      <span>{filtered.length} job{filtered.length===1?"":"s"} shown</span>
+      <span>{filtered.length} breakdown{filtered.length===1?"":"s"} shown</span>
     </div>
-    {loading?<div className="breakdownEmpty">Loading breakdown jobs...</div>:filtered.length===0?<div className="breakdownEmpty"><b>{rows.length?"No matching jobs":"No breakdown jobs yet"}</b><span>{rows.length?"Try another search or status filter.":"Vehicles marked Breakdown during Vehicle IN will appear here automatically."}</span></div>:
+    {loading?<div className="breakdownEmpty">Loading breakdown jobs...</div>:filtered.length===0?<div className="breakdownEmpty"><b>{rows.length?"No matching jobs":"No breakdown details yet"}</b><span>{rows.length?"Try another search or status filter.":"Add a breakdown here when a WhatsApp group update is received."}</span></div>:
       <div className="breakdownJobList">{filtered.map(row=>{const idx=stageIndex(label(row));const linked=Boolean(row.source_vehicle_visit_id);const done=idx===3;return <article className="breakdownJob" key={row.id}>
         <div className="breakdownJobTop"><div className="breakdownVehicleIdentity"><span className="breakdownPtc">{row.ptc_id||"PTC ID not recorded"}</span><h3>{row.vehicle_type||"Vehicle / equipment"}</h3><small>{siteName(row.site_id)} · {row.problem_category||"Breakdown"}{row.priority?" · "+row.priority+" priority":""}</small></div><span className={"breakdownStatus "+(done?"isDone":/waiting/i.test(label(row))?"isWaiting":"isActive")}>{label(row)}</span></div>
         <div className="breakdownIssue"><span>REPORTED PROBLEM</span><p>{issue(row)}</p></div>
@@ -83,7 +83,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
           {canManage?<div className="breakdownAdminActions"><label className="breakdownStatusControl"><span>Update status</span><select aria-label={"Update status for "+(row.ptc_id||"breakdown job")} value={pendingStatuses[row.id]??label(row)} onChange={e=>setPendingStatuses(p=>({...p,[row.id]:e.target.value}))}><option>Detecting the issue</option><option>Check in Progress</option><option>Work in Progress</option><option>Waiting for Parts</option><option>Parts Received</option><option>Sent service center</option><option>Send outside garage</option><option>Need to send service center</option><option>Under Investigation</option><option>Completed</option></select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingStatuses[row.id]??label(row))===label(row))} onClick={()=>onStatusUpdate(row,pendingStatuses[row.id]??label(row))}>{statusSaving?"Saving...":"Save status"}</button><button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onEdit(row)}>Edit details</button></div>:<span className="breakdownReadOnly">Update from WhatsApp information</span>}
         </div>
       </article>})}</div>}
-    <div className="breakdownWorkflowNote"><b>Next step after completion</b><span>Admin or Supervisor updates progress from WhatsApp messages. Completed jobs automatically create or sync Maintenance History; Vehicle OUT remains a separate step for linked vehicles.</span></div>
+    <div className="breakdownWorkflowNote"><b>Simple workflow</b><span>Admin or Supervisor enters WhatsApp updates here. Completed status automatically syncs with Maintenance History; Vehicle OUT remains a separate step for linked vehicles.</span></div>
   </div>;
 }
 
