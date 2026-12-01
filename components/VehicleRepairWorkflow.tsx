@@ -123,7 +123,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     });
     if (error) setMessage("Could not register Vehicle IN: " + error.message);
     else {
-      setMessage("Vehicle IN registered successfully. Status: ${vehicleStatus}.");
+      setMessage(`Vehicle IN registered successfully. Status: ${vehicleStatus}.`);
       setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setOtherPurpose(""); setVehicleStatus("Check in Progress"); setInRemarks("");
       await load();
     }
