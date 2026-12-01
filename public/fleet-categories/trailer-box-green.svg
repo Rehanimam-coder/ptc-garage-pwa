@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Green 3D box-side cargo trailer">
+<defs>
+ <linearGradient id="side" x1="0" y1="0" x2="0.15" y2="1"><stop offset="0" stop-color="#42d66d"/><stop offset=".48" stop-color="#14a947"/><stop offset="1" stop-color="#087b35"/></linearGradient>
+ <linearGradient id="front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#76f08d"/><stop offset="1" stop-color="#0b8c3d"/></linearGradient>
+ <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9af6a8"/><stop offset="1" stop-color="#24b953"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#64748b"/><stop offset=".45" stop-color="#263548"/><stop offset="1" stop-color="#111827"/></linearGradient>
+ <radialGradient id="tire"><stop offset="0" stop-color="#64748b"/><stop offset=".28" stop-color="#293443"/><stop offset=".72" stop-color="#111827"/><stop offset="1" stop-color="#05080d"/></radialGradient>
+ <filter id="shadow" x="-20%" y="-30%" width="150%" height="170%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<ellipse cx="330" cy="303" rx="260" ry="20" fill="#0f172a" opacity=".17" filter="url(#shadow)"/>
+<!-- chassis and front drawbar -->
+<path d="M70 260 L520 260 L598 280 L155 286 Z" fill="url(#metal)"/>
+<path d="M64 263 L151 281 L151 289 L57 270 Z" fill="#334155"/>
+<path d="M520 260 L600 277 L600 286 L520 271 Z" fill="#111827"/>
+<!-- cargo box: visible front and long side -->
+<path d="M112 96 L178 61 L574 92 L505 132 Z" fill="url(#top)" stroke="#087b35" stroke-width="3"/>
+<path d="M112 96 L505 132 L505 253 L112 219 Z" fill="url(#side)" stroke="#087b35" stroke-width="4"/>
+<path d="M505 132 L574 92 L574 216 L505 253 Z" fill="url(#front)" stroke="#087b35" stroke-width="4"/>
+<!-- top rim and box ribs -->
+<path d="M112 96 L505 132 L574 92" fill="none" stroke="#d0ffd5" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+<path d="M127 113 L127 220 M164 116 L164 223 M201 119 L201 226 M238 122 L238 229 M275 126 L275 232 M312 129 L312 235 M349 132 L349 238 M386 135 L386 241 M423 138 L423 244 M460 141 L460 247" stroke="#087b35" stroke-width="4" opacity=".72"/>
+<path d="M505 132 L505 253 M523 121 L523 246 M541 110 L541 235 M558 100 L558 225" stroke="#087b35" stroke-width="3" opacity=".7"/>
+<path d="M112 219 L505 253 L574 216" fill="none" stroke="#075d2b" stroke-width="5"/>
+<!-- lower side rails -->
+<path d="M111 226 L505 260 L505 271 L111 237 Z" fill="#075d2b"/>
+<path d="M128 237 L495 268" stroke="#a7f3b6" stroke-width="3" opacity=".55"/>
+<!-- wheels -->
+<g>
+ <ellipse cx="342" cy="279" rx="29" ry="35" fill="#080d14"/>
+ <ellipse cx="342" cy="279" rx="20" ry="25" fill="url(#tire)"/>
+ <ellipse cx="342" cy="279" rx="10" ry="13" fill="#9ca3af"/>
+ <ellipse cx="342" cy="279" rx="4" ry="5" fill="#e5e7eb"/>
+ <ellipse cx="405" cy="282" rx="29" ry="35" fill="#080d14"/>
+ <ellipse cx="405" cy="282" rx="20" ry="25" fill="url(#tire)"/>
+ <ellipse cx="405" cy="282" rx="10" ry="13" fill="#9ca3af"/>
+ <ellipse cx="405" cy="282" rx="4" ry="5" fill="#e5e7eb"/>
+ <ellipse cx="468" cy="285" rx="29" ry="35" fill="#080d14"/>
+ <ellipse cx="468" cy="285" rx="20" ry="25" fill="url(#tire)"/>
+ <ellipse cx="468" cy="285" rx="10" ry="13" fill="#9ca3af"/>
+ <ellipse cx="468" cy="285" rx="4" ry="5" fill="#e5e7eb"/>
+</g>
+<!-- mudguards, suspension and highlights -->
+<path d="M305 257 Q342 224 379 260 M368 260 Q405 226 442 263 M431 264 Q468 230 505 267" fill="none" stroke="#263548" stroke-width="8"/>
+<path d="M325 256 L325 269 M389 259 L389 272 M452 263 L452 275" stroke="#9ca3af" stroke-width="4"/>
+<path d="M117 105 L495 140" stroke="#c7ffd0" stroke-width="3" opacity=".6"/>
+<path d="M520 145 L560 122" stroke="#d7ffe0" stroke-width="3" opacity=".6"/>
+<!-- rear lights -->
+<rect x="565" y="218" width="10" height="20" rx="2" fill="#dc2626"/>
+<rect x="580" y="214" width="7" height="17" rx="2" fill="#f59e0b"/>
+</svg>
