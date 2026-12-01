@@ -211,7 +211,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     </div>}
 
     {section === "vehicle-out" && <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Repair Completion & Vehicle OUT</h3><p>Select a vehicle ready for release. Breakdown vehicles become available after Admin marks them Completed.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Vehicle OUT & Work Details</h3><p>Select a vehicle ready for release. Breakdown vehicles become available after Admin marks them Completed.</p></div></div>
       <div className="siteFields">
         <label className="siteAddress">Select vehicle ready for Vehicle OUT<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
       </div>
