@@ -502,6 +502,8 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 
 
 /* Matching elegant lift-and-highlight hover for Manager Dashboard metric cards */
-.managerMetricCard{position:relative;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;will-change:transform}
-.managerMetricCard:hover{transform:translateY(-4px);border-color:#c9a653!important;box-shadow:0 10px 22px rgba(35,55,80,.13)!important}
+.managerMetricCard{position:relative;z-index:0;transform:translateZ(0);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .25s ease,filter .25s ease;will-change:transform;cursor:default}
+.managerMetricCard:hover{z-index:2;transform:translateY(-7px) scale(1.035);border:1px solid #c49a3a!important;box-shadow:0 16px 32px rgba(35,55,80,.2),0 0 0 3px rgba(196,154,58,.13)!important;filter:saturate(1.08)}
+.managerMetricCard:hover b{color:#9a6b12!important}
+@media(hover:none){.managerMetricCard:hover{transform:none;box-shadow:none!important;filter:none}}
 @media(prefers-reduced-motion:reduce){.managerMetricCard{transition:none;will-change:auto}.managerMetricCard:hover{transform:none}}
