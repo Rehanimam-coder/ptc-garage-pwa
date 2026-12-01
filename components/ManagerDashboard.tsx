@@ -90,13 +90,19 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     return { site: site.name, vehicles: vehicles.length, breakdowns: vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).length, open: data.openVehicles.filter(v => v.site_id === site.id).length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: costSummary(orders) };
   }).filter(s => siteId === "all" || sites.find(x => x.name === s.site)?.id === siteId), [sites, data, siteId]);
 
-  const visitRows = data.vehicles.map(v => ({
-    "PTC ID": v.ptc_id || "", "Vehicle / Equipment": v.vehicle_type || "", "Site": siteName(sites, v.site_id),
-    "Purpose": v.purpose_of_visit || "", "Problem": v.complaint || "", "Work Description": v.work_description || "",
-    "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "", "OUT Date/Time": v.out_at ? formatDateTime(v.out_at) : "",
-    "Status": v.status || "", "Mechanics / Work Details": (v.work_details || []).map((w: any) => [w.name, w.designation, w.work_done].filter(Boolean).join(" - ")).join(" | "),
-    "IN Remarks": v.in_remark || "", "OUT Remarks": v.out_remark || ""
-  }));
+  const visitRows = data.vehicles.map(v => {
+    const workTeam = Array.isArray(v.work_details) ? v.work_details : [];
+    return {
+      "PTC ID": v.ptc_id || "", "Vehicle / Equipment": v.vehicle_type || "", "Site": siteName(sites, v.site_id),
+      "Purpose": v.purpose_of_visit || "", "Problem": v.complaint || "",
+      "Work Description": v.final_work_description || v.work_description || "",
+      "Work Details": workTeam.map((w: any) => w.work_done).filter(Boolean).join(" | "),
+      "Mechanic Name": workTeam.map((w: any) => w.name).filter(Boolean).join(", "),
+      "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "", "OUT Date/Time": v.out_at ? formatDateTime(v.out_at) : "",
+      "Status": v.status || "",
+      "IN Remarks": v.in_remark || "", "OUT Remarks": v.out_remark || ""
+    };
+  });
   const orderRows = data.orders.map(o => ({
     "Request Number": o.request_number || "", "Request Date": o.request_date ? formatDate(o.request_date) : "", "Site": siteName(sites, o.site_id),
     "PTC ID": o.vehicle_ptc_id || "", "Vehicle": o.vehicle_type || "", "Part": o.part_name || "",
