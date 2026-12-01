@@ -477,3 +477,18 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .moduleToolbarAdvanced{position:relative;flex-wrap:wrap}.moduleToolbarAdvanced>input{min-width:220px;flex:1}
 .moduleToolbarAdvanced .toolbarIconButton[aria-pressed="true"]{background:#e8f4ed;border-color:#9bc9ae;color:#087a46}
 @media(max-width:650px){.moduleExcelTableWrap{border-radius:9px}.moduleExcelTable{font-size:12px}.moduleExcelTable td{padding:9px 10px}.tableColumnPicker{gap:9px 12px}.moduleToolbarAdvanced>input{flex-basis:100%;min-width:100%}}
+
+
+/* Slightly more compact record cards across module workspaces */
+.recordCardGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.recordCard{padding:13px;border-radius:14px;gap:10px}
+.recordCardTitle h3{font-size:17px;line-height:1.28}
+.recordCardTitle>small{font-size:10px;margin-top:5px}
+.recordCardFields{gap:7px}
+.recordCardField{padding:8px 9px;border-radius:9px}
+.recordCardField small{font-size:8px;margin-bottom:4px}
+.recordCardField b{font-size:12px;line-height:1.4}
+.recordCardDetails{padding-top:9px}
+.recordCardDetails summary{font-size:11px}
+.recordCard .statusActive,.recordCard .statusInactive,.recordCard .statusPartial{padding:5px 8px;font-size:10px}
+@media(max-width:600px){.recordCardGrid{gap:10px}.recordCard{padding:12px;border-radius:12px}.recordCardTitle h3{font-size:16px}.recordCardField{padding:8px}}
