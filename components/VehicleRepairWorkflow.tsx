@@ -48,7 +48,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [purpose, setPurpose] = useState("Breakdown");
   const [otherPurpose, setOtherPurpose] = useState("");
   const [inRemarks, setInRemarks] = useState("");
-  const [statusEdits, setStatusEdits] = useState<Record<string, { status: string; reason: string }>>({});
   const [selectedId, setSelectedId] = useState("");
   const [workers, setWorkers] = useState<Worker[]>([{ name: "", designation: "Mechanic", work_done: "" }]);
   const [partsUsed, setPartsUsed] = useState("");
@@ -82,10 +81,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     }
     const rows = (data || []) as Visit[];
     setVehicles(rows);
-    setStatusEdits(Object.fromEntries(rows.filter(v => v.status === "IN").map(v => [v.id, {
-      status: v.vehicle_status || "Check In Progress",
-      reason: v.open_reason || ""
-    }])));
     const ids = rows.map(v => v.id);
     if (ids.length) {
       const { data: logs, error: logError } = await supabase.from("vehicle_status_history").select("*").in("vehicle_visit_id", ids).order("changed_at", { ascending: false }).limit(10000);
@@ -119,6 +114,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       complaint: problem.trim(),
       purpose_of_visit: purpose === "Other" ? "Other: " + otherPurpose.trim() : purpose,
       in_remark: inRemarks.trim() || null,
+      vehicle_status: "Check in Progress",
       received_by: user?.id
     });
     if (error) setMessage("Could not register Vehicle IN: " + error.message);
@@ -127,25 +123,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setOtherPurpose(""); setInRemarks("");
       await load();
     }
-    setSaving(false);
-  }
-
-  async function updateVehicleStatus(vehicle: Visit) {
-    if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
-    if (!supabase) return;
-    if (!isAdmin) { setMessage("Only Admin can update repair status."); return; }
-    const edit = statusEdits[vehicle.id] || { status: vehicle.vehicle_status || "Check In Progress", reason: vehicle.open_reason || "" };
-    if (!edit.status.trim()) { setMessage("Enter a repair status."); return; }
-    setSaving(true); setMessage("");
-    const payload: Record<string, unknown> = {
-      vehicle_status: edit.status,
-      vehicle_status_updated_at: new Date().toISOString(),
-      open_reason: edit.reason.trim() || null
-    };
-    if (edit.status === "Work in Progress" && !vehicle.repair_started_at) payload.repair_started_at = new Date().toISOString();
-    const { error } = await supabase.from("vehicle_visits").update(payload).eq("id", vehicle.id).eq("status", "IN");
-    if (error) setMessage("Could not update vehicle status: " + error.message);
-    else { setMessage("Vehicle status updated successfully."); await load(); }
     setSaving(false);
   }
 
@@ -179,7 +156,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       released_by: user?.id,
       out_remark: outRemarks.trim() || null,
       work_details: workers.map(w => ({ name: w.name.trim(), designation: w.designation.trim(), work_done: w.work_done.trim() })),
-      repair_completed_at: now,
+      repair_completed_at: selectedVehicle.repair_completed_at || now,
       parts_used: partsUsed.trim() || null,
       final_work_description: finalWork.trim(),
       work_completed_by: completedBy.trim(),
@@ -201,9 +178,10 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   }
 
   const title = section === "vehicle-in" ? "Vehicle IN" : section === "vehicle-out" ? "Vehicle OUT" : section === "vehicle-in-history" ? "Vehicle IN History" : "Vehicle OUT History";
-  const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Update repair status, record completed work and confirm driver handover before release." : "Review vehicle movements, repair details and status history.";
-  const statusFor = (vehicle: Visit) => vehicle.vehicle_status || (vehicle.status === "OUT" ? "Complete" : "Check In Progress");
+  const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Record completed repair work and confirm driver handover before release." : "Review vehicle movements, repair details and status history.";
+  const statusFor = (vehicle: Visit) => vehicle.vehicle_status || (vehicle.status === "OUT" ? "Complete" : "Check in Progress");
   const logsFor = (id: string) => history.filter(h => h.vehicle_visit_id === id);
+  const releasableVehicles = vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter) && (!String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") || ["Completed", "Complete"].includes(v.vehicle_status || "")));
 
   return <section className="sitePage">
     <div className="siteIntro">
@@ -233,9 +211,9 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     </div>}
 
     {section === "vehicle-out" && <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Repair Completion & Vehicle OUT</h3><p>Select a vehicle currently in the garage. Complete the repair record and confirm the driver's handover.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Vehicle OUT & Work Details</h3><p>Select a vehicle ready for release. Breakdown vehicles become available after Admin marks them Completed.</p></div></div>
       <div className="siteFields">
-        <label className="siteAddress">Select vehicle currently in garage<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter)).map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
+        <label className="siteAddress">Select vehicle ready for Vehicle OUT<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
       </div>
       {selectedVehicle && <form className="siteForm" onSubmit={releaseVehicle}>
         <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle / breakdown details</b><span className="statusActive">{statusFor(selectedVehicle)}</span></div>
@@ -245,14 +223,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
             <div className="selectedVehicleWide"><small>Current open reason</small><strong>{selectedVehicle.open_reason || selectedVehicle.complaint}</strong></div>
           </div>
         </div>
-        {isAdmin && <div className="storeEditForm recordCardStoreEdit" style={{ marginTop: 16 }}>
-          <div className="storeEditHeading"><div><b>Update repair status</b><small>Each change is automatically added to status history.</small></div><span>ADMIN</span></div>
-          <div className="storeEditSection">
-            <label>Vehicle Status<input type="text" value={statusEdits[selectedVehicle.id]?.status ?? statusFor(selectedVehicle)} onChange={e => setStatusEdits(p => ({ ...p, [selectedVehicle.id]: { status: e.target.value, reason: p[selectedVehicle.id]?.reason ?? selectedVehicle.open_reason ?? "" } }))} placeholder="Type repair status manually" required /></label>
-            <label>Reason / Parts Required<input value={statusEdits[selectedVehicle.id]?.reason ?? selectedVehicle.open_reason ?? ""} onChange={e => setStatusEdits(p => ({ ...p, [selectedVehicle.id]: { status: p[selectedVehicle.id]?.status ?? statusFor(selectedVehicle), reason: e.target.value } }))} placeholder="Why is the vehicle still open?" /></label>
-            <button type="button" className="primaryBtn siteSave" disabled={saving || previewMode} onClick={() => updateVehicleStatus(selectedVehicle)}>Save Status</button>
-          </div>
-        </div>}
         <div className="siteFields">
           <label className="siteAddress">Parts Used<input value={partsUsed} onChange={e => setPartsUsed(e.target.value)} placeholder="List parts fitted / used" /></label>
           <label className="siteAddress">Final Work Description<textarea value={finalWork} onChange={e => setFinalWork(e.target.value)} placeholder="Describe the final repair and checks completed" required /></label>
