@@ -36,6 +36,9 @@ using (current_app_role() = 'admin');
 alter table public.breakdown_jobs
   alter column status set default 'Check in Progress';
 
+alter table public.vehicle_visits
+  alter column vehicle_status set default 'Check in Progress';
+
 grant select, insert, update, delete on public.breakdown_jobs to authenticated;
 
 -- A breakdown history row is created at Admin completion and then updated at Vehicle OUT.
