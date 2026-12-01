@@ -536,7 +536,7 @@ export default function Home() {
     : profile.role === "supervisor"
     ? [
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdown-dashboard",label:"Breakdown dashboard",icon:Gauge},{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"General Maintenance",icon:Wrench},{id:"maintenance-history",label:"Maintenance History",icon:History}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdown-dashboard",label:"Daily Breakdown Summary",icon:Gauge},{id:"breakdowns",label:"Breakdown Details",icon:AlertTriangle},{id:"general-maintenance",label:"General Maintenance",icon:Wrench},{id:"maintenance-history",label:"Maintenance History",icon:History}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
@@ -642,9 +642,9 @@ export default function Home() {
         </section>}
 
         {section==="breakdown-dashboard"&&profile.role!=="storekeeper"&&<section className="sitePage">
-          <div className="siteIntro"><div><span className="eyebrow dark">BREAKDOWN MANAGEMENT</span><h1>Breakdown Dashboard</h1><p>Live overview of vehicles registered under Breakdown purpose.</p></div><button className="refreshBtn" onClick={loadVehicles}><RefreshCw size={16}/> Refresh</button></div>
+          <div className="siteIntro"><div><span className="eyebrow dark">BREAKDOWN MANAGEMENT</span><h1>Daily Breakdown Summary</h1><p>Daily overview of vehicles registered under Breakdown purpose.</p></div><button className="refreshBtn" onClick={loadVehicles}><RefreshCw size={16}/> Refresh</button></div>
           <div className="statsGrid"><Stat icon={<AlertTriangle/>} label="Total Breakdowns" value={breakdownVehicles.length} hint="All loaded records"/><Stat icon={<CarFront/>} label="Currently in Garage" value={breakdownVehicles.filter(v=>v.status==="IN").length} hint="Open breakdown cases"/><Stat icon={<LogOut/>} label="Released Vehicles" value={breakdownVehicles.filter(v=>v.status==="OUT").length} hint="Completed / released"/></div>
-          <div className="siteListHeader"><div><h3>Recent breakdown activity</h3><p>Latest Breakdown entries across your permitted site scope.</p></div><button className="secondaryBtn" onClick={()=>setSection("breakdowns")}>View all breakdowns <ArrowUpRight size={15}/></button></div>
+          <div className="siteListHeader"><div><h3>Recent breakdown activity</h3><p>Latest Breakdown entries across your permitted site scope.</p></div><button className="secondaryBtn" onClick={()=>setSection("breakdowns")}>View Breakdown Details <ArrowUpRight size={15}/></button></div>
           <VisitTable rows={breakdownVehicles.slice(0,12)}/>
         </section>}
         {(section==="breakdowns"||section==="maintenance")&&profile.role!=="storekeeper"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
