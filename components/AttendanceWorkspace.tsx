@@ -29,7 +29,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
   const [otDate,setOtDate]=useState(today());
   const [otHours,setOtHours]=useState("");
   const [otRemarks,setOtRemarks]=useState("");
-  const [otSite,setOtSite]=useState(profile.site_id||"");
+  const [editingOvertime,setEditingOvertime]=useState<string|null>(null);
   const [otSaving,setOtSaving]=useState(false);
   const [otFrom,setOtFrom]=useState(today().slice(0,7)+"-01");
   const [otTo,setOtTo]=useState(today());
@@ -61,7 +61,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
   },[date,isAdmin,otFrom,otTo,profile.site_id,siteFilter]);
   useEffect(()=>{void load();},[load]);
 
-  const attendanceEmployees=useMemo(()=>employees.filter(e=>isAdmin?(siteFilter==="all" || e.site_id===siteFilter || (!e.site_id && (e.department||"").toLowerCase().includes("preventive maintenance"))):e.site_id===profile.site_id),[employees,isAdmin,siteFilter,profile.site_id]);
+  const attendanceEmployees=useMemo(()=>employees.filter(e=>isAdmin?(siteFilter==="all" || e.site_id===siteFilter):e.site_id===profile.site_id),[employees,isAdmin,siteFilter,profile.site_id]);
   const employeeById=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
   const overtimeTotal=useMemo(()=>overtime.reduce((n,r)=>n+Number(r.hours||0),0),[overtime]);
   const filteredOvertime=useMemo(()=>overtime.filter(r=>siteFilter==="all" || r.site_id===siteFilter || (!r.site_id && (employeeById.get(r.employee_id)?.department||"").toLowerCase().includes("preventive maintenance"))),[overtime,siteFilter,employeeById]);
@@ -89,13 +89,13 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
     if(!emp){setMessage("Employee not found.");return;}
     setOtSaving(true);setMessage("");
     const {data:{user}}=await supabase.auth.getUser();
-    const {error}=await supabase.from("employee_overtime").insert({employee_id:emp.id,site_id:emp.site_id,overtime_date:otDate,hours,remarks:otRemarks.trim()||null,entered_by:user?.id});
+    const payload={employee_id:emp.id,site_id:emp.site_id,overtime_date:otDate,hours,remarks:otRemarks.trim()||null,entered_by:user?.id};\n    const {error}=editingOvertime?await supabase.from("employee_overtime").update(payload).eq("id",editingOvertime):await supabase.from("employee_overtime").insert(payload);
     if(error)setMessage("Could not save overtime: "+error.message);
-    else{setMessage("Overtime entry saved.");setOtEmployee("");setOtHours("");setOtRemarks("");await load();}
+    else{setMessage(editingOvertime?"Overtime entry updated.":"Overtime entry saved.");setEditingOvertime(null);setOtEmployee("");setOtHours("");setOtRemarks("");await load();}
     setOtSaving(false);
   }
 
-  async function deleteOvertime(id:string){
+  function editOvertime(row:OvertimeRow){setEditingOvertime(row.id);setOtEmployee(row.employee_id);setOtDate(row.overtime_date);setOtHours(String(row.hours));setOtRemarks(row.remarks||"");setTab("overtime");window.scrollTo({top:0,behavior:"smooth"});}\n\n  async function deleteOvertime(id:string){
     if(!supabase||!isAdmin||!window.confirm("Delete this overtime entry?"))return;
     const {error}=await supabase.from("employee_overtime").delete().eq("id",id);
     if(error)setMessage("Could not delete overtime: "+error.message);else{setMessage("Overtime entry deleted.");await load();}
@@ -122,18 +122,18 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
       {loading?<div className="siteEmpty">Loading attendance...</div>:attendanceEmployees.length===0?<div className="siteEmpty">No active employees found for this selection.</div>:<div className="siteTableWrap"><table className="siteTable attendanceTable"><thead><tr><th>Employee ID</th><th>Employee Name</th><th>Department</th>{isAdmin&&<th>Site</th>}<th>Status</th><th>Remarks</th><th>Action</th></tr></thead><tbody>{attendanceEmployees.map(emp=><tr key={emp.id}><td>{emp.employee_code}</td><td><b>{emp.full_name}</b><small className="tableSub">{emp.designation||""}</small></td><td>{emp.department||"—"}</td>{isAdmin&&<td>{sites.find(s=>s.id===emp.site_id)?.name||"PM Team"}</td>}<td><select value={statusDraft[emp.id]||"Present"} onChange={e=>setStatusDraft(v=>({...v,[emp.id]:e.target.value}))}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></td><td><input className="attendanceRemark" value={remarksDraft[emp.id]||""} onChange={e=>setRemarksDraft(v=>({...v,[emp.id]:e.target.value}))} placeholder="Optional"/></td><td><button className="iconAction" disabled={saving} onClick={()=>void saveAttendance(emp)}><Save size={14}/> {marked.has(emp.id)?"Update":"Save"}</button></td></tr>)}</tbody></table></div>}
     </>}
     {tab==="overtime"&&isAdmin&&<>
-      <div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Clock3 size={19}/></div><div><h3>Add overtime entry</h3><p>Enter overtime received from Supervisors by WhatsApp. Only Admin can manage this section.</p></div></div>
+      <div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Clock3 size={19}/></div><div><h3>{editingOvertime?"Edit overtime entry":"Add overtime entry"}</h3><p>Enter overtime received from Supervisors by WhatsApp. Only Admin can manage this section.</p></div></div>
         <form className="siteForm" onSubmit={saveOvertime}><div className="siteFields">
           <label>Employee<select value={otEmployee} onChange={e=>setOtEmployee(e.target.value)} required><option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.employee_code} · {e.full_name}{!e.site_id?" · PM Team":""}</option>)}</select></label>
           <label>Overtime Date<input type="date" value={otDate} onChange={e=>setOtDate(e.target.value)} required/></label>
           <label>Overtime Hours<input type="number" min="0.25" max="24" step="0.25" value={otHours} onChange={e=>setOtHours(e.target.value)} placeholder="e.g. 2.5" required/></label>
-          <label>Site<select value={otSite} onChange={e=>setOtSite(e.target.value)}><option value="">PM / All sites</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          
           <label className="siteAddress">Remarks / WhatsApp reference<input value={otRemarks} onChange={e=>setOtRemarks(e.target.value)} placeholder="Optional details"/></label>
-        </div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={otSaving}>{otSaving?"Saving...":"Save Overtime"} <Save size={15}/></button></div></form>
+        </div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={otSaving}>{otSaving?"Saving...":editingOvertime?"Update Overtime":"Save Overtime"} <Save size={15}/></button></div></form>
       </div>
       <div className="siteFormCard"><div className="siteFields attendanceFilters"><label>Report From<input type="date" value={otFrom} onChange={e=>setOtFrom(e.target.value)}/></label><label>Report To<input type="date" value={otTo} onChange={e=>setOtTo(e.target.value)}/></label><label>Filter Site<select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites + PM team</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div></div>
       <div className="siteListHeader"><div><h3>Overtime report</h3><p>{filteredOvertime.length} entries · {overtimeTotal.toFixed(2)} hours total</p></div><button className="secondaryBtn" onClick={()=>exportCsv("overtime")} disabled={!filteredOvertime.length}><Download size={15}/> Export CSV</button></div>
-      {loading?<div className="siteEmpty">Loading overtime...</div>:<div className="siteTableWrap"><table className="siteTable attendanceTable"><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Site</th><th>Hours</th><th>Remarks</th><th>Action</th></tr></thead><tbody>{filteredOvertime.map(r=>{const e=employeeById.get(r.employee_id);return <tr key={r.id}><td>{r.overtime_date}</td><td><b>{e?.employee_code} · {e?.full_name}</b></td><td>{e?.department||"—"}</td><td>{sites.find(s=>s.id===r.site_id)?.name||"PM Team"}</td><td><b>{Number(r.hours).toFixed(2)}</b></td><td>{r.remarks||"—"}</td><td><button className="iconAction deactivate" onClick={()=>void deleteOvertime(r.id)}><Trash2 size={14}/> Delete</button></td></tr>})}</tbody></table></div>}
+      {loading?<div className="siteEmpty">Loading overtime...</div>:<div className="siteTableWrap"><table className="siteTable attendanceTable"><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Site</th><th>Hours</th><th>Remarks</th><th>Action</th></tr></thead><tbody>{filteredOvertime.map(r=>{const e=employeeById.get(r.employee_id);return <tr key={r.id}><td>{r.overtime_date}</td><td><b>{e?.employee_code} · {e?.full_name}</b></td><td>{e?.department||"—"}</td><td>{sites.find(s=>s.id===r.site_id)?.name||"PM Team"}</td><td><b>{Number(r.hours).toFixed(2)}</b></td><td>{r.remarks||"—"}</td><td><div className="siteActions"><button className="iconAction" onClick={()=>editOvertime(r)}>Edit</button><button className="iconAction deactivate" onClick={()=>void deleteOvertime(r.id)}><Trash2 size={14}/> Delete</button></div></td></tr>})}</tbody></table></div>}
     </>}
   </section>;
 }
