@@ -161,7 +161,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     }).eq("id", selectedVehicle.id).eq("status", "IN");
     if (error) setMessage("Could not register Vehicle OUT: " + error.message);
     else {
-      setMessage("Vehicle OUT confirmed. Repair details and driver handover saved.");
+      setMessage("Vehicle OUT confirmed. Repair details and release remarks saved.");
       setSelectedId(""); setWorkers([{ name: "", designation: "Mechanic", work_done: "" }]);
       setPartsUsed(""); setFinalWork(""); setCompletedBy("");
       setOutRemarks("");
@@ -234,6 +234,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           <div className="siteFormTitle"><div className="siteIcon">03</div><div><h3>Release remarks</h3><p>Add any final inspection or release notes (optional).</p></div></div>
           <div className="siteFields"><label className="siteAddress">OUT Remarks<input value={outRemarks} onChange={e => setOutRemarks(e.target.value)} placeholder="Final inspection / release remarks" /></label></div>
         </div>
+        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving || previewMode}>{saving ? "Saving..." : "Confirm Vehicle OUT"}</button></div>
       </form>}
     </div>}
 
