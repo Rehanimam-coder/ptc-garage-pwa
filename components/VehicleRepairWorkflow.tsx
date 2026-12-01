@@ -177,7 +177,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   }
 
   const title = section === "vehicle-in" ? "Vehicle IN" : section === "vehicle-out" ? "Vehicle OUT" : section === "vehicle-in-history" ? "Vehicle IN History" : "Vehicle OUT History";
-  const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Update repair status, record completed work and confirm driver handover before release." : "Review vehicle movements, repair details and status history.";
+  const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Record completed repair work and confirm driver handover before release." : "Review vehicle movements, repair details and status history.";
   const statusFor = (vehicle: Visit) => vehicle.vehicle_status || (vehicle.status === "OUT" ? "Complete" : "Check In Progress");
   const logsFor = (id: string) => history.filter(h => h.vehicle_visit_id === id);
   const releasableVehicles = vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter) && (!String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") || ["Completed", "Complete"].includes(v.vehicle_status || "")));
