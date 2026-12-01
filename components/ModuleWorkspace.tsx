@@ -42,11 +42,12 @@ const configs: Record<string, Config> = {
 const empty = (fields: Field[]) => Object.fromEntries(fields.map(f => [f.key, f.type === "select" ? (f.options?.[0] || "") : ""])) as Record<string,string>;
 
 
-function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,isAdmin,siteName,onEdit}:{
+function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,isAdmin,siteName,onEdit,onStatusUpdate,statusSaving}:{
   rows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;
   statusFilter:string;setStatusFilter:(v:string)=>void;isAdmin:boolean;
-  siteName:(id:string|null)=>string;onEdit:(row:any)=>void;
+  siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;statusSaving:boolean;
 }) {
+  const [pendingStatuses,setPendingStatuses]=useState<Record<string,string>>({});
   const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").toLowerCase();
   const active=count(r=>!/completed|done|cancelled/.test(normalized(r)));
@@ -79,7 +80,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
         <div className="breakdownIssue"><span>REPORTED PROBLEM</span><p>{issue(row)}</p></div>
         <div className="breakdownProgress">{stages.map((stage,i)=><div className={"breakdownProgressStep "+(idx>=i?"reached":"")+(idx===i?" current":"")} key={stage}><i>{idx>i?"✓":i+1}</i><span>{stage}</span></div>)}</div>
         <div className="breakdownJobFoot"><div className="breakdownJobMeta"><span><small>Job received</small><b>{row.created_at?formatDateTime(row.created_at):"—"}</b></span><span><small>Last updated</small><b>{row.updated_at?formatDateTime(row.updated_at):"—"}</b></span></div>
-          {isAdmin?<button type="button" className="breakdownUpdateBtn" onClick={()=>onEdit(row)}>{done?"View / update job":"Update job progress"} <b>→</b></button>:<span className="breakdownReadOnly">Admin-managed status</span>}
+          {isAdmin?<div className="breakdownAdminActions"><label className="breakdownStatusControl"><span>Update status</span><select aria-label={"Update status for "+(row.ptc_id||"breakdown job")} value={pendingStatuses[row.id]??label(row)} onChange={e=>setPendingStatuses(p=>({...p,[row.id]:e.target.value}))}><option>Waiting for Parts</option><option>Check in Progress</option><option>Work in Progress</option><option>Completed</option></select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingStatuses[row.id]??label(row))===label(row))} onClick={()=>onStatusUpdate(row,pendingStatuses[row.id]??label(row))}>{statusSaving?"Saving...":"Save status"}</button><button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onEdit(row)}>Edit details</button></div>:<span className="breakdownReadOnly">Admin-managed status</span>}
         </div>
       </article>})}</div>}
     <div className="breakdownWorkflowNote"><b>Next step after completion</b><span>Admin marks the job Completed. The Maintenance History entry is created automatically. Supervisor then records mechanic and work details during Vehicle OUT; the same history record is updated.</span></div>
@@ -164,6 +165,15 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   function startAdd(){if(!config)return;setEditing(null);setAssetImageFile(null);if(isAdmin&&config.table==="ptc_assets")setSiteId("");setForm(empty(config.fields));setBreakdownMode("easy");setBreakdownSummary("");setBreakdownFaultType("Mechanical");setFormOpen(true);setMessage("");}
   function startEdit(row:any){if(!config)return;setAssetImageFile(null);setEditing(row);if(isAdmin)setSiteId(row.site_id||"");const values=Object.fromEntries(config.fields.map(f=>[f.key,row[f.key]==null?"":String(row[f.key]).slice(0,10)])) as Record<string,string>;if(section==="breakdowns"){const raw=String(row.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]||"";const fault=raw.match(/^Fault type:\s*(.*)$/m)?.[1]||"Mechanical";const description=raw.replace(/^Summary:\s*.*\n?/m,"").replace(/^Fault type:\s*.*\n?/m,"").trim();values.complaint=description;values.problem_category=row.problem_category||"Breakdown";setBreakdownSummary(summary);setBreakdownFaultType(fault);}setForm(values);setBreakdownMode("advanced");setFormOpen(true);setMessage("");}
+  async function updateBreakdownStatus(row:any,status:string){
+    if(!isAdmin||!supabase)return;
+    if(isPreview){setMessage("Preview is read-only. Open the live PTC Garage address to update breakdown status.");return;}
+    setSaving(true);setMessage("");
+    const {error}=await supabase.from("breakdown_jobs").update({status}).eq("id",row.id);
+    if(error)setMessage("Could not update breakdown status: "+error.message);
+    else{setMessage("Breakdown status updated successfully.");await load();}
+    setSaving(false);
+  }
   async function save(e:React.FormEvent){
     e.preventDefault(); if(section==="breakdowns"&&isPreview){setMessage("Preview is read-only. No live records have been changed.");return;} if(!supabase||!config)return;
     const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? siteId : profile.site_id;
@@ -261,7 +271,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
           <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primaryBtn siteSave" disabled={saving}>{saving?"Saving...":editing?"Save changes":"Save record"}</button></div>
         </form>
       </div>}
-      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} isAdmin={isAdmin} siteName={siteName} onEdit={startEdit}/>:<>
+      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} isAdmin={isAdmin} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} statusSaving={saving}/>:<>
       <div className="moduleToolbar moduleToolbarAdvanced">
         <input aria-label="Search records" placeholder="Search by PTC ID, name, description or summary" value={search} onChange={e=>setSearch(e.target.value)}/>
         <select aria-label="Filter records" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
