@@ -63,8 +63,8 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
 
   const attendanceEmployees=useMemo(()=>employees.filter(e=>isAdmin?(siteFilter==="all" || e.site_id===siteFilter):e.site_id===profile.site_id),[employees,isAdmin,siteFilter,profile.site_id]);
   const employeeById=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
-  const overtimeTotal=useMemo(()=>filteredOvertime.reduce((n,r)=>n+Number(r.hours||0),0),[filteredOvertime]);
   const filteredOvertime=useMemo(()=>overtime.filter(r=>siteFilter==="all" || r.site_id===siteFilter || (!r.site_id && (employeeById.get(r.employee_id)?.department||"").toLowerCase().includes("preventive maintenance"))),[overtime,siteFilter,employeeById]);
+  const overtimeTotal=useMemo(()=>filteredOvertime.reduce((n,r)=>n+Number(r.hours||0),0),[filteredOvertime]);
 
   async function saveAttendance(employee:Employee){
     if(!supabase)return;
