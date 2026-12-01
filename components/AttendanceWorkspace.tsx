@@ -10,7 +10,7 @@ type Employee = { id:string; employee_code:string; full_name:string; department:
 type AttendanceRow = { id:string; employee_id:string; site_id:string; work_date:string; status:"Present"|"Absent"|"Off Duty"|"On Leave"; remarks:string|null; marked_by:string };
 type OvertimeRow = { id:string; employee_id:string; site_id:string|null; overtime_date:string; hours:number; remarks:string|null; entered_by:string };
 const STATUSES = ["Present","Absent","Off Duty","On Leave"] as const;
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"); };
 
 export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sites:Site[]}) {
   const isAdmin=profile.role==="admin";
@@ -37,7 +37,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
   const load=useCallback(async()=>{
     if(!supabase)return;
     setLoading(true);setMessage("");
-    let eq=supabase.from("employee_directory").select("id,employee_code,full_name,department,designation,site_id,employment_status").eq("employment_status","Active").order("full_name");
+    let eq=supabase.from("employee_directory").select("id,employee_code,full_name,department,designation,site_id,employment_status").in("employment_status",["Active","On Leave"]).order("full_name");
     if(!isAdmin && profile.site_id)eq=eq.eq("site_id",profile.site_id);
     const {data:people,error:peopleError}=await eq;
     if(peopleError){setMessage("Could not load employees: "+peopleError.message);setLoading(false);return;}
@@ -63,7 +63,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
 
   const attendanceEmployees=useMemo(()=>employees.filter(e=>isAdmin?(siteFilter==="all" || e.site_id===siteFilter):e.site_id===profile.site_id),[employees,isAdmin,siteFilter,profile.site_id]);
   const employeeById=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
-  const overtimeTotal=useMemo(()=>overtime.reduce((n,r)=>n+Number(r.hours||0),0),[overtime]);
+  const overtimeTotal=useMemo(()=>filteredOvertime.reduce((n,r)=>n+Number(r.hours||0),0),[filteredOvertime]);
   const filteredOvertime=useMemo(()=>overtime.filter(r=>siteFilter==="all" || r.site_id===siteFilter || (!r.site_id && (employeeById.get(r.employee_id)?.department||"").toLowerCase().includes("preventive maintenance"))),[overtime,siteFilter,employeeById]);
 
   async function saveAttendance(employee:Employee){
@@ -89,13 +89,16 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
     if(!emp){setMessage("Employee not found.");return;}
     setOtSaving(true);setMessage("");
     const {data:{user}}=await supabase.auth.getUser();
-    const payload={employee_id:emp.id,site_id:emp.site_id,overtime_date:otDate,hours,remarks:otRemarks.trim()||null,entered_by:user?.id};\n    const {error}=editingOvertime?await supabase.from("employee_overtime").update(payload).eq("id",editingOvertime):await supabase.from("employee_overtime").insert(payload);
+    const payload={employee_id:emp.id,site_id:emp.site_id,overtime_date:otDate,hours,remarks:otRemarks.trim()||null,entered_by:user?.id};
+    const {error}=editingOvertime?await supabase.from("employee_overtime").update(payload).eq("id",editingOvertime):await supabase.from("employee_overtime").insert(payload);
     if(error)setMessage("Could not save overtime: "+error.message);
     else{setMessage(editingOvertime?"Overtime entry updated.":"Overtime entry saved.");setEditingOvertime(null);setOtEmployee("");setOtHours("");setOtRemarks("");await load();}
     setOtSaving(false);
   }
 
-  function editOvertime(row:OvertimeRow){setEditingOvertime(row.id);setOtEmployee(row.employee_id);setOtDate(row.overtime_date);setOtHours(String(row.hours));setOtRemarks(row.remarks||"");setTab("overtime");window.scrollTo({top:0,behavior:"smooth"});}\n\n  async function deleteOvertime(id:string){
+  function editOvertime(row:OvertimeRow){setEditingOvertime(row.id);setOtEmployee(row.employee_id);setOtDate(row.overtime_date);setOtHours(String(row.hours));setOtRemarks(row.remarks||"");setTab("overtime");window.scrollTo({top:0,behavior:"smooth"});}
+
+  async function deleteOvertime(id:string){
     if(!supabase||!isAdmin||!window.confirm("Delete this overtime entry?"))return;
     const {error}=await supabase.from("employee_overtime").delete().eq("id",id);
     if(error)setMessage("Could not delete overtime: "+error.message);else{setMessage("Overtime entry deleted.");await load();}
