@@ -204,7 +204,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
 
   return <main style={{ display: "grid", gap: 10 }}>
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, padding: "17px 19px", borderRadius: 17, background: "linear-gradient(115deg,#e0f2fe 0%,#ede9fe 52%,#fce7f3 100%)", border: "1px solid #dbeafe", boxShadow: "0 5px 18px rgba(59,130,246,.08)" }}>
-      <div><span style={{ color: "#5b21b6", fontSize: 11, fontWeight: 800, letterSpacing: 1.3 }}>HEAD OFFICE · REPORTING</span><h1 style={{ margin: "5px 0", color: "#172554", fontSize: 23 }}>Manager Dashboard</h1><p style={{ margin: 0, color: "#475569" }}>All-site daily operations, maintenance, parts and purchasing reports. Welcome, {profile.full_name}.</p></div>
+      <div><span style={{ display: "inline-flex", alignItems: "center", padding: "6px 12px", borderRadius: 999, background: "linear-gradient(100deg,#7c3aed 0%,#2563eb 52%,#db2777 100%)", color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: ".5px", boxShadow: "0 3px 10px rgba(124,58,237,.2)" }}>✦ Nour EL Houda ✦</span><h1 style={{ margin: "7px 0 5px", color: "#172554", fontSize: 23 }}>Manager Dashboard</h1><p style={{ margin: 0, color: "#475569" }}>All-site daily operations, maintenance, parts and purchasing reports. Welcome, Nour EL Houda.</p></div>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
     </header>
     <section style={{ ...panel, background: "linear-gradient(135deg,#ffffff,#f0f9ff)", borderColor: "#bae6fd" }}>
