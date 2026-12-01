@@ -492,3 +492,10 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .recordCardDetails summary{font-size:11px}
 .recordCard .statusActive,.recordCard .statusInactive,.recordCard .statusPartial{padding:5px 8px;font-size:10px}
 @media(max-width:600px){.recordCardGrid{gap:10px}.recordCard{padding:12px;border-radius:12px}.recordCardTitle h3{font-size:16px}.recordCardField{padding:8px}}
+
+
+/* Elegant hover effect for the Manager Dashboard name badge */
+.managerNameBadge{cursor:default;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease,background .22s ease;transform-origin:left center}
+.managerNameBadge:hover{transform:translateY(-3px) scale(1.025);background:linear-gradient(110deg,#fffef9 0%,#ffedbd 100%)!important;border-color:#c9a653!important;box-shadow:0 8px 18px rgba(142,105,35,.2)!important}
+.managerNameBadge:focus-visible{outline:2px solid #b68a35;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.managerNameBadge{transition:none}.managerNameBadge:hover{transform:none}}
