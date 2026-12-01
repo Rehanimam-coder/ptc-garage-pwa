@@ -24,24 +24,15 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Verify Supabase public key is configured
-        env:
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          if [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::error::Add the existing Supabase publishable key as the GitHub Actions variable NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
-            exit 1
-          fi
-
       - name: Build static app
         run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://pphixxcazzcydidcrnmi.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_uSID8JF_7EPflbkA-kZszw_mo1tDy09
 
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: e87c830e7645eddab59ce8b6973ca9d6
           command: deploy
