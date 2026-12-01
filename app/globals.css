@@ -538,3 +538,40 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
   .recordCardGrid:not(.recordCardGridCompact)>.recordCard{transition:none;will-change:auto}
   .recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover{transform:none}
 }
+
+
+/* Global hover readability fix: highlight the surface, never fade or blur its content. */
+.managerMetricCard:hover,
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover {
+  filter:none!important;
+  -webkit-filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  color:#172b43;
+}
+.managerMetricCard:hover *,
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover * {
+  opacity:1;
+  filter:none!important;
+  -webkit-filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  text-shadow:none;
+}
+.managerMetricCard:hover b,
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover .recordCardTitle h3 {
+  color:#075d37!important;
+}
+.managerMetricCard:hover small,
+.managerMetricCard:hover p,
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover small,
+.recordCardGrid:not(.recordCardGridCompact)>.recordCard:hover .recordCardField small {
+  color:#526477!important;
+}
+/* Keep all hoverable data surfaces readable, including tables and dashboard tiles. */
+.statCard:hover,.quickCard:hover,.siteFormCard:hover,.selectedVehiclePanel:hover,
+.stagingCard:hover,.batchRow:hover,.moduleQuickLinks button:hover,
+.moduleExcelTable tbody tr:hover,.siteTable tbody tr:hover {
+  filter:none!important;
+  backdrop-filter:none!important;
+}
