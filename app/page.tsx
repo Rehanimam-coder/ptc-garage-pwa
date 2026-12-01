@@ -8,6 +8,7 @@ import ManagerDashboard from "@/components/ManagerDashboard";
 import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
 import ArabicTranslator from "@/components/ArabicTranslator";
+import AttendanceWorkspace from "@/components/AttendanceWorkspace";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History } from "lucide-react";
 
 function formatPartsWaitDuration(startAt: string | null | undefined, receipts: any[], orderedQty: number) {
@@ -197,8 +198,7 @@ export default function Home() {
     setEmployeeSaving(true); setEmployeeMessage("");
     const payload = { employee_code: code, full_name: name, department: employeeForm.department.trim() || null, designation: employeeForm.designation.trim() || null, site_id: employeeForm.site_id || null, reporting_manager: employeeForm.reporting_manager.trim() || null, phone: employeeForm.phone.trim() || null, email: employeeForm.email.trim() || null, date_joined: employeeForm.date_joined || null, employment_status: employeeForm.employment_status, linked_user_id: employeeForm.linked_user_id || null, notes: employeeForm.notes.trim() || null };
     const result = editingEmployee
-      ? await supabase.from("employee_directory").update(payload).eq("id", editingEmployee.id)
-      : await supabase.from("employee_directory").insert(payload);
+      ? await supabase.from("employee_directory").update(payload).eq("id", editingEmployee.id)      : await supabase.from("employee_directory").insert(payload);
     if (result.error) setEmployeeMessage("Could not save employee: " + result.error.message);
     else {
       setEmployeeMessage(editingEmployee ? "Employee details updated successfully." : "Employee added successfully.");
@@ -397,8 +397,7 @@ export default function Home() {
     e.preventDefault();if(!supabase||!profile)return;
     const siteId=profile.role==="admin"?orderSiteId:profile.site_id, lines=partLines.filter(x=>x.part_name.trim());
     if(!siteId){setPartsMessage("Select a site / ask Admin to assign your site.");return;}
-    if(!lines.length||lines.some(x=>!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0)){setPartsMessage("Enter part names and valid quantities greater than zero.");return;}
-    setPartsSaving(true);setPartsMessage("");const {data:{user}}=await supabase.auth.getUser();
+    if(!lines.length||lines.some(x=>!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0)){setPartsMessage("Enter part names and valid quantities greater than zero.");return;}    setPartsSaving(true);setPartsMessage("");const {data:{user}}=await supabase.auth.getUser();
     const payload=lines.map(x=>({site_id:siteId,vehicle_visit_id:orderVehicleId||null,created_by:user?.id,part_name:x.part_name.trim(),part_number:x.part_number.trim()||null,quantity:Number(x.quantity),unit:x.unit,priority:x.priority,notes:x.notes.trim()||null,status:"ordered"}));
     const {error}=await supabase.from("parts_orders").insert(payload);
     if(error)setPartsMessage("Could not submit: "+error.message);else{
@@ -491,7 +490,7 @@ export default function Home() {
 
   const storekeeperSections = new Set(["orders","new-requests","receipts","general-stores","parts-purchasing","notifications","my-profile","help-guide"]);
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
-  const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","ptc-assets","parts-order","orders","receipts","general-stores","help-guide"]);
+  const supervisorSections = new Set(["attendance","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","ptc-assets","parts-order","orders","receipts","general-stores","help-guide"]);
   const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "storekeeper" ? storekeeperSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
     if (profile && !sectionAllowed) setSection(profile.role === "storekeeper" ? "orders" : profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : "overview");
@@ -535,6 +534,7 @@ export default function Home() {
     ]
     : profile.role === "supervisor"
     ? [
+      {label:"WORKFORCE",items:[{id:"attendance",label:"Attendance",icon:CalendarClock}]},
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
@@ -546,7 +546,7 @@ export default function Home() {
       {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2},{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard}]},
       ...(profile.role==="admin" ? [
-        {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit}]}
+        {label:"ADMINISTRATION",items:[{id:"attendance",label:"Attendance & Overtime",icon:CalendarClock},{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit}]}
       ] : []),
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
     ];
@@ -597,8 +597,7 @@ export default function Home() {
               <label>Part number<input value={x.part_number} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,part_number:e.target.value}:z))}/></label>
               <label>Quantity<input type="number" min="0.01" step="0.01" required value={x.quantity} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,quantity:e.target.value}:z))}/></label>
               <label>Unit<select value={x.unit} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,unit:e.target.value}:z))}><option>Nos</option><option>Drum</option><option>Roll</option><option>Pcs</option><option>Box</option><option>Bundle</option></select></label>
-              <label>Priority<select value={x.priority} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,priority:e.target.value}:z))}><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="high">High</option></select></label>
-              <label>Remarks<input value={x.notes} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,notes:e.target.value}:z))}/></label></div></div>)}
+              <label>Priority<select value={x.priority} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,priority:e.target.value}:z))}><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="high">High</option></select></label>              <label>Remarks<input value={x.notes} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,notes:e.target.value}:z))}/></label></div></div>)}
             <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={partsSaving}>{partsSaving?"Submitting...":"Submit parts request"} <ArrowUpRight size={17}/></button></div></form></div>}
           <div className="siteListHeader"><div><h3>{section==="new-requests"?"Requests waiting for registration":section==="parts-purchasing"?"Registered requests for purchasing":profile.role==="storekeeper"?"All parts requests":section==="orders"?"Open and partially received requests":"Parts order history"}</h3><p>{filteredPartOrders.length} order line(s) · existing records retained</p></div></div>
           {section!=="new-requests"&&<div className="vehicleFilters">{orderStatusFilters.map(v=><button key={v} className={partsFilter===v?"filterActive":"filterBtn"} onClick={()=>setPartsFilter(v)}>{v==="all"?"All":v==="partially_received"?"Part received":v==="purchased"?"Purchased":v==="received"?"Completed":"Ordered"}</button>)}</div>}
@@ -699,6 +698,7 @@ export default function Home() {
           {employeesLoading?<div className="siteEmpty"><div className="spinner"/> Loading employee directory...</div>:<div className="recordCardGrid">{filteredEmployees.map(employee=><article className="recordCard" key={employee.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{employee.employee_code}</span><h3>{employee.full_name}</h3><small>{employee.designation||employee.department||"Employee"}</small></div><span className={employee.employment_status==="Active"?"statusActive":"statusInactive"}>{employee.employment_status}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Department</small><b>{employee.department||"—"}</b></div><div className="recordCardField"><small>Designation</small><b>{employee.designation||"—"}</b></div><div className="recordCardField"><small>Assigned site</small><b>{sites.find(site=>site.id===employee.site_id)?.name||"—"}</b></div><div className="recordCardField"><small>Reporting manager</small><b>{employee.reporting_manager||"—"}</b></div><div className="recordCardField"><small>Login account</small><b>{employee.linked_user_id?(teamUsers.find(user=>user.user_id===employee.linked_user_id)?.username||"Linked"):"No login"}</b></div></div><div className="recordCardFoot"><div className="siteActions"><button type="button" className="iconAction" onClick={()=>startEditEmployee(employee)}><Pencil size={14}/> Edit</button><button type="button" className={employee.employment_status==="Active"?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleEmployeeStatus(employee)}><Power size={14}/>{employee.employment_status==="Active"?"Deactivate":"Activate"}</button></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded">{Object.entries(employee).filter(([key,v])=>!["id","site_id","linked_user_id","created_at","updated_at"].includes(key)&&v!==null&&v!==undefined&&v!=="").map(([k,v])=><div className="recordCardField" key={k}><small>{k.replace(/_/g," ")}</small><b>{String(v)}</b></div>)}</div></details></article>)}{filteredEmployees.length===0&&<div className="siteEmpty">No employees match your search. Add an employee or change the filters.</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> Employee records are separate from login accounts. Creating, editing or deactivating a directory record does not create or disable a sign-in account.</div>
         </section>}
+        {section==="attendance" && (profile.role==="admin"||profile.role==="supervisor") && <AttendanceWorkspace profile={profile} sites={sites}/>}
         {section==="users" && profile.role==="admin" && <section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create Supervisor, Store Keeper and read-only Manager accounts and control access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
           <div className="siteFormCard">
@@ -737,7 +737,7 @@ export default function Home() {
           {sitesLoading?<div className="siteEmpty"><div className="spinner"/> Loading sites...</div>:sites.length===0?<div className="siteEmpty">No sites found. Add your first site using the form above.</div>:<div className="recordCardGrid">{sites.map(site=><article className="recordCard" key={site.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{site.code}</span><h3>{site.name}</h3><small>{site.address||"No address provided"}</small></div><span className={site.is_active?"statusActive":"statusInactive"}>{site.is_active?"Active":"Inactive"}</span></div><div className="recordCardFoot"><div className="siteActions"><button type="button" className="iconAction" title="Edit site" onClick={()=>startEdit(site)}><Pencil size={15}/> Edit</button><button type="button" className={site.is_active?"iconAction deactivate":"iconAction activate"} title={site.is_active?"Deactivate site":"Activate site"} onClick={()=>toggleSite(site)}><Power size={15}/>{site.is_active?"Deactivate":"Activate"}</button></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Site code</small><b>{site.code}</b></div><div className="recordCardField"><small>Address</small><b>{site.address||"—"}</b></div><div className="recordCardField"><small>Created</small><b>{site.created_at?formatDateTime(site.created_at):"—"}</b></div></div></details></article>)}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> Deactivating a site does not delete its existing vehicle, parts or history records.</div>
         </section>}
-        {!["overview","home","my-actions","my-profile","sites","users","employee-directory","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","new-requests","parts-purchasing","parts-receive","receipts","breakdown-dashboard","breakdowns","maintenance","reports"].includes(section) && <ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+        {!["overview","home","my-actions","my-profile","attendance","sites","users","employee-directory","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","new-requests","parts-purchasing","parts-receive","receipts","breakdown-dashboard","breakdowns","maintenance","reports"].includes(section) && <ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
 
       </div>
     </section>
