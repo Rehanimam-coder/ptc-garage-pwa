@@ -153,8 +153,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
       if(uploadError){setMessage("Image upload failed: "+uploadError.message);setSaving(false);return;}
       payload.image_url=supabase.storage.from("ptc-asset-images").getPublicUrl(imagePath).data.publicUrl;
     }
-    if(config.table!=="tasks_projects")payload.site_id=actualSite;
-    else payload.site_id=actualSite||null;
+    payload.site_id=actualSite||null;
     if(!editing)payload.created_by=profile.user_id;
     setSaving(true);setMessage("");
     const result=editing?await supabase.from(config.table).update(payload).eq("id",editing.id):await supabase.from(config.table).insert(payload).select("id").single();
