@@ -53,8 +53,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [partsUsed, setPartsUsed] = useState("");
   const [finalWork, setFinalWork] = useState("");
   const [completedBy, setCompletedBy] = useState("");
-  const [driverConfirmed, setDriverConfirmed] = useState(false);
-  const [driverName, setDriverName] = useState("");
   const [outRemarks, setOutRemarks] = useState("");
 
   const isAdmin = profile.role === "admin";
@@ -131,8 +129,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     setPartsUsed(vehicle.parts_used || "");
     setFinalWork(vehicle.final_work_description || vehicle.work_description || "");
     setCompletedBy(vehicle.work_completed_by || profile.full_name || "");
-    setDriverConfirmed(Boolean(vehicle.driver_handover_confirmed));
-    setDriverName(vehicle.driver_name || "");
     setOutRemarks(vehicle.out_remark || "");
     setWorkers(vehicle.work_details?.length ? vehicle.work_details : [{ name: "", designation: "Mechanic", work_done: "" }]);
   }
@@ -146,7 +142,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       setMessage("Complete every mechanic's name, designation and work description, or remove the empty row.");
       return;
     }
-    if (!driverConfirmed || !driverName.trim()) { setMessage("Confirm the driver handover and enter the driver's name."); return; }
     setSaving(true); setMessage("");
     const { data: { user } } = await supabase.auth.getUser();
     const now = new Date().toISOString();
@@ -160,8 +155,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       parts_used: partsUsed.trim() || null,
       final_work_description: finalWork.trim(),
       work_completed_by: completedBy.trim(),
-      driver_handover_confirmed: true,
-      driver_name: driverName.trim(),
       vehicle_status: "Complete",
       vehicle_status_updated_at: now,
       open_reason: null
@@ -171,14 +164,14 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       setMessage("Vehicle OUT confirmed. Repair details and driver handover saved.");
       setSelectedId(""); setWorkers([{ name: "", designation: "Mechanic", work_done: "" }]);
       setPartsUsed(""); setFinalWork(""); setCompletedBy("");
-      setDriverConfirmed(false); setDriverName(""); setOutRemarks("");
+      setOutRemarks("");
       await load();
     }
     setSaving(false);
   }
 
   const title = section === "vehicle-in" ? "Vehicle IN" : section === "vehicle-out" ? "Vehicle OUT" : section === "vehicle-in-history" ? "Vehicle IN History" : "Vehicle OUT History";
-  const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Record completed repair work and confirm driver handover before release." : "Review vehicle movements, repair details and status history.";
+  const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Record completed repair work and release the vehicle after final checks." : "Review vehicle movements, repair details and status history.";
   const statusFor = (vehicle: Visit) => vehicle.vehicle_status || (vehicle.status === "OUT" ? "Complete" : "Check in Progress");
   const logsFor = (id: string) => history.filter(h => h.vehicle_visit_id === id);
   const releasableVehicles = vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter) && (!String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") || ["Completed", "Complete"].includes(v.vehicle_status || "")));
@@ -238,11 +231,9 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           </div>)}
         </div>
         <div className="siteFormCard" style={{ marginTop: 18 }}>
-          <div className="siteFormTitle"><div className="siteIcon">03</div><div><h3>Driver handover confirmation</h3><p>Confirm the vehicle was handed back to its driver before completing Vehicle OUT.</p></div></div>
-          <div className="siteFields"><label>Driver Name<input value={driverName} onChange={e => setDriverName(e.target.value)} required /></label><label className="siteAddress">OUT Remarks<input value={outRemarks} onChange={e => setOutRemarks(e.target.value)} placeholder="Final inspection / release remarks" /></label></div>
-          <label className="siteFootnote" style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16 }}><input type="checkbox" checked={driverConfirmed} onChange={e => setDriverConfirmed(e.target.checked)} /> I confirm the vehicle has been handed over to the driver.</label>
+          <div className="siteFormTitle"><div className="siteIcon">03</div><div><h3>Release remarks</h3><p>Add any final inspection or release notes (optional).</p></div></div>
+          <div className="siteFields"><label className="siteAddress">OUT Remarks<input value={outRemarks} onChange={e => setOutRemarks(e.target.value)} placeholder="Final inspection / release remarks" /></label></div>
         </div>
-        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving || previewMode}>{saving ? "Saving..." : "Confirm Vehicle OUT"}</button></div>
       </form>}
     </div>}
 
