@@ -54,6 +54,11 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [finalWork, setFinalWork] = useState("");
   const [completedBy, setCompletedBy] = useState("");
   const [outRemarks, setOutRemarks] = useState("");
+  const [historySearch,setHistorySearch] = useState("");
+  const [historyStatus,setHistoryStatus] = useState("all");
+  const [historyView,setHistoryView] = useState<"cards"|"table">("cards");
+  const [historySort,setHistorySort] = useState<"in_at"|"ptc_id"|"site"|"vehicle_type"|"status">("in_at");
+  const [historySortDirection,setHistorySortDirection] = useState<"asc"|"desc">("desc");
 
   const isAdmin = profile.role === "admin";
   const selectedVehicle = vehicles.find(v => v.id === selectedId) || null;
@@ -175,6 +180,11 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const statusFor = (vehicle: Visit) => vehicle.vehicle_status || (vehicle.status === "OUT" ? "Complete" : "Check in Progress");
   const logsFor = (id: string) => history.filter(h => h.vehicle_visit_id === id);
   const releasableVehicles = vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter) && (!String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") || ["Completed", "Complete"].includes(v.vehicle_status || "")));
+  const historyRows = useMemo(()=>visibleVehicles.filter(v=>{
+    const status=statusFor(v);
+    const text=[v.ptc_id,v.vehicle_type,v.purpose_of_visit,v.complaint,siteName(v.site_id),status,v.in_remark,v.out_remark].join(" ").toLowerCase();
+    return (!historySearch||text.includes(historySearch.toLowerCase()))&&(historyStatus==="all"||status.toLowerCase()===historyStatus.toLowerCase());
+  }).sort((a,b)=>{const av=historySort==="site"?siteName(a.site_id):historySort==="status"?statusFor(a):String((a as any)[historySort]||"");const bv=historySort==="site"?siteName(b.site_id):historySort==="status"?statusFor(b):String((b as any)[historySort]||"");const cmp=historySort==="in_at"?Date.parse(av)-Date.parse(bv):av.localeCompare(bv,undefined,{numeric:true,sensitivity:"base"});return historySortDirection==="asc"?cmp:-cmp;}),[visibleVehicles,historySearch,historyStatus,historySort,historySortDirection,sites]);
 
   return <section className="sitePage">
     <div className="siteIntro">
@@ -238,7 +248,8 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       </form>}
     </div>}
 
-    {visibleVehicles.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
+    {(section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="moduleToolbar moduleToolbarAdvanced vehicleHistoryToolbar"><input aria-label="Search vehicle history" placeholder="Search PTC ID, site, vehicle type, problem..." value={historySearch} onChange={e=>setHistorySearch(e.target.value)}/><select aria-label="Filter vehicle status" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="all">All statuses</option>{Array.from(new Set(visibleVehicles.map(v=>statusFor(v)))).filter(Boolean).sort().map(s=><option key={s} value={s}>{s}</option>)}</select><button type="button" className="toolbarIconButton" aria-pressed={historyView==="cards"} title="Card view" onClick={()=>setHistoryView("cards")}>▦</button><button type="button" className="toolbarIconButton" aria-pressed={historyView==="table"} title="Excel table view" onClick={()=>setHistoryView("table")}>▤</button><span>{historyRows.length} records</span></div>}
+    {historyView==="table"&&(section === "vehicle-in-history" || section === "vehicle-out-history") ? <div className="moduleExcelTableWrap"><table className="moduleExcelTable"><thead><tr>{[{key:"ptc_id",label:"PTC ID"},{key:"site",label:"Site"},{key:"vehicle_type",label:"Vehicle Type"},{key:"purpose_of_visit",label:"Purpose"},{key:"status",label:"Status"},{key:"in_at",label:"Vehicle IN"},{key:"out_at",label:"Vehicle OUT"},{key:"complaint",label:"Problem"},{key:"duration",label:"Garage Duration"}].map(col=><th key={col.key}><button type="button" onClick={()=>{const key=col.key==="site"?"site":col.key==="status"?"status":col.key==="duration"?"in_at":col.key as any;setHistorySortDirection(historySort===key&&historySortDirection==="asc"?"desc":"asc");setHistorySort(key);}}>{col.label} {historySort===(col.key==="duration"?"in_at":col.key) ? (historySortDirection==="asc"?"↑":"↓"):"↕"}</button></th>}<th>Details</th></tr></thead><tbody>{historyRows.map(v=><tr key={v.id}><td>{v.ptc_id||"—"}</td><td>{siteName(v.site_id)}</td><td>{v.vehicle_type||"—"}</td><td>{v.purpose_of_visit||"—"}</td><td>{statusFor(v)}</td><td>{v.in_at?formatDateTime(v.in_at):"—"}</td><td>{v.out_at?formatDateTime(v.out_at):"—"}</td><td title={v.complaint||""}>{v.complaint||"—"}</td><td>{formatElapsedDuration(v.in_at,v.out_at)}</td><td><details><summary>View</summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN Remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT Remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Final Work</small><b>{v.final_work_description||v.work_description||"—"}</b></div></div></details></td></tr>)}</tbody></table></div> : (historyView==="cards" || !(section === "vehicle-in-history" || section === "vehicle-out-history")) && historyRows.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
       <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{vehicle.ptc_id || "No PTC ID"} · {siteName(vehicle.site_id)}</span><h3>{vehicle.vehicle_type}</h3><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
       <div className="recordCardFields">
         <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div><div className="recordCardField"><small>Garage IN</small><b>{formatDateTime(vehicle.in_at)}</b></div>
@@ -257,7 +268,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         <div className="recordCardFields expanded">{logsFor(vehicle.id).map(log => <div className="recordCardField" key={log.id}><small>{formatDateTime(log.changed_at)}</small><b>{log.vehicle_status}{log.reason ? " · " + log.reason : ""}</b></div>)}</div>
       </details>
     </article>)}
-    {!loading && visibleVehicles.length === 0 && (section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="siteEmpty">No vehicle history records found.</div>}
+    {!loading && historyRows.length === 0 && (section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="siteEmpty">No vehicle history records match this search or filter.</div>}
     {loading && <div className="siteEmpty">Loading vehicle records...</div>}
     <div className="siteFootnote">Vehicle IN and OUT timestamps are automatic. Repair Time / Garage Duration is calculated from Vehicle IN to Vehicle OUT. Existing historical records remain available.</div>
   </section>;
