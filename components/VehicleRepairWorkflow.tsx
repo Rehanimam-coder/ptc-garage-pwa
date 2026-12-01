@@ -46,6 +46,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [vehicleType, setVehicleNumber] = useState("");
   const [problem, setProblem] = useState("");
   const [purpose, setPurpose] = useState("Breakdown");
+  const [vehicleStatus, setVehicleStatus] = useState("Check in Progress");
   const [otherPurpose, setOtherPurpose] = useState("");
   const [inRemarks, setInRemarks] = useState("");
   const [selectedId, setSelectedId] = useState("");
@@ -117,13 +118,13 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       complaint: problem.trim(),
       purpose_of_visit: purpose === "Other" ? "Other: " + otherPurpose.trim() : purpose,
       in_remark: inRemarks.trim() || null,
-      vehicle_status: "Check in Progress",
+      vehicle_status: vehicleStatus,
       received_by: user?.id
     });
     if (error) setMessage("Could not register Vehicle IN: " + error.message);
     else {
-      setMessage("Vehicle IN registered successfully. Status: Check In Progress.");
-      setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setOtherPurpose(""); setInRemarks("");
+      setMessage("Vehicle IN registered successfully. Status: ${vehicleStatus}.");
+      setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setOtherPurpose(""); setVehicleStatus("Check in Progress"); setInRemarks("");
       await load();
     }
     setSaving(false);
@@ -179,7 +180,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const description = section === "vehicle-in" ? "Register vehicles entering the garage and start their repair tracking." : section === "vehicle-out" ? "Record completed repair work and release the vehicle after final checks." : "Review vehicle movements, repair details and status history.";
   const statusFor = (vehicle: Visit) => vehicle.vehicle_status || (vehicle.status === "OUT" ? "Complete" : "Check in Progress");
   const logsFor = (id: string) => history.filter(h => h.vehicle_visit_id === id);
-  const releasableVehicles = vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter) && (!String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") || ["Completed", "Complete"].includes(v.vehicle_status || "")));
+  const releasableVehicles = vehicles.filter(v => v.status === "IN" && (!siteFilter || v.site_id === siteFilter) && (!String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") || ["Completed", "Complete", "Done"].includes(v.vehicle_status || "")));
   const historyRows = useMemo(()=>visibleVehicles.filter(v=>{
     const status=statusFor(v);
     const text=[v.ptc_id,v.vehicle_type,v.purpose_of_visit,v.complaint,siteName(v.site_id),status,v.in_remark,v.out_remark].join(" ").toLowerCase();
@@ -206,6 +207,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
           <label>Vehicle Type<input value={vehicleType} onChange={e => setVehicleNumber(e.target.value)} placeholder="e.g. Truck, Excavator, Pickup, Bus" required /></label>
           <label>Problem Description<input value={problem} onChange={e => setProblem(e.target.value)} placeholder="Describe the problem" required /></label>
           <label>Purpose of Visit<select value={purpose} onChange={e => { setPurpose(e.target.value); setOtherPurpose(""); }}><option value="">Select purpose</option>{purposes.map(p => <option key={p}>{p}</option>)}</select></label>
+          <label>Vehicle Status<select value={vehicleStatus} onChange={e => setVehicleStatus(e.target.value)}><option>Check in Progress</option><option>Waiting for Parts</option><option>Work in Progress</option><option>Completed</option></select></label>
           {purpose === "Other" && <label>Other purpose<input value={otherPurpose} onChange={e => setOtherPurpose(e.target.value)} required /></label>}
           <label className="siteAddress">IN Remarks<input value={inRemarks} onChange={e => setInRemarks(e.target.value)} placeholder="Additional notes (optional)" /></label>
         </div>
