@@ -88,7 +88,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     setLoading(false);
   }
 
-  useEffect(() => { setPreviewMode(window.location.hostname !== "ptc-garage.vercel.app"); }, []);
+  useEffect(() => { setPreviewMode(!["ptc-garage.rehanimam095.workers.dev", "ptc-garage.vercel.app"].includes(window.location.hostname)); }, []);
   useEffect(() => { if (!isAdmin) setSiteFilter(profile.site_id || ""); }, [profile.user_id, profile.role, profile.site_id]);
   useEffect(() => { void load(); }, [profile.user_id, section]);
 
