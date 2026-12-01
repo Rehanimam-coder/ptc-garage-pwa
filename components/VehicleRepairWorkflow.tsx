@@ -238,7 +238,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       </form>}
     </div>}
 
-    {visibleVehicles.map(vehicle => <article className="recordCard" key={vehicle.id}>
+    {visibleVehicles.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
       <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{vehicle.ptc_id || "No PTC ID"} · {siteName(vehicle.site_id)}</span><h3>{vehicle.vehicle_type}</h3><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
       <div className="recordCardFields">
         <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div><div className="recordCardField"><small>Garage IN</small><b>{formatDateTime(vehicle.in_at)}</b></div>
