@@ -188,12 +188,12 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     {message && <div className={message.toLowerCase().includes("successfully") || message.includes("confirmed.") ? "siteSuccess" : "siteError"}>{message}</div>}
 
     {section === "vehicle-in" && <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon">01</div><div><h3>Register Vehicle IN</h3><p>PTC ID, vehicle type, site and problem are recorded at garage entry.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon">01</div><div><h3>Register Vehicle IN</h3><p>Record the PTC ID, vehicle type, site and reported problem when the vehicle enters.</p></div></div>
       <form className="siteForm" onSubmit={registerVehicleIn}>
         <div className="siteFields">
           {isAdmin && <label>Site<select required value={siteFilter} onChange={e => setSiteFilter(e.target.value)}><option value="">Select site</option>{sites.filter(s => s.is_active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
           <label>PTC ID<input value={ptcId} onChange={e => setPtcId(e.target.value)} placeholder="Enter PTC ID" required /></label>
-          <label>Vehicle Type<input value={vehicleType} onChange={e => setVehicleNumber(e.target.value)} placeholder="Registration / fleet number" required /></label>
+          <label>Vehicle Type<input value={vehicleType} onChange={e => setVehicleNumber(e.target.value)} placeholder="e.g. Truck, Excavator, Pickup, Bus" required /></label>
           <label>Problem Description<input value={problem} onChange={e => setProblem(e.target.value)} placeholder="Describe the problem" required /></label>
           <label>Purpose of Visit<select value={purpose} onChange={e => { setPurpose(e.target.value); setOtherPurpose(""); }}><option value="">Select purpose</option>{purposes.map(p => <option key={p}>{p}</option>)}</select></label>
           {purpose === "Other" && <label>Other purpose<input value={otherPurpose} onChange={e => setOtherPurpose(e.target.value)} required /></label>}
@@ -204,7 +204,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     </div>}
 
     {section === "vehicle-out" && <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Vehicle OUT & Work Details</h3><p>Select a vehicle ready for release. Breakdown vehicles become available after Admin marks them Completed.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon">02</div><div><h3>Vehicle OUT & Work Details</h3><p>Select the vehicle, record its final work details and mechanic names, then confirm release.</p></div></div>
       <div className="siteFields">
         <label className="siteAddress">Select vehicle ready for Vehicle OUT<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
       </div>
@@ -218,15 +218,15 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         </div>
         <div className="siteFields">
           <label className="siteAddress">Parts Used<input value={partsUsed} onChange={e => setPartsUsed(e.target.value)} placeholder="List parts fitted / used" /></label>
-          <label className="siteAddress">Final Work Description<textarea value={finalWork} onChange={e => setFinalWork(e.target.value)} placeholder="Describe the final repair and checks completed" required /></label>
+          <label className="siteAddress">Overall Work Description<textarea value={finalWork} onChange={e => setFinalWork(e.target.value)} placeholder="Describe the final repair and checks completed" required /></label>
           <label>Work Completed By<input value={completedBy} onChange={e => setCompletedBy(e.target.value)} placeholder="Technician / responsible person" required /></label>
         </div>
         <div className="siteFormCard" style={{ marginTop: 18 }}>
           <div className="workTeamHeading"><b>Mechanic / Technician details</b><button type="button" className="secondaryBtn" onClick={() => setWorkers(p => [...p, { name: "", designation: "Mechanic", work_done: "" }])}>+ Add mechanic</button></div>
           {workers.map((worker, index) => <div className="workTeamRow" key={index}>
-            <label>Mechanic / Technician Name<input value={worker.name} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, name: e.target.value } : w))} required /></label>
+            <label>Mechanic Name<input value={worker.name} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, name: e.target.value } : w))} required /></label>
             <label>Designation<input value={worker.designation} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, designation: e.target.value } : w))} required /></label>
-            <label>Work Description<input value={worker.work_done} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, work_done: e.target.value } : w))} required /></label>
+            <label>Work Details<input value={worker.work_done} onChange={e => setWorkers(p => p.map((w, i) => i === index ? { ...w, work_done: e.target.value } : w))} required /></label>
             {workers.length > 1 && <button type="button" className="iconAction deactivate" onClick={() => setWorkers(p => p.filter((_, i) => i !== index))}>Remove</button>}
           </div>)}
         </div>
