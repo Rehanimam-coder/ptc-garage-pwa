@@ -534,7 +534,7 @@ export default function Home() {
     ]
     : profile.role === "supervisor"
     ? [
-      {label:"WORKFORCE",items:[{id:"attendance",label:"Attendance",icon:CalendarClock}]},
+      {label:"WORKFORCE",items:[{id:"attendance",label:"Employee Timesheet",icon:CalendarClock}]},
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
