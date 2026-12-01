@@ -2,141 +2,193 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Download, RefreshCw, Clock3, CalendarCheck, Save, Trash2 } from "lucide-react";
+import { Download, RefreshCw, CalendarDays, Save, Clock3 } from "lucide-react";
 
 type Profile = { user_id:string; role:"admin"|"supervisor"|"storekeeper"|"manager"; site_id:string|null; full_name:string };
 type Site = { id:string; name:string };
 type Employee = { id:string; employee_code:string; full_name:string; department:string|null; designation:string|null; site_id:string|null; employment_status:string };
-type AttendanceRow = { id:string; employee_id:string; site_id:string; work_date:string; status:"Present"|"Absent"|"Off Duty"|"On Leave"; remarks:string|null; marked_by:string };
+type TimesheetRow = { id:string; employee_id:string; site_id:string|null; work_date:string; employee_code:string|null; employee_name:string; employee_role:string|null; working_location:string|null; in_time:string|null; lunch_start:string|null; lunch_end:string|null; out_time:string|null; working_hours:number|null; remarks:string|null; marked_by:string };
 type OvertimeRow = { id:string; employee_id:string; site_id:string|null; overtime_date:string; hours:number; remarks:string|null; entered_by:string };
-const STATUSES = ["Present","Absent","Off Duty","On Leave"] as const;
-const today = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"); };
+type Draft = { work_date:string; employee_code:string; employee_name:string; employee_role:string; working_location:string; in_time:string; lunch_start:string; lunch_end:string; out_time:string; overtime:string; remarks:string };
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
+const monthNow=()=>today().slice(0,7);
+const monthRange=(month:string)=>{const [y,m]=month.split("-").map(Number);return {from:month+"-01",to:new Date(y,m,0).toISOString().slice(0,10),days:new Date(y,m,0).getDate()};};
+const dayName=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("en-US",{weekday:"long"});
+const timeValue=(v:string|null|undefined)=>v?v.slice(0,5):"";
+const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sites:Site[]}) {
   const isAdmin=profile.role==="admin";
   const [employees,setEmployees]=useState<Employee[]>([]);
-  const [attendance,setAttendance]=useState<AttendanceRow[]>([]);
+  const [records,setRecords]=useState<TimesheetRow[]>([]);
   const [overtime,setOvertime]=useState<OvertimeRow[]>([]);
-  const [date,setDate]=useState(today());
+  const [month,setMonth]=useState(monthNow());
   const [siteFilter,setSiteFilter]=useState(profile.site_id||"all");
-  const [statusDraft,setStatusDraft]=useState<Record<string,string>>({});
-  const [remarksDraft,setRemarksDraft]=useState<Record<string,string>>({});
+  const [activeEmployee,setActiveEmployee]=useState("");
+  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
   const [loading,setLoading]=useState(true);
-  const [saving,setSaving]=useState(false);
+  const [savingKey,setSavingKey]=useState("");
   const [message,setMessage]=useState("");
-  const [tab,setTab]=useState<"attendance"|"overtime">( "attendance");
-  const [otEmployee,setOtEmployee]=useState("");
-  const [otDate,setOtDate]=useState(today());
-  const [otHours,setOtHours]=useState("");
-  const [otRemarks,setOtRemarks]=useState("");
-  const [editingOvertime,setEditingOvertime]=useState<string|null>(null);
-  const [otSaving,setOtSaving]=useState(false);
-  const [otFrom,setOtFrom]=useState(today().slice(0,7)+"-01");
-  const [otTo,setOtTo]=useState(today());
+  const [view,setView]=useState<"timesheet"|"overtime">("timesheet");
+  const [reportFrom,setReportFrom]=useState(monthNow()+"-01");
+  const [reportTo,setReportTo]=useState(today());
 
+  const range=useMemo(()=>monthRange(month),[month]);
   const load=useCallback(async()=>{
     if(!supabase)return;
     setLoading(true);setMessage("");
-    let eq=supabase.from("employee_directory").select("id,employee_code,full_name,department,designation,site_id,employment_status").in("employment_status",["Active","On Leave"]).order("full_name");
-    if(!isAdmin && profile.site_id)eq=eq.eq("site_id",profile.site_id);
-    const {data:people,error:peopleError}=await eq;
+    let peopleQuery=supabase.from("employee_directory").select("id,employee_code,full_name,department,designation,site_id,employment_status").in("employment_status",["Active","On Leave"]).order("full_name");
+    if(!isAdmin&&profile.site_id)peopleQuery=peopleQuery.eq("site_id",profile.site_id);
+    const {data:people,error:peopleError}=await peopleQuery;
     if(peopleError){setMessage("Could not load employees: "+peopleError.message);setLoading(false);return;}
-    const visible=(people||[]).filter((e:Employee)=>isAdmin || (!!e.site_id && e.site_id===profile.site_id && !(e.department||"").toLowerCase().includes("preventive maintenance")));
+    const visible=(people||[]).filter((e:Employee)=>isAdmin|| (!!e.site_id&&e.site_id===profile.site_id&&!(e.department||"").toLowerCase().includes("preventive maintenance")));
     setEmployees(visible);
-    let aq=supabase.from("employee_attendance").select("*").eq("work_date",date).order("created_at");
-    if(!isAdmin)aq=aq.eq("site_id",profile.site_id||"");
-    else if(siteFilter!=="all")aq=aq.eq("site_id",siteFilter);
-    const {data:marks,error:markError}=await aq;
-    if(markError)setMessage("Could not load attendance: "+markError.message);
-    else{
-      const rows=(marks||[]) as AttendanceRow[];setAttendance(rows);
-      setStatusDraft(Object.fromEntries(rows.map(r=>[r.employee_id,r.status])));
-      setRemarksDraft(Object.fromEntries(rows.map(r=>[r.employee_id,r.remarks||""])));
-    }
+    if(!activeEmployee&&visible.length)setActiveEmployee(visible[0].id);
+    if(activeEmployee&&!visible.some(e=>e.id===activeEmployee))setActiveEmployee(visible[0]?.id||"");
+    let tsQuery=supabase.from("employee_timesheet").select("*").gte("work_date",range.from).lte("work_date",range.to).order("work_date");
+    if(!isAdmin)tsQuery=tsQuery.eq("site_id",profile.site_id||"");
+    else if(siteFilter!=="all")tsQuery=tsQuery.eq("site_id",siteFilter);
+    const {data:ts,error:tsError}=await tsQuery;
+    if(tsError)setMessage("Could not load timesheet: "+tsError.message);else setRecords((ts||[]) as TimesheetRow[]);
     if(isAdmin){
-      const {data:ot,error:otError}=await supabase.from("employee_overtime").select("*").gte("overtime_date",otFrom).lte("overtime_date",otTo).order("overtime_date",{ascending:false});
+      const {data:ot,error:otError}=await supabase.from("employee_overtime").select("*").gte("overtime_date",reportFrom).lte("overtime_date",reportTo).order("overtime_date",{ascending:false});
       if(otError)setMessage("Could not load overtime: "+otError.message);else setOvertime((ot||[]) as OvertimeRow[]);
     }else setOvertime([]);
+    setDrafts({});
     setLoading(false);
-  },[date,isAdmin,otFrom,otTo,profile.site_id,siteFilter]);
+  },[activeEmployee,isAdmin,month,profile.site_id,range.from,range.to,reportFrom,reportTo,siteFilter]);
   useEffect(()=>{void load();},[load]);
 
-  const attendanceEmployees=useMemo(()=>employees.filter(e=>isAdmin?(siteFilter==="all" || e.site_id===siteFilter):e.site_id===profile.site_id),[employees,isAdmin,siteFilter,profile.site_id]);
+  const visibleEmployees=useMemo(()=>employees.filter(e=>!isAdmin||siteFilter==="all"||e.site_id===siteFilter),[employees,isAdmin,siteFilter]);
+  const employee=visibleEmployees.find(e=>e.id===activeEmployee)||visibleEmployees[0];
   const employeeById=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
-  const filteredOvertime=useMemo(()=>overtime.filter(r=>siteFilter==="all" || r.site_id===siteFilter || (!r.site_id && (employeeById.get(r.employee_id)?.department||"").toLowerCase().includes("preventive maintenance"))),[overtime,siteFilter,employeeById]);
-  const overtimeTotal=useMemo(()=>filteredOvertime.reduce((n,r)=>n+Number(r.hours||0),0),[filteredOvertime]);
+  const recordMap=useMemo(()=>new Map(records.map(r=>[r.employee_id+"|"+r.work_date,r])),[records]);
+  const overtimeMap=useMemo(()=>new Map(overtime.map(r=>[r.employee_id+"|"+r.overtime_date,r])),[overtime]);
+  const monthDays=useMemo(()=>Array.from({length:range.days},(_,i)=>range.from.slice(0,8)+String(i+1).padStart(2,"0")),[range.days,range.from]);
+  const employeeRows=useMemo(()=>records.filter(r=>r.employee_id===employee?.id),[records,employee]);
+  const totalHours=employeeRows.reduce((n,r)=>n+Number(r.working_hours||0),0);
+  const totalOt=employeeRows.reduce((n,r)=>n+Number(overtimeMap.get(r.employee_id+"|"+r.work_date)?.hours||0),0);
+  const reportTotal=overtime.reduce((n,r)=>n+Number(r.hours||0),0);
 
-  async function saveAttendance(employee:Employee){
+  function keyFor(empId:string,date:string){return empId+"|"+date;}
+  function getDraft(emp:Employee,date:string):Draft{
+    const key=keyFor(emp.id,date);
+    if(drafts[key])return drafts[key];
+    const row=recordMap.get(key);
+    const ot=overtimeMap.get(key);
+    return {
+      work_date:row?.work_date||date,employee_code:row?.employee_code||emp.employee_code||"",
+      employee_name:row?.employee_name||emp.full_name,employee_role:row?.employee_role||emp.designation||"",
+      working_location:row?.working_location||sites.find(s=>s.id===emp.site_id)?.name||(emp.site_id?"":"PM Team"),
+      in_time:timeValue(row?.in_time),lunch_start:timeValue(row?.lunch_start),lunch_end:timeValue(row?.lunch_end),
+      out_time:timeValue(row?.out_time),overtime:ot?String(Number(ot.hours)):"",remarks:row?.remarks||""
+    };
+  }
+  function changeDraft(emp:Employee,date:string,field:keyof Draft,value:string){
+    const key=keyFor(emp.id,date);
+    setDrafts(prev=>({...prev,[key]:{...getDraft(emp,date),...prev[key], [field]:value}}));
+  }
+
+  async function saveRow(emp:Employee,date:string){
     if(!supabase)return;
-    const status=(statusDraft[employee.id]||"Present") as typeof STATUSES[number];
-    if(!STATUSES.includes(status)){setMessage("Choose a valid attendance status.");return;}
-    setSaving(true);setMessage("");
+    const key=keyFor(emp.id,date);const draft=getDraft(emp,date);
+    const hours= draft.overtime.trim()===""?0:Number(draft.overtime);
+    if(!Number.isFinite(hours)||hours<0||hours>24){setMessage("OT must be between 0 and 24 hours.");return;}
+    if(draft.lunch_start&&!draft.lunch_end||!draft.lunch_start&&draft.lunch_end){setMessage("Please enter both Lunch Start and Lunch End.");return;}
+    const existing=recordMap.get(key);
+    const hasWork=!!(draft.in_time||draft.lunch_start||draft.lunch_end||draft.out_time||draft.remarks.trim()||
+      draft.employee_code!==emp.employee_code||draft.employee_name!==emp.full_name||
+      draft.employee_role!==(emp.designation||"")||draft.working_location!==(sites.find(s=>s.id===emp.site_id)?.name||(emp.site_id?"":"PM Team")));
+    setSavingKey(key);setMessage("");
     const {data:{user}}=await supabase.auth.getUser();
-    const {error}=await supabase.from("employee_attendance").upsert({
-      employee_id:employee.id,site_id:employee.site_id,work_date:date,status,
-      remarks:remarksDraft[employee.id]?.trim()||null,marked_by:user?.id
-    },{onConflict:"employee_id,work_date"});
-    if(error)setMessage("Could not save attendance: "+error.message);
-    else{setMessage("Attendance saved for "+employee.full_name+".");await load();}
-    setSaving(false);
+    let savedRecord:TimesheetRow|null=existing||null;
+    if(hasWork){
+      const payload={employee_id:emp.id,site_id:emp.site_id,work_date:draft.work_date,employee_code:draft.employee_code.trim()||null,
+        employee_name:draft.employee_name.trim()||emp.full_name,employee_role:draft.employee_role.trim()||null,
+        working_location:draft.working_location.trim()||null,in_time:draft.in_time||null,lunch_start:draft.lunch_start||null,
+        lunch_end:draft.lunch_end||null,out_time:draft.out_time||null,remarks:draft.remarks.trim()||null,marked_by:user?.id};
+      const result=existing
+        ?await supabase.from("employee_timesheet").update(payload).eq("id",existing.id).select("*").single()
+        :await supabase.from("employee_timesheet").upsert(payload,{onConflict:"employee_id,work_date"}).select("*").single();
+      if(result.error){setMessage("Could not save timesheet: "+result.error.message);setSavingKey("");return;}
+      savedRecord=result.data as TimesheetRow;
+    }
+    if(isAdmin){
+      const existingOt=overtimeMap.get(key);
+      if(hours>0){
+        const otPayload={employee_id:emp.id,site_id:emp.site_id,overtime_date:draft.work_date,hours,remarks:draft.remarks.trim()||null,entered_by:user?.id};
+        const otResult=await supabase.from("employee_overtime").upsert(otPayload,{onConflict:"employee_id,overtime_date"}).select("*").single();
+        if(otResult.error){setMessage("Timesheet saved, but OT could not be saved: "+otResult.error.message);setSavingKey("");return;}
+        setOvertime(prev=>[...prev.filter(x=>!(x.employee_id===emp.id&&x.overtime_date===draft.work_date)),otResult.data as OvertimeRow]);
+      }else if(existingOt){
+        const del=await supabase.from("employee_overtime").delete().eq("id",existingOt.id);
+        if(del.error){setMessage("Timesheet saved, but OT could not be cleared: "+del.error.message);setSavingKey("");return;}
+        setOvertime(prev=>prev.filter(x=>x.id!==existingOt.id));
+      }
+    }
+    if(savedRecord)setRecords(prev=>[...prev.filter(x=>x.id!==savedRecord!.id&&!(x.employee_id===savedRecord!.employee_id&&x.work_date===savedRecord!.work_date)),savedRecord!]);
+    setDrafts(prev=>{const next={...prev};delete next[key];return next;});
+    setMessage("Saved "+emp.full_name+" · "+draft.work_date);
+    setSavingKey("");
   }
 
-  async function saveOvertime(e:React.FormEvent){
-    e.preventDefault();if(!supabase||!isAdmin)return;
-    const hours=Number(otHours);
-    if(!otEmployee||!otDate||!Number.isFinite(hours)||hours<=0||hours>24){setMessage("Select an employee, date and valid overtime hours (maximum 24).");return;}
-    const emp=employees.find(x=>x.id===otEmployee);
-    if(!emp){setMessage("Employee not found.");return;}
-    setOtSaving(true);setMessage("");
-    const {data:{user}}=await supabase.auth.getUser();
-    const payload={employee_id:emp.id,site_id:emp.site_id,overtime_date:otDate,hours,remarks:otRemarks.trim()||null,entered_by:user?.id};
-    const {error}=editingOvertime?await supabase.from("employee_overtime").update(payload).eq("id",editingOvertime):await supabase.from("employee_overtime").insert(payload);
-    if(error)setMessage("Could not save overtime: "+error.message);
-    else{setMessage(editingOvertime?"Overtime entry updated.":"Overtime entry saved.");setEditingOvertime(null);setOtEmployee("");setOtHours("");setOtRemarks("");await load();}
-    setOtSaving(false);
+  function exportEmployee(){
+    if(!employee)return;
+    const rows=monthDays.map(date=>{
+      const d=getDraft(employee,date);const saved=recordMap.get(keyFor(employee.id,date));
+      const ot=overtimeMap.get(keyFor(employee.id,date));
+      const h=saved?.working_hours;
+      return [d.employee_code,d.employee_name,d.employee_role,d.working_location,d.in_time,d.lunch_start,d.lunch_end,d.out_time,h,ot?.hours||d.overtime,dayName(d.work_date),d.work_date];
+    });
+    const header=["ID NO","Name","Role","Working Location","In","Lunch Start","Lunch End","Out","Hrs","OT","Day","Date"];
+    const csv=[header,...rows].map(row=>row.map(csvCell).join(",")).join("\r\n");
+    const a=document.createElement("a");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+    a.href=url;a.download=(employee.employee_code||"Employee")+"_"+month+"_Timesheet.csv";a.click();URL.revokeObjectURL(url);
+  }
+  function exportOvertime(){
+    const rows=overtime.map(r=>{const e=employeeById.get(r.employee_id);return [r.overtime_date,e?.employee_code,e?.full_name,e?.designation,e?.site_id?sites.find(s=>s.id===r.site_id)?.name:"PM Team",r.hours,r.remarks];});
+    const csv=[["Date","ID NO","Name","Role","Working Location","OT Hours","Remarks"],...rows].map(row=>row.map(csvCell).join(",")).join("\r\n");
+    const a=document.createElement("a");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+    a.href=url;a.download="PTC_Overtime_"+reportFrom+"_to_"+reportTo+".csv";a.click();URL.revokeObjectURL(url);
   }
 
-  function editOvertime(row:OvertimeRow){setEditingOvertime(row.id);setOtEmployee(row.employee_id);setOtDate(row.overtime_date);setOtHours(String(row.hours));setOtRemarks(row.remarks||"");setTab("overtime");window.scrollTo({top:0,behavior:"smooth"});}
-
-  async function deleteOvertime(id:string){
-    if(!supabase||!isAdmin||!window.confirm("Delete this overtime entry?"))return;
-    const {error}=await supabase.from("employee_overtime").delete().eq("id",id);
-    if(error)setMessage("Could not delete overtime: "+error.message);else{setMessage("Overtime entry deleted.");await load();}
-  }
-
-  function exportCsv(kind:"attendance"|"overtime"){
-    const rows=kind==="attendance"?attendance.map(r=>{const e=employeeById.get(r.employee_id);return [r.work_date,e?.employee_code,e?.full_name,e?.department,sites.find(s=>s.id===r.site_id)?.name,r.status,r.remarks];}):filteredOvertime.map(r=>{const e=employeeById.get(r.employee_id);return [r.overtime_date,e?.employee_code,e?.full_name,e?.department,sites.find(s=>s.id===r.site_id)?.name||"PM / All sites",r.hours,r.remarks];});
-    const header=kind==="attendance"?["Date","Employee ID","Employee Name","Department","Site","Status","Remarks"]:["Date","Employee ID","Employee Name","Department","Site","Overtime Hours","Remarks"];
-    const csv=[header,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
-    const link=document.createElement("a");const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));link.href=url;link.download=kind==="attendance"?"PTC_Attendance_"+date+".csv":"PTC_Overtime_"+otFrom+"_to_"+otTo+".csv";link.click();URL.revokeObjectURL(url);
-  }
-
-  const marked=new Set(attendance.map(r=>r.employee_id));
-  return <section className="sitePage attendancePage">
-    <div className="siteIntro"><div><span className="eyebrow dark">PEOPLE MANAGEMENT</span><h1>Attendance &amp; Overtime</h1><p>Daily attendance by site and Admin-controlled overtime records.</p></div><button className="refreshBtn" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></div>
-    <div className="attendanceTabs"><button className={tab==="attendance"?"filterActive":"filterBtn"} onClick={()=>setTab("attendance")}><CalendarCheck size={15}/> Attendance</button>{isAdmin&&<button className={tab==="overtime"?"filterActive":"filterBtn"} onClick={()=>setTab("overtime")}><Clock3 size={15}/> Overtime</button>}</div>
-    {message&&<div className={message.startsWith("Could not")||message.startsWith("Select")?"siteError":"siteSuccess"} style={{marginBottom:14}}>{message}</div>}
-    {tab==="attendance"&&<>
-      <div className="siteFormCard"><div className="siteFields attendanceFilters">
-        <label>Attendance Date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
-        {isAdmin?<label>Site<select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites + PM team</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:<label>Assigned Site<input value={sites.find(s=>s.id===profile.site_id)?.name||"Assigned site"} disabled/></label>}
+  return <section className="sitePage attendancePage timesheetPage">
+    <div className="siteIntro"><div><span className="eyebrow dark">PEOPLE MANAGEMENT</span><h1>Employee Timesheet</h1><p>Monthly employee-wise working hours and Admin-controlled overtime.</p></div><button className="refreshBtn" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></div>
+    <div className="attendanceTabs"><button className={view==="timesheet"?"filterActive":"filterBtn"} onClick={()=>setView("timesheet")}><CalendarDays size={15}/> Timesheet</button>{isAdmin&&<button className={view==="overtime"?"filterActive":"filterBtn"} onClick={()=>setView("overtime")}><Clock3 size={15}/> Overtime Report</button>}</div>
+    {message&&<div className={message.startsWith("Could not")||message.includes("must")||message.includes("but OT")?"siteError":"siteSuccess"} style={{marginBottom:14}}>{message}</div>}
+    {view==="timesheet"&&<>
+      <div className="siteFormCard timesheetToolbar"><div className="siteFields attendanceFilters">
+        <label>Month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+        {isAdmin?<label>Site<select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites + PM team</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:<label>Working Site<input value={sites.find(s=>s.id===profile.site_id)?.name||"Assigned site"} disabled/></label>}
       </div></div>
-      <div className="siteListHeader"><div><h3>Daily attendance</h3><p>{attendanceEmployees.length} employees · {marked.size} marked for {date}</p></div><button className="secondaryBtn" onClick={()=>exportCsv("attendance")} disabled={!attendance.length}><Download size={15}/> Export CSV</button></div>
-      {loading?<div className="siteEmpty">Loading attendance...</div>:attendanceEmployees.length===0?<div className="siteEmpty">No active employees found for this selection.</div>:<div className="siteTableWrap"><table className="siteTable attendanceTable"><thead><tr><th>Employee ID</th><th>Employee Name</th><th>Department</th>{isAdmin&&<th>Site</th>}<th>Status</th><th>Remarks</th><th>Action</th></tr></thead><tbody>{attendanceEmployees.map(emp=><tr key={emp.id}><td>{emp.employee_code}</td><td><b>{emp.full_name}</b><small className="tableSub">{emp.designation||""}</small></td><td>{emp.department||"—"}</td>{isAdmin&&<td>{sites.find(s=>s.id===emp.site_id)?.name||"PM Team"}</td>}<td><select value={statusDraft[emp.id]||"Present"} onChange={e=>setStatusDraft(v=>({...v,[emp.id]:e.target.value}))}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></td><td><input className="attendanceRemark" value={remarksDraft[emp.id]||""} onChange={e=>setRemarksDraft(v=>({...v,[emp.id]:e.target.value}))} placeholder="Optional"/></td><td><button className="iconAction" disabled={saving} onClick={()=>void saveAttendance(emp)}><Save size={14}/> {marked.has(emp.id)?"Update":"Save"}</button></td></tr>)}</tbody></table></div>}
+      {loading?<div className="siteEmpty">Loading employee timesheet...</div>:visibleEmployees.length===0?<div className="siteEmpty">No active employees found for this selection.</div>:<>
+        <div className="employeeSheetTabs" role="tablist">{visibleEmployees.map(emp=><button key={emp.id} role="tab" aria-selected={employee?.id===emp.id} className={employee?.id===emp.id?"active":""} onClick={()=>setActiveEmployee(emp.id)}><b>{emp.full_name}</b><small>{emp.employee_code||"No ID"}</small></button>)}</div>
+        {employee&&<><div className="timesheetSummary"><div><small>EMPLOYEE</small><b>{employee.full_name}</b><span>{employee.employee_code} · {employee.designation||employee.department||"—"}</span></div><div><small>MONTHLY WORK HOURS</small><b>{totalHours.toFixed(2)}</b></div><div><small>OVERTIME HOURS</small><b>{totalOt.toFixed(2)}</b></div><button className="secondaryBtn" onClick={exportEmployee}><Download size={15}/> Export Excel CSV</button></div>
+          <div className="timesheetTableWrap"><table className="siteTable employeeTimesheetTable"><thead><tr><th>ID NO</th><th>Name</th><th>Role</th><th>Working Location</th><th>In</th><th>Lunch</th><th>Lunch</th><th>Out</th><th>Hrs</th><th>OT</th><th>Day</th><th>Date</th><th>Save</th></tr></thead><tbody>
+            {monthDays.map(date=>{const draft=getDraft(employee,date);const saved=recordMap.get(keyFor(employee.id,date));const ot=overtimeMap.get(keyFor(employee.id,date));const hours=saved?.working_hours;const day=dayName(draft.work_date);return <tr key={date}>
+              <td><input aria-label="ID number" value={draft.employee_code} onChange={e=>changeDraft(employee,date,"employee_code",e.target.value)}/></td>
+              <td><input aria-label="Employee name" value={draft.employee_name} onChange={e=>changeDraft(employee,date,"employee_name",e.target.value)}/></td>
+              <td><input aria-label="Role" value={draft.employee_role} onChange={e=>changeDraft(employee,date,"employee_role",e.target.value)}/></td>
+              <td><input aria-label="Working location" value={draft.working_location} onChange={e=>changeDraft(employee,date,"working_location",e.target.value)}/></td>
+              <td><input aria-label="In time" type="time" value={draft.in_time} onChange={e=>changeDraft(employee,date,"in_time",e.target.value)}/></td>
+              <td><input aria-label="Lunch start" type="time" value={draft.lunch_start} onChange={e=>changeDraft(employee,date,"lunch_start",e.target.value)}/></td>
+              <td><input aria-label="Lunch end" type="time" value={draft.lunch_end} onChange={e=>changeDraft(employee,date,"lunch_end",e.target.value)}/></td>
+              <td><input aria-label="Out time" type="time" value={draft.out_time} onChange={e=>changeDraft(employee,date,"out_time",e.target.value)}/></td>
+              <td className="hoursCell">{hours===null||hours===undefined?"—":Number(hours).toFixed(2)}</td>
+              <td>{isAdmin?<input aria-label="Overtime hours" className="otCellInput" type="number" min="0" max="24" step="0.25" value={draft.overtime} onChange={e=>changeDraft(employee,date,"overtime",e.target.value)}/>:<span>{ot?Number(ot.hours).toFixed(2):"—"}</span>}</td>
+              <td className={day==="Friday"?"fridayCell":""}>{day.toUpperCase()}</td>
+              <td><input aria-label="Date" type="date" value={draft.work_date} onChange={e=>changeDraft(employee,date,"work_date",e.target.value)}/></td>
+              <td><button className="timesheetSaveBtn" disabled={savingKey===keyFor(employee.id,date)} onClick={()=>void saveRow(employee,date)} title="Save row"><Save size={14}/></button></td>
+            </tr>;})}
+          </tbody></table></div>
+          <p className="timesheetHint">Edit any cell and press Save at the end of that row. Hrs is calculated automatically from Out − In − Lunch Break. Friday is highlighted in green.</p>
+        </>}
+      </>}
     </>}
-    {tab==="overtime"&&isAdmin&&<>
-      <div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Clock3 size={19}/></div><div><h3>{editingOvertime?"Edit overtime entry":"Add overtime entry"}</h3><p>Enter overtime received from Supervisors by WhatsApp. Only Admin can manage this section.</p></div></div>
-        <form className="siteForm" onSubmit={saveOvertime}><div className="siteFields">
-          <label>Employee<select value={otEmployee} onChange={e=>setOtEmployee(e.target.value)} required><option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.employee_code} · {e.full_name}{!e.site_id?" · PM Team":""}</option>)}</select></label>
-          <label>Overtime Date<input type="date" value={otDate} onChange={e=>setOtDate(e.target.value)} required/></label>
-          <label>Overtime Hours<input type="number" min="0.25" max="24" step="0.25" value={otHours} onChange={e=>setOtHours(e.target.value)} placeholder="e.g. 2.5" required/></label>
-          
-          <label className="siteAddress">Remarks / WhatsApp reference<input value={otRemarks} onChange={e=>setOtRemarks(e.target.value)} placeholder="Optional details"/></label>
-        </div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={otSaving}>{otSaving?"Saving...":editingOvertime?"Update Overtime":"Save Overtime"} <Save size={15}/></button></div></form>
-      </div>
-      <div className="siteFormCard"><div className="siteFields attendanceFilters"><label>Report From<input type="date" value={otFrom} onChange={e=>setOtFrom(e.target.value)}/></label><label>Report To<input type="date" value={otTo} onChange={e=>setOtTo(e.target.value)}/></label><label>Filter Site<select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites + PM team</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div></div>
-      <div className="siteListHeader"><div><h3>Overtime report</h3><p>{filteredOvertime.length} entries · {overtimeTotal.toFixed(2)} hours total</p></div><button className="secondaryBtn" onClick={()=>exportCsv("overtime")} disabled={!filteredOvertime.length}><Download size={15}/> Export CSV</button></div>
-      {loading?<div className="siteEmpty">Loading overtime...</div>:<div className="siteTableWrap"><table className="siteTable attendanceTable"><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Site</th><th>Hours</th><th>Remarks</th><th>Action</th></tr></thead><tbody>{filteredOvertime.map(r=>{const e=employeeById.get(r.employee_id);return <tr key={r.id}><td>{r.overtime_date}</td><td><b>{e?.employee_code} · {e?.full_name}</b></td><td>{e?.department||"—"}</td><td>{sites.find(s=>s.id===r.site_id)?.name||"PM Team"}</td><td><b>{Number(r.hours).toFixed(2)}</b></td><td>{r.remarks||"—"}</td><td><div className="siteActions"><button className="iconAction" onClick={()=>editOvertime(r)}>Edit</button><button className="iconAction deactivate" onClick={()=>void deleteOvertime(r.id)}><Trash2 size={14}/> Delete</button></div></td></tr>})}</tbody></table></div>}
+    {view==="overtime"&&isAdmin&&<>
+      <div className="siteFormCard"><div className="siteFields attendanceFilters"><label>Report From<input type="date" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label>Report To<input type="date" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label></div></div>
+      <div className="siteListHeader"><div><h3>Overtime report</h3><p>{overtime.length} employee-day entries · {reportTotal.toFixed(2)} hours total</p></div><button className="secondaryBtn" onClick={exportOvertime} disabled={!overtime.length}><Download size={15}/> Export Excel CSV</button></div>
+      <div className="timesheetTableWrap"><table className="siteTable attendanceTable"><thead><tr><th>Date</th><th>ID NO</th><th>Employee</th><th>Role</th><th>Site</th><th>OT Hours</th><th>Remarks</th></tr></thead><tbody>{overtime.map(r=>{const e=employeeById.get(r.employee_id);return <tr key={r.id}><td>{r.overtime_date}</td><td>{e?.employee_code||"—"}</td><td><b>{e?.full_name||"Unknown"}</b></td><td>{e?.designation||"—"}</td><td>{sites.find(s=>s.id===r.site_id)?.name||"PM Team"}</td><td>{Number(r.hours).toFixed(2)}</td><td>{r.remarks||"—"}</td></tr>;})}</tbody></table></div>
     </>}
   </section>;
 }
