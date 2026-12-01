@@ -95,6 +95,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
   async function saveRow(emp:Employee,date:string){
     if(!supabase)return;
     const key=keyFor(emp.id,date);const draft=getDraft(emp,date);
+    if(!draft.work_date){setMessage("Please enter a valid date.");return;}
     const hours= draft.overtime.trim()===""?0:Number(draft.overtime);
     if(!Number.isFinite(hours)||hours<0||hours>24){setMessage("OT must be between 0 and 24 hours.");return;}
     if(draft.lunch_start&&!draft.lunch_end||!draft.lunch_start&&draft.lunch_end){setMessage("Please enter both Lunch Start and Lunch End.");return;}
