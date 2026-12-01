@@ -17,6 +17,16 @@ with check (
   or (
     current_app_role() = 'supervisor'
     and site_id = current_app_site_id()
+    and created_by = auth.uid()
+    and source_vehicle_visit_id is not null
+    and exists (
+      select 1
+      from public.vehicle_visits v
+      where v.id = source_vehicle_visit_id
+        and v.site_id = current_app_site_id()
+        and v.received_by = auth.uid()
+        and lower(coalesce(v.purpose_of_visit, '')) like '%breakdown%'
+    )
   )
 );
 
