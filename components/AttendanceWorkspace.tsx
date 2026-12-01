@@ -52,12 +52,14 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
     const {data:ts,error:tsError}=await tsQuery;
     if(tsError)setMessage("Could not load timesheet: "+tsError.message);else setRecords((ts||[]) as TimesheetRow[]);
     if(isAdmin){
-      const {data:ot,error:otError}=await supabase.from("employee_overtime").select("*").gte("overtime_date",reportFrom).lte("overtime_date",reportTo).order("overtime_date",{ascending:false});
+      const otFrom=view==="timesheet"?range.from:reportFrom;
+      const otTo=view==="timesheet"?range.to:reportTo;
+      const {data:ot,error:otError}=await supabase.from("employee_overtime").select("*").gte("overtime_date",otFrom).lte("overtime_date",otTo).order("overtime_date",{ascending:false});
       if(otError)setMessage("Could not load overtime: "+otError.message);else setOvertime((ot||[]) as OvertimeRow[]);
     }else setOvertime([]);
     setDrafts({});
     setLoading(false);
-  },[activeEmployee,isAdmin,month,profile.site_id,range.from,range.to,reportFrom,reportTo,siteFilter]);
+  },[activeEmployee,isAdmin,month,profile.site_id,range.from,range.to,reportFrom,reportTo,siteFilter,view]);
   useEffect(()=>{void load();},[load]);
 
   const visibleEmployees=useMemo(()=>employees.filter(e=>!isAdmin||siteFilter==="all"||e.site_id===siteFilter),[employees,isAdmin,siteFilter]);
@@ -166,7 +168,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
         <div className="employeeSheetTabs" role="tablist">{visibleEmployees.map(emp=><button key={emp.id} role="tab" aria-selected={employee?.id===emp.id} className={employee?.id===emp.id?"active":""} onClick={()=>setActiveEmployee(emp.id)}><b>{emp.full_name}</b><small>{emp.employee_code||"No ID"}</small></button>)}</div>
         {employee&&<><div className="timesheetSummary"><div><small>EMPLOYEE</small><b>{employee.full_name}</b><span>{employee.employee_code} · {employee.designation||employee.department||"—"}</span></div><div><small>MONTHLY WORK HOURS</small><b>{totalHours.toFixed(2)}</b></div><div><small>OVERTIME HOURS</small><b>{totalOt.toFixed(2)}</b></div><button className="secondaryBtn" onClick={exportEmployee}><Download size={15}/> Export Excel CSV</button></div>
           <div className="timesheetTableWrap"><table className="siteTable employeeTimesheetTable"><thead><tr><th>ID NO</th><th>Name</th><th>Role</th><th>Working Location</th><th>In</th><th>Lunch</th><th>Lunch</th><th>Out</th><th>Hrs</th><th>OT</th><th>Day</th><th>Date</th><th>Save</th></tr></thead><tbody>
-            {monthDays.map(date=>{const draft=getDraft(employee,date);const saved=recordMap.get(keyFor(employee.id,date));const ot=overtimeMap.get(keyFor(employee.id,date));const hours=calcHours(draft);const day=dayName(draft.work_date);return <tr key={date}>
+            {monthDays.map(date=>{const draft=getDraft(employee,date);const ot=overtimeMap.get(keyFor(employee.id,date));const hours=calcHours(draft);const day=dayName(draft.work_date);return <tr key={date}>
               <td><input aria-label="ID number" value={draft.employee_code} onChange={e=>changeDraft(employee,date,"employee_code",e.target.value)}/></td>
               <td><input aria-label="Employee name" value={draft.employee_name} onChange={e=>changeDraft(employee,date,"employee_name",e.target.value)}/></td>
               <td><input aria-label="Role" value={draft.employee_role} onChange={e=>changeDraft(employee,date,"employee_role",e.target.value)}/></td>
