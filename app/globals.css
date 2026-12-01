@@ -450,3 +450,12 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .vehicleMovementCard .recordCardEyebrow{font-size:15px;line-height:1.35;letter-spacing:.02em}
 .vehicleMovementCard .recordCardTitle h3{font-size:14px;line-height:1.35}
 @media(max-width:600px){.vehicleMovementCard .recordCardEyebrow{font-size:14px}.vehicleMovementCard .recordCardTitle h3{font-size:13px}}
+
+
+/* Keep the desktop workspace sidebar in place while only the page content scrolls. */
+@media(min-width:651px){
+  .appShell{align-items:start}
+  .sidebar{position:sticky;top:0;height:100vh;min-height:100vh;overflow:hidden;align-self:start}
+  .sidebar .sideNav{min-height:0;overscroll-behavior:contain}
+  .mainArea{min-width:0}
+}
