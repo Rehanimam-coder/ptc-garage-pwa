@@ -44,6 +44,13 @@ to authenticated
 using (current_app_role() = 'admin');
 
 alter table public.breakdown_jobs
+  drop constraint if exists breakdown_jobs_status_check;
+
+alter table public.breakdown_jobs
+  add constraint breakdown_jobs_status_check
+  check (status = any (array['Open','In Progress','Waiting for Parts','Check in Progress','Completed','Cancelled']::text[]));
+
+alter table public.breakdown_jobs
   alter column status set default 'Check in Progress';
 
 alter table public.vehicle_visits
