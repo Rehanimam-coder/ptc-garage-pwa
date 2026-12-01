@@ -2,7 +2,7 @@
 create table if not exists public.employee_attendance (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid not null references public.employee_directory(id) on delete restrict,
-  site_id uuid not null references public.sites(id) on delete restrict,
+  site_id uuid references public.sites(id) on delete restrict,
   work_date date not null,
   status text not null check (status in ('Present','Absent','Off Duty','On Leave')),
   remarks text,
