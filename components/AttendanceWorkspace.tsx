@@ -103,7 +103,7 @@ export default function AttendanceWorkspace({profile,sites}:{profile:Profile;sit
     setSavingKey(key);setMessage("");
     const {data:{user}}=await supabase.auth.getUser();
     let savedRecord:TimesheetRow|null=existing||null;
-    if(hasWork){
+    if(hasWork||existing){
       const payload={employee_id:emp.id,site_id:emp.site_id,work_date:draft.work_date,employee_code:draft.employee_code.trim()||null,
         employee_name:draft.employee_name.trim()||emp.full_name,employee_role:draft.employee_role.trim()||null,
         working_location:draft.working_location.trim()||null,in_time:draft.in_time||null,lunch_start:draft.lunch_start||null,
