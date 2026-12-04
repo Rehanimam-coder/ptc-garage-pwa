@@ -58,8 +58,8 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r)));
   const completed=count(r=>/completed|done/.test(normalized(r)));
   const visibleFiltered=statusFilter!=="all"?filtered:filtered.filter(r=>recordView==="history"?/completed|done/.test(normalized(r)):/completed|done/.test(normalized(r))===false);
-  const stages=["Waiting for Parts","Check in Progress","Work in Progress","Completed"];
-  const stageIndex=(status:string)=>{const v=status.toLowerCase();if(/completed|done/.test(v))return 3;if(/work in progress/.test(v))return 2;if(/check in progress|in progress/.test(v))return 1;if(/waiting/.test(v))return 0;return -1;};
+  const stages=["Check in Progress","Waiting for Parts","Work in Progress","Completed"];
+  const stageIndex=(status:string)=>{const v=status.toLowerCase();if(/completed|done/.test(v))return 3;if(/waiting for parts|waiting/.test(v))return 1;if(/work in progress|parts received|service center|outside garage/.test(v))return 2;if(/check in progress|detecting|investigation|in progress/.test(v))return 0;return -1;};
   const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
   const label=(r:any)=>String(r.status||"Open");
   return <div className="breakdownBoard">
