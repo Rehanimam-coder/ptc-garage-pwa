@@ -124,18 +124,17 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
       id: "breakdown-" + r.id,
       date: r.reported_date || r.entry_time_text || r.created_at || "",
       category: "Breakdown Repair",
-      title: r.complaint || r.problem_category || "Breakdown reported",
+      title: r.complaint || "Breakdown reported",
       description: [
-        r.problem_category ? "Category: " + r.problem_category : "",
+        r.entry_time_text ? "Reported / Entry: " + formatDateTime(r.entry_time_text) : "",
+        r.completed_time_text ? "Work completed: " + formatDateTime(r.completed_time_text) : "",
+        r.repair_time ? "Repair duration: " + r.repair_time : "",
         r.remarks ? "Remarks: " + r.remarks : "",
-        r.entry_time_text ? "Entry time: " + r.entry_time_text : "",
-        r.completed_time_text ? "Completed time: " + r.completed_time_text : "",
-        r.repair_time ? "Repair time: " + r.repair_time : "",
-        r.parts_order_date_text ? "Parts ordered: " + r.parts_order_date_text : "",
-        r.parts_received_date_text ? "Parts received: " + r.parts_received_date_text : "",
+        r.parts_order_date_text ? "Parts ordered: " + formatDateTime(r.parts_order_date_text) : "",
+        r.parts_received_date_text ? "Parts received: " + formatDateTime(r.parts_received_date_text) : "",
         r.waiting_days_for_parts ? "Parts waiting: " + r.waiting_days_for_parts : ""
-      ].filter(Boolean).join(" · "),
-      site: siteName(r.site_id, r.source_site),
+      ].filter(Boolean).join("  |  "),
+      site: siteName(r.site_id, r.source_site).replace(/\\b\\w/g, (letter: string) => letter.toUpperCase()),
       status: r.status || "Recorded",
       mechanic: r.assigned_to || "",
       quantity: "",
@@ -215,6 +214,6 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         </>}
       </div>
     </div>
-    <div className="siteFootnote">All 353 PTC vehicle/equipment records are listed from PTC Assets. Work history and breakdown dates are collected only from entries saved through the Daily Maintenance form.</div>
+    <div className="siteFootnote">All 353 PTC vehicle/equipment records are listed from PTC Assets. Work history combines Daily Maintenance entries with imported historical Breakdown Management records.</div>
   </section>;
 }
