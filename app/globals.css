@@ -907,3 +907,11 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 
 .vehicleAssetMeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0 8px;max-width:760px}.vehicleAssetMeta span{display:flex;flex-direction:column;gap:4px;padding:9px 11px;border:1px solid #e4ebe7;border-radius:9px;background:#f8fbf9;min-width:0}.vehicleAssetMeta small{font-size:10px;color:#718096;font-weight:700}.vehicleAssetMeta b{font-size:12px;color:#203447;overflow-wrap:anywhere}.vehicleFileHeader .vehicleAssetSite{margin-top:4px}
 @media(max-width:700px){.vehicleAssetMeta{grid-template-columns:1fr;gap:6px}.vehicleFileHeader{flex-direction:column}}
+
+
+.vehicleHistoryTypeFilters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 13px}
+.vehicleHistoryTypeFilters button{display:inline-flex;align-items:center;gap:9px;min-height:38px;padding:0 13px;border:1px solid #dce8e0;border-radius:9px;background:#fff;color:#365647;font-size:11px;font-weight:750;cursor:pointer}
+.vehicleHistoryTypeFilters button b{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:20px;background:#eef4f0;color:#486655;font-size:10px}
+.vehicleHistoryTypeFilters button.active{background:#176b47;border-color:#176b47;color:#fff}
+.vehicleHistoryTypeFilters button.active b{background:rgba(255,255,255,.18);color:#fff}
+@media(max-width:600px){.vehicleHistoryTypeFilters{display:grid;grid-template-columns:1fr}.vehicleHistoryTypeFilters button{justify-content:space-between}}
