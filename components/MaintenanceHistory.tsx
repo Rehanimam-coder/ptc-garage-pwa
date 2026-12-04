@@ -115,6 +115,7 @@ export default function MaintenanceHistory({profile,sites}:{profile:Profile;site
        <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{historyStatus(r)}</td>
        <td style={{padding:"11px 14px",minWidth:220,whiteSpace:"normal"}}>{cleanRemark||"—"}</td>
        <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{r.work_reference||r.ref_number||details.map((d:any)=>d.reference_number).filter(Boolean).join(" · ")||"—"}</td>
+       {isAdmin&&<td style={{padding:"11px 14px",whiteSpace:"nowrap"}}><button className="iconAction deactivate" onClick={()=>deleteHistoryRecord(r)}>Delete</button></td>}
       </tr>;})}{visible.length===0&&<tr><td colSpan={isAdmin?14:13} style={{padding:28,textAlign:"center",color:"#64748b"}}>No maintenance history found for these filters.</td></tr>}</tbody>
     </table>
    </div>
