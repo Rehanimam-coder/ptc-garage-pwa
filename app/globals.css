@@ -598,6 +598,11 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownJob:hover{border-color:#b8d8c6;box-shadow:0 9px 24px rgba(16,36,62,.08);transform:translateY(-2px)}
 .breakdownJobTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .breakdownPtc{display:inline-flex;padding:5px 9px;border-radius:6px;background:#edf7f1;color:#18794e;font-size:10px;font-weight:800;letter-spacing:.3px}
+.breakdownAssetHeading{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:3px}
+.breakdownPtc{padding:7px 12px;font-size:19px;line-height:1.2;letter-spacing:.2px;border-radius:8px}
+.breakdownLocation{display:inline-flex;align-items:center;padding:7px 11px;border-radius:8px;background:#eef3ff;color:#294f91;font-size:16px;font-weight:800;letter-spacing:.2px}
+.breakdownVehicleIdentity h3{display:inline-flex;align-items:center;margin:0;padding:7px 11px;border-radius:8px;background:#fff4e8;color:#9a5118;font-size:16px;line-height:1.2;font-weight:800}
+@media(max-width:600px){.breakdownAssetHeading{gap:6px}.breakdownPtc{font-size:17px}.breakdownLocation,.breakdownVehicleIdentity h3{font-size:14px;padding:6px 9px}}
 .breakdownVehicleIdentity h3{margin:8px 0 3px;font:800 17px Manrope,sans-serif;color:#172b43}
 .breakdownVehicleIdentity small{font-size:10px;color:#718096}
 .breakdownStatus{flex:0 0 auto;padding:7px 10px;border-radius:20px;font-size:10px;font-weight:800;background:#edf3f8;color:#476176}
