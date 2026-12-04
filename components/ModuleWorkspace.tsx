@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ClipboardList, Wrench, CheckCircle2, AlertCircle, Package, Cog, Search, PackageCheck, Building2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import GeneralStoreHistory from "@/components/GeneralStoreHistory";
@@ -63,15 +64,15 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
   const label=(r:any)=>String(r.status||"Open");
   const summaryCards=[
-    {key:"total",label:"TOTAL RECORDS",rows:rows},
-    {key:"breakdowns",label:"BREAKDOWNS",rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown"))},
-    {key:"completed",label:"COMPLETED",rows:rows.filter(r=>/completed|done/.test(normalized(r)))},
-    {key:"open",label:"OPEN CASES",rows:rows.filter(r=>!/completed|done/.test(normalized(r)))},
-    {key:"waiting",label:"WAITING FOR PARTS",rows:rows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
-    {key:"work",label:"WORK IN PROGRESS",rows:rows.filter(r=>/work in progress/.test(normalized(r)))},
-    {key:"check",label:"CHECK IN PROGRESS",rows:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(normalized(r)))},
-    {key:"parts",label:"PARTS RECEIVED",rows:rows.filter(r=>/parts received/.test(normalized(r)))},
-    {key:"service",label:"SENT SERVICE CENTER",rows:rows.filter(r=>/service center|outside garage/.test(normalized(r)))}
+    {key:"total",label:"TOTAL RECORDS",icon:ClipboardList,rows:rows},
+    {key:"breakdowns",label:"BREAKDOWNS",icon:Wrench,rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown"))},
+    {key:"completed",label:"COMPLETED",icon:CheckCircle2,rows:rows.filter(r=>/completed|done/.test(normalized(r)))},
+    {key:"open",label:"OPEN CASES",icon:AlertCircle,rows:rows.filter(r=>!/completed|done/.test(normalized(r)))},
+    {key:"waiting",label:"WAITING FOR PARTS",icon:Package,rows:rows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
+    {key:"work",label:"WORK IN PROGRESS",icon:Cog,rows:rows.filter(r=>/work in progress/.test(normalized(r)))},
+    {key:"check",label:"CHECK IN PROGRESS",icon:Search,rows:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(normalized(r)))},
+    {key:"parts",label:"PARTS RECEIVED",icon:PackageCheck,rows:rows.filter(r=>/parts received/.test(normalized(r)))},
+    {key:"service",label:"SENT SERVICE CENTER",icon:Building2,rows:rows.filter(r=>/service center|outside garage/.test(normalized(r)))}
   ];
   const selectedSummaryCard=summaryCards.find(card=>card.key===selectedSummary);
   return <div className="breakdownBoard">
@@ -80,7 +81,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
       <div className="breakdownSummaryHeading"><div><h3>Breakdown Summary</h3><p>Select a card to see matching breakdown records.</p></div>{selectedSummaryCard&&<button type="button" onClick={()=>setSelectedSummary("")}>Clear selection</button>}</div>
       <div className="breakdownSummaryCards">
         {summaryCards.map((card,index)=><button type="button" key={card.key} className="breakdownSummaryCard" data-tone={index%9} aria-pressed={selectedSummary===card.key} onClick={()=>setSelectedSummary(selectedSummary===card.key?"":card.key)}>
-          <span>{card.label}</span><strong>{card.rows.length}</strong><small>View matching records</small>
+          <span className="breakdownSummaryCardLabel"><card.icon size={19} strokeWidth={2.1} aria-hidden="true" />{card.label}</span><strong>{card.rows.length}</strong><small>View matching records</small>
         </button>)}
       </div>
       {selectedSummaryCard&&<div className="breakdownSummaryResults"><h4>{selectedSummaryCard.label} — Matching Records ({selectedSummaryCard.rows.length})</h4>
