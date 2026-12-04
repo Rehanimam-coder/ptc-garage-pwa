@@ -9,6 +9,7 @@ import GeneralMaintenance from "@/components/GeneralMaintenance";
 import MaintenanceHistory from "@/components/MaintenanceHistory";
 import ManagerDashboard from "@/components/ManagerDashboard";
 import AdminReportCreation from "@/components/AdminReportCreation";
+import VehicleCards from "@/components/VehicleCards";
 import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
 import ArabicTranslator from "@/components/ArabicTranslator";
@@ -552,7 +553,7 @@ export default function Home() {
       {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
       ...(profile.role==="admin" ? [
-        {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit}]}
+        {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit},{id:"vehicle-cards",label:"Vehicle Cards",icon:CarFront}]}
       ] : []),
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
     ];
@@ -650,6 +651,7 @@ export default function Home() {
         {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
+        {section==="vehicle-cards"&&profile.role==="admin"&&<VehicleCards profile={profile} sites={sites}/>}
         {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role!=="storekeeper" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
