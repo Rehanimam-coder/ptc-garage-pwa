@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import GeneralStoreHistory from "@/components/GeneralStoreHistory";
+import DateInput from "@/components/DateInput";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null };
 type Site = { id: string; name: string; is_active: boolean };
