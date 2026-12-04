@@ -413,51 +413,70 @@ function parseCsvRows(input:string):Record<string,any>[] {
  return lines.slice(1).map((line,index)=>{const cells=parseLine(line);if(cells.length>headers.length)throw new Error("CSV row "+(index+2)+" has more values than the header row.");const row:Record<string,any>={};headers.forEach((h,i)=>{const v=cells[i]??"";if(v!=="")row[h]=v;});if(!Object.keys(row).length)throw new Error("CSV row "+(index+2)+" is empty.");return row;});
 }
 function HistoricalImports({profile}:{profile:Profile}){
- const [raw,setRaw]=useState("");const [notice,setNotice]=useState("");const [table,setTable]=useState("ptc_assets");const [previewCount,setPreviewCount]=useState(0);const [busy,setBusy]=useState(false);
+ const [raw,setRaw]=useState("");const [notice,setNotice]=useState("");const [table,setTable]=useState("ptc_assets");const [previewCount,setPreviewCount]=useState(0);const [busy,setBusy]=useState(false);const [fileName,setFileName]=useState("");
  const tables=[{value:"ptc_assets",label:"PTC assets"},{value:"general_store_items",label:"General Stores"},{value:"preventive_maintenance",label:"Preventive maintenance"}];
- function parseInput(){
-   const input=raw.trim();if(!input)throw new Error("Paste or type your historical data first.");
-   let parsed:any;
-   if(input.startsWith("[")||input.startsWith("{")){
-     try{parsed=JSON.parse(input);}catch{throw new Error("Invalid JSON. Check commas, quotation marks and brackets.");}
-     if(Array.isArray(parsed)){}
-     else if(parsed&&typeof parsed==="object"){
-       const wrapped=parsed.records??parsed.rows??parsed.data??parsed.items;
-       parsed=Array.isArray(wrapped)?wrapped:[parsed];
-     }else throw new Error("JSON must contain an array of records or one record object.");
-   }else{
-     parsed=parseCsvRows(input);
-   }
-   if(!Array.isArray(parsed)||parsed.length===0)throw new Error("No records found. Provide at least one data row.");
-   if(parsed.length>500)throw new Error("Maximum 500 records per import.");
-   if(parsed.some((row:any)=>!row||typeof row!=="object"||Array.isArray(row)))throw new Error("Every imported record must be a JSON object or a CSV data row.");
+ function normalizeRows(parsed:any):Record<string,any>[] {
+   if(!Array.isArray(parsed)&&parsed&&typeof parsed==="object"){const wrapped=parsed.records??parsed.rows??parsed.data??parsed.items;parsed=Array.isArray(wrapped)?wrapped:[parsed];}
+   if(!Array.isArray(parsed)||parsed.length===0)throw new Error("No records found. Check that the selected file contains data rows.");
+   if(parsed.some((row:any)=>!row||typeof row!=="object"||Array.isArray(row)))throw new Error("Every imported record must be an object with column names.");
    return parsed as Record<string,any>[];
  }
+ function parseInput(){
+   const input=raw.trim();if(!input)throw new Error("Choose an Excel/CSV/JSON file or paste your historical data first.");
+   let parsed:any;
+   if(input.startsWith("[")||input.startsWith("{")){try{parsed=JSON.parse(input);}catch{throw new Error("Invalid JSON. Check commas, quotation marks and brackets.");}}
+   else parsed=parseCsvRows(input);
+   return normalizeRows(parsed);
+ }
+ async function handleFile(file?:File){
+   if(!file)return;
+   setNotice("");setPreviewCount(0);setFileName(file.name);
+   try{
+     const lower=file.name.toLowerCase();let rows:Record<string,any>[]=[];
+     if(lower.endsWith(".json")){const parsed=JSON.parse(await file.text());rows=normalizeRows(parsed);}
+     else if(lower.endsWith(".csv")){rows=parseCsvRows(await file.text());}
+     else if(lower.endsWith(".xlsx")||lower.endsWith(".xls")){
+       const XLSX=await import("xlsx");const buffer=await file.arrayBuffer();const workbook=XLSX.read(buffer,{type:"array",cellDates:true});
+       const sheet=workbook.Sheets[workbook.SheetNames[0]];
+       if(!sheet)throw new Error("The workbook does not contain a worksheet.");
+       rows=normalizeRows(XLSX.utils.sheet_to_json(sheet,{defval:null,raw:false}));
+     }else throw new Error("Unsupported file. Please select .xlsx, .xls, .csv or .json.");
+     if(rows.length>50000)throw new Error("This file contains more than 50,000 rows. Split it into smaller files.");
+     setRaw(JSON.stringify(rows));setPreviewCount(rows.length);setNotice(file.name+": "+rows.length+" record(s) loaded. Review the selected destination, then import.");
+   }catch(error){setRaw("");setPreviewCount(0);setNotice(error instanceof Error?error.message:"Could not read this file.");}
+ }
  function validate(){
-   try{const rows=parseInput();setPreviewCount(rows.length);setNotice(rows.length+" record(s) ready. Check the selected table, then click Import records.");}
+   try{const rows=parseInput();if(rows.length>50000)throw new Error("Maximum 50,000 records per import. Split the file into smaller files.");setPreviewCount(rows.length);setNotice(rows.length+" record(s) ready. Data will be imported in batches of 100.");}
    catch(error){setPreviewCount(0);setNotice(error instanceof Error?error.message:"Could not validate the data.");}
  }
  async function importRows(e:React.FormEvent){
    e.preventDefault();if(!supabase||busy)return;
    let rows:Record<string,any>[];
-   try{rows=parseInput();}catch(error){setPreviewCount(0);setNotice(error instanceof Error?error.message:"Could not read the data.");return;}
-   setBusy(true);setNotice("Importing "+rows.length+" record(s)...");
+   try{rows=parseInput();if(rows.length>50000)throw new Error("Maximum 50,000 records per import. Split the file into smaller files.");}
+   catch(error){setPreviewCount(0);setNotice(error instanceof Error?error.message:"Could not read the data.");return;}
+   setBusy(true);let imported=0;setNotice("Importing "+rows.length+" record(s) in batches of 100...");
    const payload=rows.map(row=>{const {id:_internalId,created_by:_createdBy,...fields}=row;return {...fields,created_by:profile.user_id,site_id:fields.site_id||profile.site_id};});
-   const {error}=await supabase.from(table).insert(payload);
-   if(error){setNotice("Import failed: "+error.message);setPreviewCount(rows.length);}
-   else{setNotice("Successfully imported "+rows.length+" historical record(s) into "+tables.find(x=>x.value===table)?.label+". Existing records were not changed.");setRaw("");setPreviewCount(0);}
-   setBusy(false);
+   for(let offset=0;offset<payload.length;offset+=100){
+     const batch=payload.slice(offset,offset+100);
+     const {error}=await supabase.from(table).insert(batch);
+     if(error){setNotice("Import stopped after "+imported+" of "+rows.length+" records. Batch "+(Math.floor(offset/100)+1)+" failed: "+error.message+" Upload the remaining rows separately after correcting the issue.");setPreviewCount(rows.length-imported);setBusy(false);return;}
+     imported+=batch.length;setNotice("Imported "+imported+" of "+rows.length+" records...");
+   }
+   setNotice("Successfully imported all "+imported+" historical record(s) into "+tables.find(x=>x.value===table)?.label+". Existing records were not changed.");
+   setRaw("");setFileName("");setPreviewCount(0);setBusy(false);
  }
  return <section className="sitePage">
    <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Historical imports</h1><p>Import older asset, stores or maintenance records without replacing existing data.</p></div></div>
    <div className="siteFormCard"><form className="siteForm" onSubmit={importRows}>
      <div className="siteFields"><label>Import into<select value={table} onChange={e=>{setTable(e.target.value);setNotice("");setPreviewCount(0);}}>{tables.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></label></div>
-     <label>Paste JSON array, JSON object, or CSV<textarea rows={12} value={raw} onChange={e=>{setRaw(e.target.value);setNotice("");setPreviewCount(0);}} placeholder={'CSV example:\nasset_name,asset_type,serial_number\nGenerator,Equipment,GEN-001\n\nJSON example:\n[{"asset_name":"Generator","asset_type":"Equipment"}]'}/></label>
-     <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={validate} disabled={busy}>Validate data</button><button className="primaryBtn siteSave" disabled={busy}>{busy?"Importing...":"Import records"}</button></div>
-     {previewCount>0&&<div className="siteSuccess">{previewCount} record(s) validated and ready to import.</div>}
-     {notice&&<div className={notice.toLowerCase().includes("fail")||notice.toLowerCase().includes("invalid")||notice.toLowerCase().includes("error")||notice.toLowerCase().includes("empty")||notice.toLowerCase().includes("paste")?"siteError":"siteSuccess"}>{notice}</div>}
+     <label>Upload Excel, CSV or JSON file<input type="file" accept=".xlsx,.xls,.csv,.json" disabled={busy} onChange={e=>{void handleFile(e.target.files?.[0]);e.currentTarget.value="";}} /></label>
+     {fileName&&<div className="siteFootnote">Selected file: {fileName}</div>}
+     <label>Or paste JSON array, JSON object, or CSV<textarea rows={10} value={raw} onChange={e=>{setRaw(e.target.value);setFileName("");setNotice("");setPreviewCount(0);}} placeholder={'CSV example:\nasset_name,asset_type,serial_number\nGenerator,Equipment,GEN-001\n\nJSON example:\n[{"asset_name":"Generator","asset_type":"Equipment"}]'}/></label>
+     <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={validate} disabled={busy}>Validate data</button><button className="primaryBtn siteSave" disabled={busy||!raw.trim()}>{busy?"Importing...":"Import records"}</button></div>
+     {previewCount>0&&<div className="siteSuccess">{previewCount.toLocaleString()} record(s) loaded and ready to import in batches of 100.</div>}
+     {notice&&<div className={notice.toLowerCase().includes("failed")||notice.toLowerCase().includes("invalid")||notice.toLowerCase().includes("error")||notice.toLowerCase().includes("unsupported")||notice.toLowerCase().includes("stopped")?"siteError":"siteSuccess"}>{notice}</div>}
    </form></div>
-   <div className="siteFootnote">Supported formats: JSON array, one JSON object, JSON wrapped in records / rows / data / items, and CSV with a header row. Maximum 500 records per import. Imports are additive; existing records are not deleted or overwritten. Use the exact database column names in your headers.</div>
+   <div className="siteFootnote">Supported: Excel (.xlsx/.xls), CSV and JSON files, plus pasted CSV/JSON. Up to 50,000 records per import, uploaded in batches of 100. The first worksheet is used for Excel files. Use exact database column names in the first row. Imports are additive; existing records are not deleted or overwritten. For site-specific records, include a site_id column or import while signed in to the correct site account.</div>
  </section>;
 }
 function AskData(){
