@@ -65,7 +65,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }).limit(5000)),
       applySite(supabase.from("breakdown_jobs").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
       applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }).limit(5000)),
-      applySite(supabase.from("preventive_maintenance").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
+      applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }).limit(5000)),
       applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false }).limit(5000))
     ]);
     const results = [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult];
@@ -81,7 +81,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       breakdowns: breakdownResult.data || [], maintenance: historyResult.data || [],
       schedules: scheduleResult.data || [], stores: storeResult.data || []
     });
-    setUpdatedAt(new Date().toLocaleString());
+    setUpdatedAt(formatDateTime(new Date().toISOString()));
     setLoading(false);
   }, [from, to, siteId]);
 
@@ -92,6 +92,21 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const released = data.vehicles.filter(v => v.status === "OUT").length;
   const openOrders = data.orders.filter(o => !["received", "completed", "cancelled", "closed"].includes(String(o.status || "").toLowerCase())).length;
   const totalCost = costSummary(data.orders);
+  const uniquePtcIds = new Set(data.vehicles.map(v => String(v.ptc_id || "").trim()).filter(Boolean)).size;
+  const breakdownStatusRows = [
+    ["Check in Progress", ["check in progress","under investigation","detecting the issue","in progress"]],
+    ["Waiting for Parts", ["waiting for parts"]],
+    ["Work in Progress", ["work in progress","parts received"]],
+    ["Sent to Service Center", ["sent service center","send outside garage","need to send service center"]],
+    ["Completed", ["completed","done"]]
+  ].map(([statusLabel, statuses]) => ({ Status: statusLabel, Records: data.breakdowns.filter((b:any) => (statuses as string[]).includes(String(b.status||"").trim().toLowerCase())).length }));
+  const todayKey = new Date().toISOString().slice(0,10);
+  const overdueSchedules = data.schedules.filter(m => m.expected_due_date && String(m.expected_due_date).slice(0,10) < todayKey && !["completed","done","closed"].includes(String(m.status||"").toLowerCase()));
+  const pendingAgeRows = data.orders.filter(o => !["received","completed","cancelled","closed"].includes(String(o.status||"").toLowerCase())).map(o => {
+    const base = o.request_date || o.created_at;
+    const age = base ? Math.max(0, Math.floor((Date.now()-new Date(base).getTime())/86400000)) : null;
+    return { "Request Number": o.request_number || "—", "PTC ID": o.vehicle_ptc_id || "—", "Site": siteName(sites,o.site_id), "Part": o.part_name || "—", "Status": o.status || "—", "Pending Days": age ?? "—" };
+  });
   const sitesSummary = useMemo(() => sites.map(site => {
     const vehicles = data.vehicles.filter(v => v.site_id === site.id);
     const orders = data.orders.filter(o => o.site_id === site.id);
@@ -136,7 +151,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
-    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
+    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Overdue Preventive Maintenance", overdueSchedules], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
     ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
@@ -144,7 +159,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const wb = XLSX.utils.book_new();
     const summary = [
       ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", formatDate(from), "Date To", formatDate(to)], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
-      ["Total Vehicle Entries", data.vehicles.length], ["Breakdown Visits", breakdownVisits.length],
+      ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs", uniquePtcIds], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Management Records", data.breakdowns.length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
@@ -169,12 +184,15 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   }
 
   const metricCards = [
-    { label: "Vehicle Entries", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
+    { label: "Vehicle Visits", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
+    { label: "Unique PTC IDs", value: uniquePtcIds, icon: CarFront, note: "Distinct PTC IDs in selected visits" },
     { label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown" },
     { label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status" },
     { label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status" },
     { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
-    { label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values" }
+    { label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values" },
+    { label: "Overdue PM", value: overdueSchedules.length, icon: CalendarDays, note: "Past due date and not completed" },
+    { label: "Breakdown Jobs", value: data.breakdowns.length, icon: AlertTriangle, note: "Breakdown Management records in period" }
   ];
 
   const sectionTable = (title: string, rows: any[], empty: string) => {
@@ -225,6 +243,9 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
+    {sectionTable("Breakdown Management Status", breakdownStatusRows, "No breakdown management records found for this period.")}
+    {sectionTable("Pending Parts Request Ageing", pendingAgeRows, "No pending parts requests.")}
+    {sectionTable("Overdue Preventive Maintenance", overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": formatDate(m.expected_due_date), "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) })), "No overdue preventive maintenance.")}
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
     {sectionTable("Mechanic & Maintenance History", historyRows, "No maintenance history found for this period.")}
