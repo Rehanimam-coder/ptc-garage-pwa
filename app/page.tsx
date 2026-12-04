@@ -482,7 +482,7 @@ export default function Home() {
     if(!reportRows.length) return;
     const headers=["PTC ID","Vehicle Type","Purpose","Complaint","Work Description","IN Date/Time","OUT Date/Time","Status","IN Remarks","OUT Remarks","Work Details"];
     const values=reportRows.map(v=>[
-      v.ptc_id,v.vehicle_type,v.purpose_of_visit,v.complaint,v.work_description,v.in_at,v.out_at,v.status,
+      v.ptc_id,v.vehicle_type,v.purpose_of_visit,v.complaint,v.work_description,v.in_at?formatDateTime(v.in_at):"",v.out_at?formatDateTime(v.out_at):"",v.status,
       v.in_remark,v.out_remark,(v.work_details||[]).map(w=>w.name+" ("+w.designation+"): "+w.work_done).join(" | "),v.site_id
     ]);
     const csv=[headers,...values].map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
