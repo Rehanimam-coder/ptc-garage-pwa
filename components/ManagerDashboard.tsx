@@ -54,7 +54,7 @@ const durationBetween = (start?: string | null, end?: string | null) => { if (!s
 const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-CA") : "";
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
-export default function ManagerDashboard({ profile }: { profile: Profile }) {
+export default function ManagerDashboard({ profile, showExports = false }: { profile: Profile; showExports?: boolean }) {
   const [from, setFrom] = useState(localToday);
   const [to, setTo] = useState(localToday);
   const [siteId, setSiteId] = useState("all");
@@ -107,7 +107,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const released = data.vehicles.filter(v => v.status === "OUT").length;
   const openOrders = data.orders.filter(o => !["received", "completed", "cancelled", "closed"].includes(String(o.status || "").toLowerCase())).length;
   const totalCost = costSummary(data.orders);
-  const uniquePtcIds = new Set(data.vehicles.map(v => String(v.ptc_id || "").trim()).filter(Boolean)).size;
+  const uniquePtcIds = new Set([...data.vehicles, ...data.breakdowns, ...data.maintenance].map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase();
   const breakdownCards = [
     { key: "total", label: "TOTAL RECORDS", icon: ClipboardList, rows: data.breakdowns },
@@ -204,7 +204,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const wb = XLSX.utils.book_new();
     const summary = [
       ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", formatDate(from), "Date To", formatDate(to)], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
-      ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs", uniquePtcIds], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Management Records", data.breakdowns.length],
+      ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs (across all records)", uniquePtcIds], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Management Records", data.breakdowns.length], ["General Maintenance Jobs", data.maintenance.filter((r:any) => String(r.source_sheet || "").toLowerCase() === "daily maintenance").length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
@@ -272,7 +272,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
 
   return <main style={{ display: "grid", gap: 10 }}>
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, padding: "17px 19px", borderRadius: 17, background: "linear-gradient(115deg,#e0f2fe 0%,#ede9fe 52%,#fce7f3 100%)", border: "1px solid #dbeafe", boxShadow: "0 5px 18px rgba(59,130,246,.08)" }}>
-      <div><span className="managerNameBadge" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 14px", borderRadius: 10, background: "linear-gradient(110deg,#fffdf5 0%,#fff4d6 100%)", border: "1px solid #e8cf91", color: "#263b52", fontSize: 13, fontWeight: 800, letterSpacing: ".25px", boxShadow: "0 2px 8px rgba(125,95,35,.08)" }}><span style={{ color: "#b68a35", fontSize: 15 }}>✦</span>Nour EL Houda<span style={{ color: "#b68a35", fontSize: 15 }}>✦</span></span><h1 style={{ margin: "7px 0 5px", color: "#172554", fontSize: 23 }}>Manager Dashboard</h1><p style={{ margin: 0, color: "#475569" }}>All-site daily operations, maintenance, parts and purchasing reports. Welcome, Nour EL Houda.</p></div>
+      <div><span className="managerNameBadge" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 14px", borderRadius: 10, background: "linear-gradient(110deg,#fffdf5 0%,#fff4d6 100%)", border: "1px solid #e8cf91", color: "#263b52", fontSize: 13, fontWeight: 800, letterSpacing: ".25px", boxShadow: "0 2px 8px rgba(125,95,35,.08)" }}><span style={{ color: "#b68a35", fontSize: 15 }}>✦</span>{showExports ? "ADMIN REPORT CENTRE" : "Nour EL Houda"}<span style={{ color: "#b68a35", fontSize: 15 }}>✦</span></span><h1 style={{ margin: "7px 0 5px", color: "#172554", fontSize: 23 }}>{showExports ? "Report Creation" : "Manager Dashboard"}</h1><p style={{ margin: 0, color: "#475569" }}>{showExports ? "Generate the same detailed operational report format with Excel and PDF exports." : "All-site daily operations, maintenance, parts and purchasing reports. Welcome, Nour EL Houda."}</p></div>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
     </header>
     <section style={{ ...panel, background: "linear-gradient(135deg,#ffffff,#f0f9ff)", borderColor: "#bae6fd" }}>
@@ -282,7 +282,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
         <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={setTo}/></label>
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : "Refresh Dashboard"}</button>
+          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button></>}
         </div>
       </div>
       <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Dashboard data is filtered by the selected date range and site. Report generation and Excel/PDF exports are available to Admin only. Last refreshed: {updatedAt || "—"}</p>
