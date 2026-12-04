@@ -357,8 +357,6 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   if(section==="master-data")return <MasterData profile={profile}/>;
   if(section==="historical-imports")return <HistoricalImports profile={profile}/>;
   if(section==="ask-ptc-data")return <AskData/>;
-  if(section==="maintenance-history")return <MaintenanceHistory profile={profile} sites={sites}/>;
-  if(section==="general-maintenance")return <GeneralMaintenance profile={profile} sites={sites} onNavigate={onNavigate}/>;
   if(section==="centralized-reports")return <CentralReports profile={profile} sites={sites}/>;
   if(section==="parts-purchasing")return <section className="sitePage"><div className="siteIntro"><div><span className="eyebrow dark">PARTS AND SERVICES</span><h1>Parts and purchasing</h1><p>New Supervisor orders first appear in the Store Keeper New Request folder. After Request Number and Request Date are registered, they move to Parts and purchasing for invoice updates. Once Invoice Number and Total Cost are saved, Store Keeper editing is locked; Admin can still correct the record.</p></div></div><p className="siteFootnote">Store Keeper sees parts information across sites only. Vehicle details remain hidden. Admin retains edit access to purchasing records.</p></section>;
   if(section==="help-guide") {
