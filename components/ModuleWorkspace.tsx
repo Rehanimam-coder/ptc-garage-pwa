@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
-import MaintenanceHistory from "@/components/MaintenanceHistory";
-import GeneralMaintenance from "@/components/GeneralMaintenance";
 import GeneralStoreHistory from "@/components/GeneralStoreHistory";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null };
