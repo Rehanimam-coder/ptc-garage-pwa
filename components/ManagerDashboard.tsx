@@ -250,7 +250,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; return <article key={item.label} className="managerMetricCard" style={{ ...panel, padding: 12, background: `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: theme.border, boxShadow: "0 4px 12px rgba(15,23,42,.045)" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: theme.accent, fontSize: 11, fontWeight: 800 }}><span>{item.label}</span><span style={{ display: "inline-flex", padding: 7, borderRadius: 10, background: theme.iconBg }}><Icon size={17}/></span></div><b style={{ display: "block", fontSize: 23, color: "#172554", margin: "6px 0 3px" }}>{item.value}</b><small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small></article>; })}
     </section>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
-    <section style={{ ...panel, display: "grid", gap: 12, borderColor: "#cbd5e1" }}>
+    <section className="managerBreakdownPanel" style={{ ...panel, display: "grid", gap: 12, borderColor: "#cbd5e1" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div><h2 style={{ margin: 0, color: "#172554", fontSize: 16 }}>Breakdown Summary</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 11 }}>Select any card to view its matching breakdown records.</p></div>
         {selectedBreakdown && <button type="button" onClick={() => setSelectedBreakdownCard("")} style={{ ...button, minHeight: 34, padding: "6px 10px", fontSize: 11 }}>Clear selection</button>}
@@ -260,7 +260,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
           const Icon = item.icon;
           const theme = metricPalette[index % metricPalette.length];
           const active = selectedBreakdownCard === item.key;
-          return <button key={item.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : item.key)} style={{ ...panel, textAlign: "left", padding: 12, minHeight: 112, cursor: "pointer", background: active ? theme.iconBg : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: active ? theme.accent : theme.border, boxShadow: active ? `0 0 0 2px ${theme.accent}25` : "0 3px 10px rgba(15,23,42,.04)", transition: "all .16s ease" }}>
+          return <button className="managerBreakdownCard" key={item.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : item.key)} style={{ ...panel, textAlign: "left", padding: 12, minHeight: 112, cursor: "pointer", background: active ? theme.iconBg : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: active ? theme.accent : theme.border, boxShadow: active ? `0 0 0 2px ${theme.accent}25` : "0 3px 10px rgba(15,23,42,.04)", transition: "all .16s ease" }}>
             <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, color: theme.accent, fontSize: 10, fontWeight: 800, letterSpacing: ".25px" }}><span>{item.label}</span><Icon size={17}/></span>
             <b style={{ display: "block", fontSize: 25, lineHeight: 1.2, color: "#172554", margin: "8px 0 3px" }}>{item.rows.length}</b>
             <small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small>
