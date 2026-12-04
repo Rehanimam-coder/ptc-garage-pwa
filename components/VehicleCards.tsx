@@ -87,7 +87,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     maintenance.forEach(r => add(r, r.ptc_id, r.vehicle_type || r.vehicle_number, r.site_id, r.source_site));
     breakdownHistory.forEach(r => add(r, r.ptc_id, r.vehicle_type, r.site_id, r.source_site));
     return [...map.values()].sort((a, b) => a.ptc.localeCompare(b.ptc, undefined, { numeric: true }));
-  }, [assets, maintenance, sites]);
+  }, [assets, maintenance, breakdownHistory, sites]);
 
   const filteredVehicles = useMemo(() => vehicleKeys.filter(v => {
     const q = search.trim().toLowerCase();
