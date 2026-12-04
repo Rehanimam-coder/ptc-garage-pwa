@@ -81,10 +81,10 @@ export default function AdminReportCreation() {
   const uniqueIds=new Set([...breakdowns,...maintenance,...preventive].map(r=>String(r.ptc_id||"").trim()).filter(Boolean));
   const closedCount=breakdowns.filter(r=>closed(r.status)).length;
   const openCount=breakdowns.length-closedCount;
-  const totalEvents=breakdowns.length+maintenance.length+preventive.length;
+  const totalEvents=breakdowns.length+maintenance.length;
   const summary=[
     {"Metric":"Unique PTC IDs","Count":uniqueIds.size},
-    {"Metric":"Total Work Events","Count":totalEvents},
+    {"Metric":"Total Breakdown + General Maintenance Jobs","Count":totalEvents},
     {"Metric":"Breakdown Events","Count":breakdowns.length},
     {"Metric":"Breakdowns Open","Count":openCount},
     {"Metric":"Breakdowns Closed","Count":closedCount},
@@ -131,7 +131,7 @@ export default function AdminReportCreation() {
     </section>
     {generated&&<><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginTop:14}}>
       {card("UNIQUE PTC IDs",uniqueIds.size,CarFront,"Distinct vehicles in selected report")}
-      {card("TOTAL WORK EVENTS",totalEvents,ClipboardListIcon,"Breakdown + general + preventive jobs")}
+      {card("TOTAL WORK EVENTS",totalEvents,ClipboardListIcon,"Breakdown + general maintenance jobs")}
       {card("BREAKDOWN EVENTS",breakdowns.length,AlertTriangle,"Repeated events counted separately")}
       {card("OPEN BREAKDOWNS",openCount,Clock3,"Not completed / done / closed")}
       {card("CLOSED BREAKDOWNS",closedCount,CheckCircle2,"Completed / done / closed")}
