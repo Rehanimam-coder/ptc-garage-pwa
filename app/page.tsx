@@ -543,12 +543,12 @@ export default function Home() {
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
     : [
-      {label:"OVERVIEW",items:[{id:"overview",label:"Dashboard",icon:LayoutDashboard},{id:"my-actions",label:"My actions",icon:ClipboardCheck},{id:"home",label:"Home",icon:HomeIcon},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
+      {label:"OVERVIEW",items:[{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard},{id:"my-actions",label:"My actions",icon:ClipboardCheck},{id:"home",label:"Home",icon:HomeIcon},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
       {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock},{id:"maintenance-history",label:"Daily Maintenance History",icon:History}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"parts-receive",label:"Confirm Parts Received",icon:Boxes},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
       {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
-      {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2},{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard}]},
+      {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
       ...(profile.role==="admin" ? [
         {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit}]}
       ] : []),
