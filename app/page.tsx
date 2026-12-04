@@ -8,6 +8,7 @@ import ModuleWorkspace from "@/components/ModuleWorkspace";
 import GeneralMaintenance from "@/components/GeneralMaintenance";
 import MaintenanceHistory from "@/components/MaintenanceHistory";
 import ManagerDashboard from "@/components/ManagerDashboard";
+import AdminReportCreation from "@/components/AdminReportCreation";
 import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
 import ArabicTranslator from "@/components/ArabicTranslator";
@@ -648,20 +649,7 @@ export default function Home() {
         {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection}/>}
         {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
-        {section==="reports"&&profile.role!=="storekeeper"&&<section className="sitePage">
-          <div className="siteIntro"><div><span className="eyebrow dark">REPORT CENTRE</span><h1>Report Creation</h1><p>Generate vehicle activity reports for any date range.</p></div></div>
-          <div className="siteFormCard reportFormCard"><div className="siteFormTitle"><div className="siteIcon"><FileBarChart2 size={20}/></div><div><h3>Choose report filters</h3><p>Reports use the vehicle IN date and respect your account permissions.</p></div></div>
-            <form className="siteForm" onSubmit={generateReport}><div className="siteFields">
-              <label>From date<DateInput value={reportFrom} max={reportTo||undefined} onChange={setReportFrom} required/></label>
-              <label>To date<DateInput value={reportTo} min={reportFrom||undefined} onChange={setReportTo} required/></label>
-              <label>Purpose category<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option value="all">All purposes</option><option value="breakdown">Breakdown</option><option value="maintenance">Maintenance</option></select></label>
-              {profile.role==="admin"&&<label>Site<select value={reportSiteId} onChange={e=>setReportSiteId(e.target.value)}><option value="">All sites</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
-            </div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={reportLoading}>{reportLoading?"Generating...":"Generate Report"} <FileBarChart2 size={16}/></button></div></form>
-            {reportMessage&&<div className={reportMessage.includes("successfully")?"siteSuccess":"siteError"}>{reportMessage}</div>}
-          </div>
-          <div className="siteListHeader"><div><h3>Report results</h3><p>{reportRows.length} vehicle visit(s) · {reportFrom} to {reportTo}</p></div><button className="secondaryBtn" onClick={downloadReport} disabled={!reportRows.length}><FileBarChart2 size={15}/> Download CSV</button></div>
-          <VisitTable rows={reportRows}/>
-        </section>}
+        {section==="reports"&&profile.role==="admin"&&<AdminReportCreation/>}
         {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role!=="storekeeper" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
