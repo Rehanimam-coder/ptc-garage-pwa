@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
+import DateInput from "@/components/DateInput";
 import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck } from "lucide-react";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "storekeeper"; site_id: string | null };
@@ -224,8 +225,8 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     <section style={{ ...panel, background: "linear-gradient(135deg,#ffffff,#f0f9ff)", borderColor: "#bae6fd" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#075985", fontWeight: 800 }}><span style={{ display: "inline-flex", padding: 7, borderRadius: 9, background: "#dbeafe" }}><CalendarDays size={17}/></span> Report Filters</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
-        <label><span style={label}>From Date</span><input style={field} type="date" value={from} max={to} onChange={e => setFrom(e.target.value)}/></label>
-        <label><span style={label}>To Date</span><input style={field} type="date" value={to} min={from} onChange={e => setTo(e.target.value)}/></label>
+        <label><span style={label}>From Date</span><DateInput style={field} value={from} max={to} onChange={setFrom}/></label>
+        <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={setTo}/></label>
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Loading..." : "Refresh"}</button>
