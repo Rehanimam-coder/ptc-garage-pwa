@@ -264,7 +264,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   function exportRecords(){
     if(!config || !filtered.length)return;
     const keys=Array.from(new Set([...config.fields.map(f=>f.key),"created_at","updated_at"]));
-    const csv=[keys,...filtered.map(row=>keys.map(key=>row[key]??""))].map(line=>line.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const csv=[keys,...filtered.map(row=>keys.map(key=>key==="created_at"||key==="updated_at"?(row[key]?formatDateTime(row[key]):""):displayCell(row,key)))].map(line=>line.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"}));
     const link=document.createElement("a");link.href=url;link.download=section.replace(/[^a-z0-9-]/gi,"_")+"_records.csv";link.click();URL.revokeObjectURL(url);
   }
@@ -526,7 +526,7 @@ function AskData(){
    if(typeof v==="boolean")return v?"Yes":"No";
    if(Array.isArray(v))return v.length?v.map((item:any)=>typeof item==="object"?Object.entries(item).map(([k,x])=>label(k)+": "+String(x??"—")).join(" · "):String(item)).join(" | "):"—";
    if(typeof v==="object")return Object.entries(v).map(([k,x])=>label(k)+": "+String(x??"—")).join(" · ")||"—";
-   if(/(^|_)(at|date|time)$/.test(key)&&!Number.isNaN(Date.parse(String(v))))return formatDateTime(v);
+   if(/date|(^|_)(at|time)$/i.test(key)&&!Number.isNaN(Date.parse(String(v))))return formatDateTime(v);
    return String(v);
  };
  const cardStyle:React.CSSProperties={background:"#fff",border:"1px solid #e4e9ee",borderRadius:14,padding:18,boxShadow:"0 3px 12px rgba(16,24,40,.04)"};
