@@ -10,13 +10,13 @@ type Profile = { user_id: string; username: string | null; full_name: string; ro
 type Site = { id: string; name: string; code: string };
 type ReportData = {
   vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
-  maintenance: any[]; schedules: any[]; assets: any[]; stores: any[];
+  maintenance: any[]; schedules: any[]; stores: any[];
 };
 const localToday = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
-const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], assets: [], stores: [] };
+const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], stores: [] };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
 const metricPalette = [
   { bg: "#eff6ff", border: "#bfdbfe", accent: "#2563eb", iconBg: "#dbeafe" },
@@ -57,7 +57,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const start = new Date(from + "T00:00:00").toISOString();
     const end = new Date(to + "T23:59:59.999").toISOString();
     const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
-    const [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, assetResult, storeResult] = await Promise.all([
+    const [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult] = await Promise.all([
       supabase.from("sites").select("id,name,code").order("name"),
       applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }).limit(5000)),
       applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }).limit(5000)),
@@ -66,10 +66,9 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       applySite(supabase.from("breakdown_jobs").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
       applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }).limit(5000)),
       applySite(supabase.from("preventive_maintenance").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
-      applySite(supabase.from("ptc_assets").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
       applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false }).limit(5000))
     ]);
-    const results = [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, assetResult, storeResult];
+    const results = [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult];
     const failed = results.find((r: any) => r.error);
     if (failed) { setError("Some report data could not be loaded: " + failed.error.message); setLoading(false); return; }
     const allOrders = orderResult.data || [];
@@ -80,7 +79,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     setData({
       vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
       breakdowns: breakdownResult.data || [], maintenance: historyResult.data || [],
-      schedules: scheduleResult.data || [], assets: assetResult.data || [], stores: storeResult.data || []
+      schedules: scheduleResult.data || [], stores: storeResult.data || []
     });
     setUpdatedAt(new Date().toLocaleString());
     setLoading(false);
@@ -133,13 +132,12 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const breakdownDetailRows = allBreakdownVisits.map(v => ({ "Breakdown Date": v.in_at ? formatDateTime(v.in_at) : "—", "PTC ID": v.ptc_id || "—", "Vehicle": v.vehicle_type || "—", "Site": siteName(sites, v.site_id), "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—", "Status": v.status === "OUT" || v.out_at ? "Closed" : (v.vehicle_status || "Check in Progress"), "Closed Date": v.out_at ? formatDateTime(v.out_at) : "—", "Garage / Repair Time (IN to OUT)": durationBetween(v.in_at, v.out_at) }));
   const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
-  const assetRows = data.assets.map(a => ({ "PTC ID": a.ptc_id || "", "Asset": a.asset_name || "", "Type": a.asset_type || "", "Serial Number": a.serial_number || "", "Make / Model": a.make_model || "", "Status": a.status || "", "Site": siteName(sites, a.site_id), "Created": a.created_at ? formatDateTime(a.created_at) : "" }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
     ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
-    ["PTC Assets", assetRows], ["General Stores", storeRows], ["Site Summary", sitesSummary]
+    ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
   function downloadExcel() {
@@ -232,7 +230,6 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     {sectionTable("Mechanic & Maintenance History", historyRows, "No maintenance history found for this period.")}
     {sectionTable("Preventive Maintenance", scheduleRows, "No preventive maintenance records found for this period.")}
     {sectionTable("Site-wise Performance", sitesSummary, "No site data found.")}
-    {sectionTable("PTC Assets", assetRows, "No assets added in this period.")}
     {sectionTable("General Stores Snapshot", storeRows, "No general store updates found in this period.")}
     <p style={{ color: "#64748b", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}><MapPin size={13}/> Report access is read-only. Your account cannot create, edit or delete operational records.</p>
   </main>;
