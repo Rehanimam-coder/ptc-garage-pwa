@@ -69,9 +69,9 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
     if(/completed|done/.test(v))return "statusToneCompleted";
     if(/waiting for parts|waiting/.test(v))return "statusToneWaiting";
     if(/parts received/.test(v))return "statusToneReceived";
+    if(/need to send/.test(v))return "statusToneNeedService";
     if(/sent service center|service center/.test(v))return "statusToneService";
     if(/send outside garage|outside garage/.test(v))return "statusToneOutside";
-    if(/need to send/.test(v))return "statusToneNeedService";
     if(/work in progress/.test(v))return "statusToneWork";
     if(/check in progress/.test(v))return "statusToneCheck";
     if(/detecting/.test(v))return "statusToneDetecting";
