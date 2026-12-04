@@ -33,6 +33,7 @@ async function fetchAll(table: string): Promise<AnyRow[]> {
 
 export default function VehicleCards({ profile, sites }: { profile: Profile; sites: Site[] }) {
   const [maintenance, setMaintenance] = useState<AnyRow[]>([]);
+  const [assets, setAssets] = useState<AnyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -46,10 +47,12 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     if (!supabase || profile.role !== "admin") return;
     setLoading(true); setError(""); setNotice("");
     try {
-      const m = (await fetchAll("maintenance_history")).filter(row => row.source_sheet === "Daily Maintenance");
+      const [assetRows, historyRows] = await Promise.all([fetchAll("ptc_assets"), fetchAll("maintenance_history")]);
+      const m = historyRows.filter(row => row.source_sheet === "Daily Maintenance");
+      setAssets(assetRows.filter(row => norm(row.ptc_id)));
       setMaintenance(m);
       if (!selected) {
-        const first = m.map(x => norm(x.ptc_id)).find(Boolean);
+        const first = assetRows.map(x => norm(x.ptc_id)).find(Boolean) || m.map(x => norm(x.ptc_id)).find(Boolean);
         if (first) setSelected(first);
       }
     } catch (e: any) {
@@ -63,23 +66,25 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     sites.find(s => s.id === id)?.name || fallback || "Unknown site";
 
   const vehicleKeys = useMemo(() => {
-    const map = new Map<string, { ptc: string; type: string; sites: Set<string>; asset: AnyRow | null }>();
+    const map = new Map<string, { ptc: string; type: string; name: string; sites: Set<string>; asset: AnyRow | null }>();
     const add = (row: AnyRow, ptcValue: any, typeValue: any, siteId: any, fallbackSite = "") => {
       const key = norm(ptcValue); if (!key) return;
-      const current = map.get(key) || { ptc: String(ptcValue).trim(), type: "", sites: new Set<string>(), asset: null };
+      const current = map.get(key) || { ptc: String(ptcValue).trim(), type: "", name: "", sites: new Set<string>(), asset: null };
       if (!current.type && typeValue) current.type = String(typeValue);
+      if (!current.name && row.asset_name) current.name = String(row.asset_name);
       const name = siteName(siteId, fallbackSite);
       if (name && name !== "Unknown site") current.sites.add(name);
       if (!current.asset && row.asset_name) current.asset = row;
       map.set(key, current);
     };
+    assets.forEach(r => add(r, r.ptc_id, r.asset_type || r.fleet_category || r.vehicle_category, r.site_id, r.site_name));
     maintenance.forEach(r => add(r, r.ptc_id, r.vehicle_type || r.vehicle_number, r.site_id, r.source_site));
     return [...map.values()].sort((a, b) => a.ptc.localeCompare(b.ptc, undefined, { numeric: true }));
-  }, [maintenance, sites]);
+  }, [assets, maintenance, sites]);
 
   const filteredVehicles = useMemo(() => vehicleKeys.filter(v => {
     const q = search.trim().toLowerCase();
-    const hit = !q || [v.ptc, v.type, ...v.sites].some(x => String(x || "").toLowerCase().includes(q));
+    const hit = !q || [v.ptc, v.type, v.name, ...v.sites].some(x => String(x || "").toLowerCase().includes(q));
     const siteHit = siteFilter === "all" || v.sites.has(siteFilter);
     return hit && siteHit;
   }), [vehicleKeys, search, siteFilter]);
@@ -150,17 +155,17 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         <div className="vehicleCardsDirectoryHead"><b>PTC ID Records</b><span>{filteredVehicles.length} PTC IDs</span></div>
         <div className="vehicleCardsSearch"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search PTC ID..."/></div>
         <select className="vehicleCardsSiteFilter" value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites</option>{sites.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select>
-        <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>PTC ID {v.ptc}</b><small>{v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not recorded"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
+        <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>PTC ID {v.ptc}</b><small>{v.name || v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not assigned in asset master"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
       </aside>
       <div className="vehicleCardsDetail">
         {!selectedVehicle ? <div className="siteEmpty">{loading ? "Loading vehicle files..." : "Select a PTC ID to open its complete history file."}</div> : <>
-          <div className="vehicleFileHeader"><div><span className="eyebrow dark">SAVED WORK HISTORY</span><h2>PTC ID {selectedVehicle.ptc}</h2><p>{selectedVehicle.type || "Vehicle / Equipment"} · {[...selectedVehicle.sites].join(", ") || "Site not recorded"}</p></div><div className="vehicleFileActions"><button className="secondaryBtn" onClick={exportExcel}><Download size={15}/> Excel</button><button className="primaryBtn siteSave" onClick={exportPdf}><Printer size={15}/> PDF</button></div></div>
+          <div className="vehicleFileHeader"><div><span className="eyebrow dark">SAVED WORK HISTORY</span><h2>PTC ID {selectedVehicle.ptc}</h2><p>{selectedVehicle.name || selectedVehicle.type || "Vehicle / Equipment"} · {[...selectedVehicle.sites].join(", ") || "Site not assigned in asset master"}</p></div><div className="vehicleFileActions"><button className="secondaryBtn" onClick={exportExcel}><Download size={15}/> Excel</button><button className="primaryBtn siteSave" onClick={exportPdf}><Printer size={15}/> PDF</button></div></div>
           <div className="vehicleFileStats"><article><small>Maintenance Entries</small><b>{counts.daily}</b></article><article><small>Breakdown Repairs</small><b>{counts.breakdown}</b></article><article><small>Known Cost</small><b>{money(counts.cost)}</b></article></div>
           <div className="vehicleHistoryFilters"><label>From date<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To date<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><button className="secondaryBtn" onClick={()=>{setFrom("");setTo("");}}><X size={14}/> Clear dates</button><span>{filteredTimeline.length} history record(s)</span></div>
           <div className="vehicleTimeline">{filteredTimeline.map(r=><article className="vehicleTimelineItem" key={r.id}><div className="vehicleTimelineRail"><span className={"vehicleTimelineIcon "+(r.category==="Breakdown Repair"?"breakdown":false?"parts":r.category==="Daily Maintenance"?"maintenance":"vehicle")}>{r.category==="Breakdown Repair"?<AlertTriangle size={16}/>:r.category.includes("Parts")?<Package size={16}/>:r.category==="Daily Maintenance"?<Wrench size={16}/>:r.category.includes("Preventive")?<CalendarDays size={16}/>:<CarFront size={16}/>}</span></div><div className="vehicleTimelineBody"><div className="vehicleTimelineTop"><div><small>{r.category} · {r.site}</small><h3>{r.title}</h3></div><time>{r.date ? formatDateTime(r.date) : "—"}</time></div>{r.description&&<p>{r.description}</p>}<div className="vehicleTimelineMeta">{r.status&&<span>{r.status}</span>}{r.mechanic&&<span>Mechanic: {r.mechanic}</span>}{r.quantity&&<span>Qty: {r.quantity}</span>}{r.cost!=="—"&&<span>Cost: {r.cost}</span>}{r.reference&&<span>Ref: {r.reference}</span>}{r.supplier&&<span>Supplier: {r.supplier}</span>}<span>Source: {r.source}</span></div></div></article>)}{filteredTimeline.length===0&&<div className="siteEmpty">No history found for this PTC ID in the selected date range.</div>}</div>
         </>}
       </div>
     </div>
-    <div className="siteFootnote">Only records entered and saved through the Daily Maintenance form appear here. No Breakdown Management, Vehicle IN/OUT, Parts or other module is used as a data source.</div>
+    <div className="siteFootnote">All 353 PTC vehicle/equipment records are listed from PTC Assets. Work history and breakdown dates are collected only from entries saved through the Daily Maintenance form.</div>
   </section>;
 }
