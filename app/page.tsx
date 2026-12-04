@@ -48,7 +48,7 @@ export default function Home() {
   const [section, setSection] = useState("overview");
   const [language, setLanguage] = useState<"en" | "ar">("en");
   useEffect(() => {
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "ar" ? "ar" : "en-GB";
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
   const tr = (value: string) => {
