@@ -50,6 +50,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
+  const [selectedBreakdownCard, setSelectedBreakdownCard] = useState("");
 
   const load = useCallback(async () => {
     if (!supabase || !from || !to || from > to) { setError("Please select a valid date range."); return; }
@@ -168,6 +169,33 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
   }
 
+  const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase().replace(/\\s+/g, " ");
+  const isCompletedBreakdown = (row: any) => /^(completed|done)$/.test(normalizedBreakdownStatus(row));
+  const breakdownSummaryCards = [
+    { key: "total", label: "TOTAL RECORDS", rows: data.breakdowns, icon: FileText, note: "All breakdown register records" },
+    { key: "breakdowns", label: "BREAKDOWNS", rows: data.breakdowns.filter(r => String(r.problem_category || "").toLowerCase().includes("breakdown")), icon: AlertTriangle, note: "Records categorized as breakdown" },
+    { key: "completed", label: "COMPLETED", rows: data.breakdowns.filter(isCompletedBreakdown), icon: ShieldCheck, note: "Completed breakdown cases" },
+    { key: "open", label: "OPEN CASES", rows: data.breakdowns.filter(r => !isCompletedBreakdown(r)), icon: Clock3, note: "Cases not yet completed" },
+    { key: "waiting", label: "WAITING FOR PARTS", rows: data.breakdowns.filter(r => /waiting for parts|waiting/.test(normalizedBreakdownStatus(r))), icon: Package, note: "Cases waiting for spare parts" },
+    { key: "work", label: "WORK IN PROGRESS", rows: data.breakdowns.filter(r => /work in progress/.test(normalizedBreakdownStatus(r))), icon: Wrench, note: "Repair work underway" },
+    { key: "check", label: "CHECK IN PROGRESS", rows: data.breakdowns.filter(r => /check in progress|detecting the issue|under investigation/.test(normalizedBreakdownStatus(r))), icon: RefreshCw, note: "Inspection and diagnosis underway" },
+    { key: "parts", label: "PARTS RECEIVED", rows: data.breakdowns.filter(r => /parts received/.test(normalizedBreakdownStatus(r))), icon: Package, note: "Required parts received" },
+    { key: "service", label: "SENT SERVICE CENTER", rows: data.breakdowns.filter(r => /service center|outside garage/.test(normalizedBreakdownStatus(r))), icon: CarFront, note: "Sent or referred outside the garage" }
+  ];
+  const selectedBreakdown = breakdownSummaryCards.find(card => card.key === selectedBreakdownCard);
+  const breakdownSummaryRows = (selectedBreakdown?.rows || []).map((r: any) => ({
+    "PTC ID": r.ptc_id || "—",
+    "Site": r.source_site || siteName(sites, r.site_id),
+    "Category": r.problem_category || "—",
+    "Problem": r.complaint || "—",
+    "Status": r.status || "—",
+    "Priority": r.priority || "—",
+    "Assigned To": r.assigned_to || "—",
+    "Reported Date": r.reported_date ? formatDate(r.reported_date) : (r.created_at ? formatDate(r.created_at) : "—"),
+    "Completed Date": r.completed_at ? formatDate(r.completed_at) : "—",
+    "Remarks": r.remarks || "—"
+  }));
+
   const metricCards = [
     { label: "Vehicle Entries", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
     { label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown" },
@@ -222,6 +250,26 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; return <article key={item.label} className="managerMetricCard" style={{ ...panel, padding: 12, background: `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: theme.border, boxShadow: "0 4px 12px rgba(15,23,42,.045)" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: theme.accent, fontSize: 11, fontWeight: 800 }}><span>{item.label}</span><span style={{ display: "inline-flex", padding: 7, borderRadius: 10, background: theme.iconBg }}><Icon size={17}/></span></div><b style={{ display: "block", fontSize: 23, color: "#172554", margin: "6px 0 3px" }}>{item.value}</b><small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small></article>; })}
     </section>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
+    <section style={{ ...panel, display: "grid", gap: 12, borderColor: "#cbd5e1" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div><h2 style={{ margin: 0, color: "#172554", fontSize: 16 }}>Breakdown Summary</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 11 }}>Select any card to view its matching breakdown records.</p></div>
+        {selectedBreakdown && <button type="button" onClick={() => setSelectedBreakdownCard("")} style={{ ...button, minHeight: 34, padding: "6px 10px", fontSize: 11 }}>Clear selection</button>}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(155px,1fr))", gap: 9 }}>
+        {breakdownSummaryCards.map((item, index) => {
+          const Icon = item.icon;
+          const theme = metricPalette[index % metricPalette.length];
+          const active = selectedBreakdownCard === item.key;
+          return <button key={item.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : item.key)} style={{ ...panel, textAlign: "left", padding: 12, minHeight: 112, cursor: "pointer", background: active ? theme.iconBg : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: active ? theme.accent : theme.border, boxShadow: active ? `0 0 0 2px ${theme.accent}25` : "0 3px 10px rgba(15,23,42,.04)", transition: "all .16s ease" }}>
+            <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, color: theme.accent, fontSize: 10, fontWeight: 800, letterSpacing: ".25px" }}><span>{item.label}</span><Icon size={17}/></span>
+            <b style={{ display: "block", fontSize: 25, lineHeight: 1.2, color: "#172554", margin: "8px 0 3px" }}>{item.rows.length}</b>
+            <small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small>
+          </button>;
+        })}
+      </div>
+      {selectedBreakdown && sectionTable(selectedBreakdown.label + " — Matching Records", breakdownSummaryRows, "No records match this dashboard card.")}
+    </section>
+
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
