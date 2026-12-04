@@ -78,13 +78,6 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
 
   return <div className="breakdownBoard">
     <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><h2>Breakdown Management</h2><p>Track each reported incident from initial check through repair completion.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
-    <div className="breakdownKpis">
-      <div className="breakdownKpi"><span>Total breakdowns</span><strong>{rows.length}</strong><small>All reported vehicles</small></div>
-      <div className="breakdownKpi"><span>Active jobs</span><strong>{active}</strong><small>Vehicles still under attention</small></div>
-      <div className="breakdownKpi"><span>Waiting for parts</span><strong>{waiting}</strong><small>Parts required before repair</small></div>
-      <div className="breakdownKpi"><span>In progress</span><strong>{checking}</strong><small>Inspection or repair underway</small></div>
-      <div className="breakdownKpi"><span>Completed</span><strong>{completed}</strong><small>Ready for Vehicle OUT process</small></div>
-    </div>
     <section className="breakdownSummaryPanel">
       <div className="breakdownSummaryHeading"><div><h3>Breakdown Summary</h3><p>Select a card to see matching breakdown records.</p></div>{selectedSummaryCard&&<button type="button" onClick={()=>setSelectedSummary("")}>Clear selection</button>}</div>
       <div className="breakdownSummaryCards">
