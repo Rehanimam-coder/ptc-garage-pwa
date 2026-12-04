@@ -64,6 +64,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const [selectedBreakdownCard, setSelectedBreakdownCard] = useState("");
+  const [selectedMetricCard, setSelectedMetricCard] = useState("");
 
   const load = useCallback(async () => {
     if (!supabase || !from || !to || from > to) { setError("Please select a valid date range."); return; }
@@ -217,17 +218,26 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
   }
 
+  const uniqueVehicleRows = visitRows.filter((row, index, all) => row["PTC ID"] && all.findIndex(other => other["PTC ID"] === row["PTC ID"]) === index);
+  const breakdownVisitRows = visitRows.filter(row => String(row["Purpose"] || "").toLowerCase().includes("breakdown"));
+  const inGarageRows = data.openVehicles.map(v => ({ "PTC ID": v.ptc_id || "—", "Vehicle / Equipment": v.vehicle_type || "—", "Site": siteName(sites,v.site_id), "Purpose": v.purpose_of_visit || "—", "Problem": v.complaint || "—", "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "—", "Status": v.status || "IN" }));
+  const releasedRows = visitRows.filter(row => String(row["Status"] || "").toUpperCase() === "OUT");
+  const partsRequestRows = orderRows.map(o => ({ "Request Number": o.request_number || "—", "PTC ID": o.vehicle_ptc_id || o.ptc_id || "—", "Site": siteName(sites,o.site_id), "Part": o.part_name || o.item_name || "—", "Quantity": o.quantity ?? "—", "Status": o.status || "—", "Request Date": o.request_date ? formatDate(o.request_date) : o.created_at ? formatDate(o.created_at) : "—", "Invoice Number": o.invoice_number || "—", "Supplier": o.supplier_company || "—", "Total Cost": o.total_cost ?? "—" }));
+  const purchaseRows = partsRequestRows.filter((row:any) => row["Total Cost"] !== "—" || row["Invoice Number"] !== "—");
+  const overduePmRows = overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "—", "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) }));
+  const breakdownRecordRows = data.breakdowns.map(r => ({ "PTC ID": r.ptc_id || "—", "Site": r.source_site || siteName(sites,r.site_id), "Category": r.problem_category || "—", "Problem": r.complaint || "—", "Status": r.status || "—", "Priority": r.priority || "—", "Assigned To": r.assigned_to || "—", "Reported Date": r.reported_date ? formatDate(r.reported_date) : r.created_at ? formatDate(r.created_at) : "—", "Remarks": r.remarks || "—" }));
   const metricCards = [
-    { label: "Vehicle Visits", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period" },
-    { label: "Unique PTC IDs", value: uniquePtcIds, icon: CarFront, note: "Distinct PTC IDs in selected visits" },
-    { label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown" },
-    { label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status" },
-    { label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status" },
-    { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
-    { label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values" },
-    { label: "Overdue PM", value: overdueSchedules.length, icon: CalendarDays, note: "Past due date and not completed" },
-    { label: "Breakdown Records", value: data.breakdowns.length, icon: AlertTriangle, note: "Management register entries in selected period" }
+    { key:"visits", label: "Vehicle Visits", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period", rows: visitRows },
+    { key:"ptc", label: "Unique PTC IDs", value: uniquePtcIds, icon: CarFront, note: "Distinct PTC IDs in selected visits", rows: uniqueVehicleRows },
+    { key:"breakdown-visits", label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown", rows: breakdownVisitRows },
+    { key:"garage", label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status", rows: inGarageRows },
+    { key:"released", label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status", rows: releasedRows },
+    { key:"orders", label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open", rows: partsRequestRows },
+    { key:"cost", label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values", rows: purchaseRows },
+    { key:"overdue-pm", label: "Overdue PM", value: overdueSchedules.length, icon: CalendarDays, note: "Past due date and not completed", rows: overduePmRows },
+    { key:"breakdown-records", label: "Breakdown Records", value: data.breakdowns.length, icon: AlertTriangle, note: "Management register entries in selected period", rows: breakdownRecordRows }
   ];
+  const selectedMetric = metricCards.find(card => card.key === selectedMetricCard);
 
   const sectionTable = (title: string, rows: any[], empty: string) => {
     const sectionThemes = [
@@ -271,8 +281,21 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
     </section>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
-      {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; return <article key={item.label} className="managerMetricCard" style={{ ...panel, padding: 12, background: `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: theme.border, boxShadow: "0 4px 12px rgba(15,23,42,.045)" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: theme.accent, fontSize: 11, fontWeight: 800 }}><span>{item.label}</span><span style={{ display: "inline-flex", padding: 7, borderRadius: 10, background: theme.iconBg }}><Icon size={17}/></span></div><b style={{ display: "block", fontSize: 23, color: "#172554", margin: "6px 0 3px" }}>{item.value}</b><small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small></article>; })}
+      {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; const active = selectedMetricCard === item.key; return <button key={item.key} type="button" className="managerBreakdownCard managerTopMetricCard" aria-pressed={active} onClick={() => setSelectedMetricCard(active ? "" : item.key)} style={{ "--card-accent": theme.accent, "--card-border": theme.border, "--card-tint": theme.bg, borderColor: active ? theme.accent : theme.border, background: active ? theme.bg : `linear-gradient(145deg,${theme.bg},#ffffff)`, boxShadow: active ? "0 0 0 2px "+theme.border : undefined } as React.CSSProperties}>
+        <span className="managerBreakdownIcon" style={{ color:theme.accent, background:theme.iconBg }}><Icon size={19} strokeWidth={2.1}/></span>
+        <span className="managerBreakdownLabel" style={{ color:theme.accent }}>{item.label}</span>
+        <strong className="managerBreakdownValue">{typeof item.value === "number" ? item.value.toLocaleString("en-AE") : item.value}</strong>
+        <small className="managerBreakdownHint">{active ? "Selected · click to clear" : item.note}</small>
+        <span className="managerBreakdownArrow" aria-hidden="true">↗</span>
+      </button>; })}
     </section>
+    {selectedMetric && <section style={{ ...panel, padding:0, overflow:"hidden", borderColor:"#cbd5e1", background:"#fff" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, flexWrap:"wrap", padding:"12px 15px", background:"#f1f5f9", borderBottom:"1px solid #e2e8f0" }}>
+        <div><strong style={{ color:"#17324d", fontSize:14 }}>{selectedMetric.label}</strong><div style={{ color:"#64748b", fontSize:11, marginTop:3 }}>{selectedMetric.rows.length.toLocaleString("en-AE")} matching records · View only</div></div>
+        <button type="button" style={button} onClick={() => setSelectedMetricCard("")}>Clear selection</button>
+      </div>
+      <div style={{ padding:12 }}>{selectedMetric.rows.length ? <div style={{ overflowX:"auto" }}><table style={{ borderCollapse:"collapse", width:"100%", minWidth:720, fontSize:11 }}><thead><tr>{Object.keys(selectedMetric.rows[0]).map(k=><th key={k} style={{ textAlign:"left", padding:"9px 10px", whiteSpace:"nowrap", background:"#f8fafc", borderBottom:"1px solid #e2e8f0" }}>{k}</th>)}</tr></thead><tbody>{selectedMetric.rows.slice(0,100).map((row:any,i:number)=><tr key={i}>{Object.keys(selectedMetric.rows[0]).map(k=><td key={k} style={{ padding:"8px 10px", borderBottom:"1px solid #edf1f5", whiteSpace:"nowrap" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{selectedMetric.rows.length>100&&<p style={{ color:"#64748b", fontSize:11 }}>Showing first 100 records here. Excel/PDF export includes all loaded records.</p>}</div>:<p style={{ color:"#64748b", fontSize:12, margin:0 }}>No matching records for this card in the selected date range and site.</p>}</div>
+    </section>}
     <section style={{ ...panel, borderColor: "#fed7aa", background: "linear-gradient(145deg,#fff7ed,#ffffff)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
         <div><h2 style={{ margin: 0, color: "#7c2d12", fontSize: 17 }}>Breakdown Management Dashboard</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Select any card to view its matching records. This dashboard is view-only.</p></div>
