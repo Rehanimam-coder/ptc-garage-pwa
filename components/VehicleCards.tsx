@@ -33,6 +33,7 @@ async function fetchAll(table: string): Promise<AnyRow[]> {
 
 export default function VehicleCards({ profile, sites }: { profile: Profile; sites: Site[] }) {
   const [maintenance, setMaintenance] = useState<AnyRow[]>([]);
+  const [breakdownHistory, setBreakdownHistory] = useState<AnyRow[]>([]);
   const [assets, setAssets] = useState<AnyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,12 +49,14 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     if (!supabase || profile.role !== "admin") return;
     setLoading(true); setError(""); setNotice("");
     try {
-      const [assetRows, historyRows] = await Promise.all([fetchAll("ptc_assets"), fetchAll("maintenance_history")]);
+      const [assetRows, historyRows, breakdownRows] = await Promise.all([fetchAll("ptc_assets"), fetchAll("maintenance_history"), fetchAll("breakdown_jobs")]);
       const m = historyRows.filter(row => row.source_sheet === "Daily Maintenance");
+      const b = breakdownRows.filter(row => norm(row.ptc_id));
       setAssets(assetRows.filter(row => norm(row.ptc_id)));
       setMaintenance(m);
+      setBreakdownHistory(b);
       if (!selected) {
-        const first = assetRows.map(x => norm(x.ptc_id)).find(Boolean) || m.map(x => norm(x.ptc_id)).find(Boolean);
+        const first = assetRows.map(x => norm(x.ptc_id)).find(Boolean) || m.map(x => norm(x.ptc_id)).find(Boolean) || b.map(x => norm(x.ptc_id)).find(Boolean);
         if (first) setSelected(first);
       }
     } catch (e: any) {
@@ -82,6 +85,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     };
     assets.forEach(r => add(r, r.ptc_id, r.asset_type || r.fleet_category || r.vehicle_category, r.site_id, r.site_name));
     maintenance.forEach(r => add(r, r.ptc_id, r.vehicle_type || r.vehicle_number, r.site_id, r.source_site));
+    breakdownHistory.forEach(r => add(r, r.ptc_id, r.vehicle_type, r.site_id, r.source_site));
     return [...map.values()].sort((a, b) => a.ptc.localeCompare(b.ptc, undefined, { numeric: true }));
   }, [assets, maintenance, sites]);
 
@@ -96,7 +100,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
 
   const timeline = useMemo(() => {
     if (!selected) return [];
-    return maintenance.filter(r => norm(r.ptc_id) === selected).map(r => {
+    const dailyItems = maintenance.filter(r => norm(r.ptc_id) === selected).map(r => {
       const details = Array.isArray(r.work_details) ? r.work_details : [];
       const detailText = details.map((d: any) => [d.work_done, d.name, d.quantity ? [d.quantity, d.unit].filter(Boolean).join(" ") : "", d.reference_number, d.remarks].filter(Boolean).join(" · ")).filter(Boolean).join(" | ");
       const isBreakdown = r.work_type === "Breakdown";
@@ -115,8 +119,33 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         supplier: "",
         source: "Daily Maintenance"
       } as TimelineItem;
-    }).sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-  }, [selected, maintenance, sites]);
+    });
+    const legacyBreakdownItems = breakdownHistory.filter(r => norm(r.ptc_id) === selected).map(r => ({
+      id: "breakdown-" + r.id,
+      date: r.reported_date || r.entry_time_text || r.created_at || "",
+      category: "Breakdown Repair",
+      title: r.complaint || r.problem_category || "Breakdown reported",
+      description: [
+        r.problem_category ? "Category: " + r.problem_category : "",
+        r.remarks ? "Remarks: " + r.remarks : "",
+        r.entry_time_text ? "Entry time: " + r.entry_time_text : "",
+        r.completed_time_text ? "Completed time: " + r.completed_time_text : "",
+        r.repair_time ? "Repair time: " + r.repair_time : "",
+        r.parts_order_date_text ? "Parts ordered: " + r.parts_order_date_text : "",
+        r.parts_received_date_text ? "Parts received: " + r.parts_received_date_text : "",
+        r.waiting_days_for_parts ? "Parts waiting: " + r.waiting_days_for_parts : ""
+      ].filter(Boolean).join(" · "),
+      site: siteName(r.site_id, r.source_site),
+      status: r.status || "Recorded",
+      mechanic: r.assigned_to || "",
+      quantity: "",
+      cost: "—",
+      reference: r.vehicle_visit_id || r.source_vehicle_visit_id || "",
+      supplier: "",
+      source: r.source_file || "Breakdown Management"
+    } as TimelineItem));
+    return [...dailyItems, ...legacyBreakdownItems].sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+  }, [selected, maintenance, breakdownHistory, sites]);
 
   const dateFilteredTimeline = useMemo(() => timeline.filter(r => {
     const d = r.date ? String(r.date).slice(0, 10) : "";
@@ -163,7 +192,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
   if (profile.role !== "admin") return null;
 
   return <section className="sitePage vehicleCardsPage">
-    <div className="siteIntro"><div><span className="eyebrow dark">ADMIN · VEHICLE WORK RECORDS</span><h1>Vehicle Work History</h1><p>Search a PTC ID to view only the work entries saved through Daily Maintenance, including breakdown and completion dates.</p></div><div className="siteActions"><button className="refreshBtn" onClick={() => void load()} disabled={loading}><RefreshCw size={16}/> Refresh history</button></div></div>
+    <div className="siteIntro"><div><span className="eyebrow dark">ADMIN · VEHICLE WORK RECORDS</span><h1>Vehicle Work History</h1><p>Search a PTC ID to view only the work entries saved through Daily Maintenance, plus the full imported Breakdown Management history, including reported, entry and completion details.</p></div><div className="siteActions"><button className="refreshBtn" onClick={() => void load()} disabled={loading}><RefreshCw size={16}/> Refresh history</button></div></div>
     {error && <div className="siteError">{error}</div>}{notice && <div className="siteSuccess">{notice}</div>}
     <div className="vehicleCardsLayout">
       <aside className="vehicleCardsDirectory">
