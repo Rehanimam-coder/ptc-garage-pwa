@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="92" fill="#ffffff"/>
+<rect x="30" y="30" width="452" height="452" rx="48" fill="#ffffff" stroke="#263238" stroke-width="12"/>
+<g font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="150" text-anchor="middle">
+<rect x="52" y="92" width="128" height="220" rx="8" fill="#777777"/>
+<rect x="192" y="92" width="128" height="220" rx="8" fill="#07834b"/>
+<rect x="332" y="92" width="128" height="220" rx="8" fill="#d51f32"/>
+<text x="116" y="250" fill="#fff">P</text><text x="256" y="250" fill="#fff">T</text><text x="396" y="250" fill="#fff">C</text>
+</g>
+<text x="256" y="390" font-family="Arial,Helvetica,sans-serif" font-size="42" font-weight="700" fill="#263238" text-anchor="middle">Since 1969</text>
+<text x="256" y="438" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="600" fill="#10243e" text-anchor="middle">GARAGE MANAGEMENT</text>
+</svg>
