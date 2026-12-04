@@ -53,7 +53,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const [recordView,setRecordView]=useState<"active"|"history">("active");
   const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").toLowerCase();
-  const active=count(r=>!/completed|done|cancelled/.test(normalized(r)));
+  const active=count(r=>!/completed|done/.test(normalized(r)));
   const waiting=count(r=>/waiting for parts/.test(normalized(r)));
   const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r)));
   const completed=count(r=>/completed|done/.test(normalized(r)));
