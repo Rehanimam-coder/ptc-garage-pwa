@@ -276,18 +276,16 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
     </header>
     <section style={{ ...panel, background: "linear-gradient(135deg,#ffffff,#f0f9ff)", borderColor: "#bae6fd" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#075985", fontWeight: 800 }}><span style={{ display: "inline-flex", padding: 7, borderRadius: 9, background: "#dbeafe" }}><CalendarDays size={17}/></span> Report Filters</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#075985", fontWeight: 800 }}><span style={{ display: "inline-flex", padding: 7, borderRadius: 9, background: "#dbeafe" }}><CalendarDays size={17}/></span> Dashboard Filters</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         <label><span style={label}>From Date</span><DateInput style={field} value={from} max={to} onChange={setFrom}/></label>
         <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={setTo}/></label>
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Loading..." : "Refresh"}</button>
-          <button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button>
-          <button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button>
+          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : "Refresh Dashboard"}</button>
         </div>
       </div>
-      <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Default report is today. Change the date range to review daily, weekly or monthly activity. Last refreshed: {updatedAt || "—"}</p>
+      <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Dashboard data is filtered by the selected date range and site. Report generation and Excel/PDF exports are available to Admin only. Last refreshed: {updatedAt || "—"}</p>
       {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
     </section>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
