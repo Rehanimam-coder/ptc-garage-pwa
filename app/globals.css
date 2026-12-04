@@ -689,3 +689,20 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownSummaryEmpty{margin:0;color:#64748b;font-size:11px}
 @media(hover:none){.breakdownSummaryCard:hover{transform:none}}
 @media(prefers-reduced-motion:reduce){.breakdownSummaryCard{transition:none}.breakdownSummaryCard:hover{transform:none}}
+
+
+/* Manager dashboard breakdown cards: polished interactive hover treatment */
+.managerBreakdownCard{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:0;min-height:154px;padding:15px 16px;border:1px solid var(--card-border);border-radius:15px;cursor:pointer;overflow:hidden;isolation:isolate;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease,background-color .22s ease}
+.managerBreakdownCard:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--card-accent);opacity:.7;transition:width .22s ease,opacity .22s ease}
+.managerBreakdownCard:hover{transform:translateY(-5px);border-color:var(--card-accent)!important;box-shadow:0 13px 26px rgba(15,23,42,.12),0 3px 8px rgba(15,23,42,.05);z-index:1}
+.managerBreakdownCard:hover:before,.managerBreakdownCard[aria-pressed="true"]:before{width:6px;opacity:1}
+.managerBreakdownCard:focus-visible{outline:3px solid color-mix(in srgb,var(--card-accent),transparent 65%);outline-offset:3px}
+.managerBreakdownIcon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;margin-bottom:12px;transition:transform .22s ease,box-shadow .22s ease}
+.managerBreakdownCard:hover .managerBreakdownIcon{transform:scale(1.09) rotate(-3deg);box-shadow:0 5px 12px rgba(15,23,42,.09)}
+.managerBreakdownLabel{font-size:10px;font-weight:800;letter-spacing:.45px;line-height:1.35;min-height:27px;padding-right:10px}
+.managerBreakdownValue{display:block;color:#172554;font:800 27px/1.1 Manrope,sans-serif;margin:3px 0 5px;font-variant-numeric:tabular-nums}
+.managerBreakdownHint{font-size:10px;color:#718096;line-height:1.35}
+.managerBreakdownArrow{position:absolute;right:14px;top:14px;color:#94a3b8;font-size:15px;opacity:.55;transition:transform .22s ease,color .22s ease,opacity .22s ease}
+.managerBreakdownCard:hover .managerBreakdownArrow{transform:translate(2px,-2px);color:var(--card-accent);opacity:1}
+@media(max-width:650px){.managerBreakdownCard{min-height:145px;padding:13px}.managerBreakdownValue{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.managerBreakdownCard,.managerBreakdownCard:before,.managerBreakdownIcon,.managerBreakdownArrow{transition:none!important}}
