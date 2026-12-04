@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
+import GeneralMaintenance from "@/components/GeneralMaintenance";
+import MaintenanceHistory from "@/components/MaintenanceHistory";
 import ManagerDashboard from "@/components/ManagerDashboard";
 import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
@@ -642,6 +644,8 @@ export default function Home() {
         </section>}
 
         {(section==="breakdowns"||section==="maintenance")&&profile.role!=="storekeeper"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+        {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection}/>}
+        {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role!=="storekeeper"&&<section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">REPORT CENTRE</span><h1>Report Creation</h1><p>Generate vehicle activity reports for any date range.</p></div></div>
