@@ -642,3 +642,12 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownAdminActions .breakdownUpdateBtn:disabled{opacity:.45;cursor:not-allowed}
 .breakdownAdminActions .breakdownUpdateBtn.secondary{background:#fff;color:#334155;border:1px solid #d7e0e8}
 @media(max-width:640px){.breakdownAdminActions{width:100%;justify-content:stretch}.breakdownStatusControl{flex:1;min-width:145px}.breakdownAdminActions .breakdownUpdateBtn{flex:1}}
+
+
+/* Breakdown active register and completed history tabs */
+.breakdownBoardToolbar{flex-wrap:wrap}
+.breakdownBoardTabs{display:flex;align-items:center;gap:7px;width:100%;padding-bottom:9px;border-bottom:1px solid #edf1f4}
+.breakdownBoardTabs button{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid #e0e7eb;border-radius:9px;background:#f8fafb;color:#536477;font-size:11px;font-weight:700;cursor:pointer}
+.breakdownBoardTabs button.active{background:#eaf6ef;border-color:#b8ddc7;color:#17663d}
+.breakdownBoardTabs button b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#fff;color:inherit;font-size:10px}
+@media(max-width:680px){.breakdownBoardTabs{overflow-x:auto}.breakdownBoardTabs button{white-space:nowrap}.breakdownBoardToolbar input{flex-basis:100%}.breakdownBoardToolbar select{flex:1;min-width:130px}}
