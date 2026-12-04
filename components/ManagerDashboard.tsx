@@ -51,6 +51,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
+  const [selectedBreakdownCard, setSelectedBreakdownCard] = useState("");
 
   const load = useCallback(async () => {
     if (!supabase || !from || !to || from > to) { setError("Please select a valid date range."); return; }
@@ -94,13 +95,33 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const openOrders = data.orders.filter(o => !["received", "completed", "cancelled", "closed"].includes(String(o.status || "").toLowerCase())).length;
   const totalCost = costSummary(data.orders);
   const uniquePtcIds = new Set(data.vehicles.map(v => String(v.ptc_id || "").trim()).filter(Boolean)).size;
+  const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase();
+  const breakdownCards = [
+    { key: "total", label: "TOTAL RECORDS", rows: data.breakdowns },
+    { key: "breakdowns", label: "BREAKDOWNS", rows: data.breakdowns.filter((r:any) => String(r.problem_category || "").toLowerCase().includes("breakdown")) },
+    { key: "completed", label: "COMPLETED", rows: data.breakdowns.filter((r:any) => /completed|done/.test(normalizedBreakdownStatus(r))) },
+    { key: "open", label: "OPEN CASES", rows: data.breakdowns.filter((r:any) => !/completed|done/.test(normalizedBreakdownStatus(r))) },
+    { key: "waiting", label: "WAITING FOR PARTS", rows: data.breakdowns.filter((r:any) => /waiting for parts|waiting/.test(normalizedBreakdownStatus(r))) },
+    { key: "work", label: "WORK IN PROGRESS", rows: data.breakdowns.filter((r:any) => /work in progress/.test(normalizedBreakdownStatus(r))) },
+    { key: "check", label: "CHECK IN PROGRESS", rows: data.breakdowns.filter((r:any) => /check in progress|detecting the issue|under investigation/.test(normalizedBreakdownStatus(r))) },
+    { key: "parts", label: "PARTS RECEIVED", rows: data.breakdowns.filter((r:any) => /parts received/.test(normalizedBreakdownStatus(r))) },
+    { key: "service", label: "SENT SERVICE CENTER", rows: data.breakdowns.filter((r:any) => /service center|outside garage/.test(normalizedBreakdownStatus(r))) }
+  ];
+  const selectedBreakdown = breakdownCards.find(card => card.key === selectedBreakdownCard);
+  const breakdownCardThemes = [
+    { bg:"#eff6ff", border:"#bfdbfe", color:"#1d4ed8" }, { bg:"#fff7ed", border:"#fed7aa", color:"#c2410c" },
+    { bg:"#ecfdf5", border:"#a7f3d0", color:"#047857" }, { bg:"#fef2f2", border:"#fecaca", color:"#b91c1c" },
+    { bg:"#fffbeb", border:"#fde68a", color:"#b45309" }, { bg:"#f5f3ff", border:"#ddd6fe", color:"#6d28d9" },
+    { bg:"#ecfeff", border:"#a5f3fc", color:"#0e7490" }, { bg:"#fdf2f8", border:"#fbcfe8", color:"#be185d" },
+    { bg:"#f1f5f9", border:"#cbd5e1", color:"#334155" }
+  ];
   const breakdownStatusRows = [
     ["Check in Progress", ["check in progress","under investigation","detecting the issue","in progress"]],
     ["Waiting for Parts", ["waiting for parts"]],
     ["Work in Progress", ["work in progress","parts received"]],
     ["Sent to Service Center", ["sent service center","send outside garage","need to send service center"]],
     ["Completed", ["completed","done"]]
-  ].map(([statusLabel, statuses]) => ({ Status: statusLabel, Records: data.breakdowns.filter((b:any) => (statuses as string[]).includes(String(b.status||"").trim().toLowerCase())).length }));
+  ].map(([statusLabel, statuses]) => ({ Status: statusLabel, Records: data.breakdowns.filter((b:any) => (statuses as string[]).includes(normalizedBreakdownStatus(b))).length }));
   const todayKey = new Date().toISOString().slice(0,10);
   const overdueSchedules = data.schedules.filter(m => m.expected_due_date && String(m.expected_due_date).slice(0,10) < todayKey && !["completed","done","closed"].includes(String(m.status||"").toLowerCase()));
   const pendingAgeRows = data.orders.filter(o => !["received","completed","cancelled","closed"].includes(String(o.status||"").toLowerCase())).map(o => {
@@ -193,7 +214,7 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     { label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open" },
     { label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values" },
     { label: "Overdue PM", value: overdueSchedules.length, icon: CalendarDays, note: "Past due date and not completed" },
-    { label: "Breakdown Jobs", value: data.breakdowns.length, icon: AlertTriangle, note: "Breakdown Management records in period" }
+    { label: "Breakdown Records", value: data.breakdowns.length, icon: AlertTriangle, note: "Management register entries in selected period" }
   ];
 
   const sectionTable = (title: string, rows: any[], empty: string) => {
@@ -239,6 +260,33 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     </section>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
       {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; return <article key={item.label} className="managerMetricCard" style={{ ...panel, padding: 12, background: `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor: theme.border, boxShadow: "0 4px 12px rgba(15,23,42,.045)" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: theme.accent, fontSize: 11, fontWeight: 800 }}><span>{item.label}</span><span style={{ display: "inline-flex", padding: 7, borderRadius: 10, background: theme.iconBg }}><Icon size={17}/></span></div><b style={{ display: "block", fontSize: 23, color: "#172554", margin: "6px 0 3px" }}>{item.value}</b><small style={{ color: "#64748b", fontSize: 10 }}>{item.note}</small></article>; })}
+    </section>
+    <section style={{ ...panel, borderColor: "#fed7aa", background: "linear-gradient(145deg,#fff7ed,#ffffff)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+        <div><h2 style={{ margin: 0, color: "#7c2d12", fontSize: 17 }}>Breakdown Management Dashboard</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Select any card to view its matching records. This dashboard is view-only.</p></div>
+        {selectedBreakdown && <button type="button" style={button} onClick={() => setSelectedBreakdownCard("")}>Clear selection</button>}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9 }}>
+        {breakdownCards.map((card,index) => {
+          const theme = breakdownCardThemes[index];
+          const active = selectedBreakdownCard === card.key;
+          return <button key={card.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : card.key)}
+            style={{ textAlign:"left", cursor:"pointer", minHeight:104, borderRadius:12, padding:"12px 13px", border:"1px solid "+(active ? theme.color : theme.border), background:active ? theme.bg : "#fff", boxShadow:active ? "0 0 0 2px "+theme.border : "0 2px 8px rgba(15,23,42,.035)" }}>
+            <span style={{ display:"block", color:theme.color, fontSize:10, fontWeight:800, letterSpacing:".35px" }}>{card.label}</span>
+            <strong style={{ display:"block", color:"#172554", fontSize:25, margin:"8px 0 4px" }}>{card.rows.length}</strong>
+            <small style={{ color:"#64748b", fontSize:10 }}>{active ? "Selected · click to clear" : "View matching records"}</small>
+          </button>;
+        })}
+      </div>
+      {selectedBreakdown && <div style={{ marginTop:14, border:"1px solid #e2e8f0", borderRadius:12, overflow:"hidden", background:"#fff" }}>
+        <div style={{ padding:"11px 13px", background:"#f8fafc", borderBottom:"1px solid #e2e8f0", color:"#17324d", fontWeight:800, fontSize:13 }}>{selectedBreakdown.label} — {selectedBreakdown.rows.length} matching records</div>
+        {selectedBreakdown.rows.length ? <div style={{ overflowX:"auto" }}><table style={{ borderCollapse:"collapse", width:"100%", minWidth:850, fontSize:11 }}>
+          <thead><tr>{["PTC ID","Site","Category","Problem","Status","Priority","Assigned To","Reported Date","Remarks"].map(k=><th key={k} style={{ textAlign:"left", padding:"9px 10px", whiteSpace:"nowrap", background:"#f1f5f9", borderBottom:"1px solid #e2e8f0" }}>{k}</th>)}</tr></thead>
+          <tbody>{selectedBreakdown.rows.map((r:any)=><tr key={r.id}>{[
+            r.ptc_id || "—", r.source_site || siteName(sites,r.site_id), r.problem_category || "—", r.complaint || "—", r.status || "—", r.priority || "—", r.assigned_to || "—", r.reported_date ? formatDate(r.reported_date) : r.created_at ? formatDate(r.created_at) : "—", r.remarks || "—"
+          ].map((v:any,i)=><td key={i} style={{ padding:"9px 10px", borderBottom:"1px solid #edf1f5", whiteSpace:"nowrap", verticalAlign:"top" }}>{text(v)}</td>)}</tr>)}</tbody>
+        </table></div> : <p style={{ padding:13, margin:0, color:"#64748b", fontSize:12 }}>No records match this card for the selected date range and site.</p>}
+      </div>}
     </section>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
