@@ -142,34 +142,12 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const age = base ? Math.max(0, Math.floor((Date.now()-new Date(base).getTime())/86400000)) : null;
     return { "Request Number": o.request_number || "—", "PTC ID": o.vehicle_ptc_id || "—", "Site": siteName(sites,o.site_id), "Part": o.part_name || "—", "Status": o.status || "—", "Pending Days": age ?? "—" };
   });
-  const sitesSummary = useMemo(() => {
-    const knownSites = sites.length ? sites : Array.from(new Map([
-      ...data.vehicles, ...data.openVehicles, ...data.orders, ...data.breakdowns, ...data.maintenance, ...data.schedules, ...data.stores
-    ].filter((row:any) => row.site_id || row.source_site).map((row:any) => {
-      const id = String(row.site_id || row.source_site);
-      return [id, { id, name: String(row.source_site || "Site " + id), code: "" } as Site];
-    })).values());
-    return knownSites.map(site => {
-      const vehicles = data.vehicles.filter(v => v.site_id === site.id);
-      const orders = data.orders.filter(o => o.site_id === site.id);
-      const breakdowns = data.breakdowns.filter((r:any) => r.site_id === site.id || (!r.site_id && String(r.source_site || "").toLowerCase() === site.name.toLowerCase()));
-      const maintenance = data.maintenance.filter((r:any) => r.site_id === site.id || (!r.site_id && String(r.source_site || "").toLowerCase() === site.name.toLowerCase()));
-      const schedules = data.schedules.filter((r:any) => r.site_id === site.id);
-      const stores = data.stores.filter((r:any) => r.site_id === site.id);
-      return {
-        site: site.name,
-        vehicles: vehicles.length,
-        breakdowns: breakdowns.length,
-        dailyMaintenance: maintenance.length,
-        preventiveMaintenance: schedules.length,
-        open: data.openVehicles.filter(v => v.site_id === site.id).length,
-        released: vehicles.filter(v => v.status === "OUT").length,
-        partsOrders: orders.length,
-        storeItems: stores.length,
-        purchaseCost: costSummary(orders)
-      };
-    }).filter(row => siteId === "all" || knownSites.find(site => site.name === row.site)?.id === siteId);
-  }, [sites, data, siteId]);
+  const sitesSummary = useMemo(() => sites.map(site => {
+    const vehicles = data.vehicles.filter(v => v.site_id === site.id);
+    const orders = data.orders.filter(o => o.site_id === site.id);
+    const breakdowns = data.breakdowns.filter((r:any) => r.site_id === site.id);
+    return { site: site.name, vehicles: vehicles.length, breakdowns: breakdowns.length, open: data.openVehicles.filter(v => v.site_id === site.id).length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: costSummary(orders) };
+  }).filter(s => siteId === "all" || sites.find(x => x.name === s.site)?.id === siteId), [sites, data, siteId]);
 
   const visitRows = data.vehicles.map(v => {
     const workTeam = Array.isArray(v.work_details) ? v.work_details : [];
