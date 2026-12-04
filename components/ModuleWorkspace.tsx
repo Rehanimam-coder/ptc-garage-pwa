@@ -42,12 +42,13 @@ const configs: Record<string, Config> = {
 const empty = (fields: Field[]) => Object.fromEntries(fields.map(f => [f.key, f.type === "select" ? (f.options?.[0] || "") : ""])) as Record<string,string>;
 
 
-function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,statusSaving}:{
+function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onCategoryUpdate,statusSaving}:{
   rows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;
   statusFilter:string;setStatusFilter:(v:string)=>void;canManage:boolean;
-  siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;statusSaving:boolean;
+  siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;onCategoryUpdate:(row:any,category:string)=>void;statusSaving:boolean;
 }) {
   const [pendingStatuses,setPendingStatuses]=useState<Record<string,string>>({});
+  const [pendingCategories,setPendingCategories]=useState<Record<string,string>>({});
   const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").toLowerCase();
   const active=count(r=>!/completed|done|cancelled/.test(normalized(r)));
@@ -80,7 +81,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
         <div className="breakdownIssue"><span>REPORTED PROBLEM</span><p>{issue(row)}</p></div>
         <div className="breakdownProgress">{stages.map((stage,i)=><div className={"breakdownProgressStep "+(idx>=i?"reached":"")+(idx===i?" current":"")} key={stage}><i>{idx>i?"✓":i+1}</i><span>{stage}</span></div>)}</div>
         <div className="breakdownJobFoot"><div className="breakdownJobMeta"><span><small>Entry time</small><b>{row.created_at?formatDateTime(row.created_at):"—"}</b></span><span><small>Completed time</small><b>{row.completed_at?formatDateTime(row.completed_at):"—"}</b></span><span><small>Repair time</small><b>{row.started_at&&row.completed_at?(()=>{const mins=Math.max(0,Math.round((new Date(row.completed_at).getTime()-new Date(row.started_at).getTime())/60000));return mins>=1440?`${Math.floor(mins/1440)} Days ${Math.floor(mins%1440/60)} Hours`:mins>=60?`${Math.floor(mins/60)} Hours ${mins%60} Minutes`:`${mins} Minutes`;})():"—"}</b></span><span><small>Parts ordered</small><b>{row.parts_ordered_at?formatDateTime(row.parts_ordered_at):"—"}</b></span><span><small>Parts received</small><b>{row.parts_received_at?formatDateTime(row.parts_received_at):"—"}</b></span><span><small>Parts waiting</small><b>{row.parts_ordered_at&&row.parts_received_at?(()=>{const mins=Math.max(0,Math.round((new Date(row.parts_received_at).getTime()-new Date(row.parts_ordered_at).getTime())/60000));return mins>=1440?`${Math.floor(mins/1440)} Days ${Math.floor(mins%1440/60)} Hours`:mins>=60?`${Math.floor(mins/60)} Hours ${mins%60} Minutes`:`${mins} Minutes`;})():"—"}</b></span></div>
-          {canManage?<div className="breakdownAdminActions"><label className="breakdownStatusControl"><span>Update status</span><select aria-label={"Update status for "+(row.ptc_id||"breakdown job")} value={pendingStatuses[row.id]??label(row)} onChange={e=>setPendingStatuses(p=>({...p,[row.id]:e.target.value}))}><option>Detecting the issue</option><option>Check in Progress</option><option>Work in Progress</option><option>Waiting for Parts</option><option>Parts Received</option><option>Sent service center</option><option>Send outside garage</option><option>Need to send service center</option><option>Under Investigation</option><option>Completed</option></select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingStatuses[row.id]??label(row))===label(row))} onClick={()=>onStatusUpdate(row,pendingStatuses[row.id]??label(row))}>{statusSaving?"Saving...":"Save status"}</button><button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onEdit(row)}>Edit details</button></div>:<span className="breakdownReadOnly">Update from WhatsApp information</span>}
+          {canManage?<div className="breakdownAdminActions"><label className="breakdownStatusControl"><span>Vehicle Status</span><select aria-label={"Vehicle status for "+(row.ptc_id||"breakdown job")} value={pendingStatuses[row.id]??label(row)} onChange={e=>setPendingStatuses(p=>({...p,[row.id]:e.target.value}))}>{["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"].map(v=><option key={v}>{v}</option>)}</select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingStatuses[row.id]??label(row))===label(row))} onClick={()=>onStatusUpdate(row,pendingStatuses[row.id]??label(row))}>{statusSaving?"Saving...":"Save vehicle status"}</button><label className="breakdownStatusControl"><span>Status</span><select aria-label={"Breakdown status for "+(row.ptc_id||"breakdown job")} value={pendingCategories[row.id]??String(row.problem_category||"Breakdown")} onChange={e=>setPendingCategories(p=>({...p,[row.id]:e.target.value}))}>{["Breakdown","Minor Fault","Completed"].map(v=><option key={v}>{v}</option>)}</select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingCategories[row.id]??String(row.problem_category||"Breakdown"))===String(row.problem_category||"Breakdown"))} onClick={()=>onCategoryUpdate(row,pendingCategories[row.id]??String(row.problem_category||"Breakdown"))}>{statusSaving?"Saving...":"Save status type"}</button><button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onEdit(row)}>Edit details</button></div>:<span className="breakdownReadOnly">Update from WhatsApp information</span>}
         </div>
       </article>})}</div>}
     <div className="breakdownWorkflowNote"><b>Simple workflow</b><span>Admin or Supervisor enters WhatsApp updates here. Completed status automatically syncs with Maintenance History; Vehicle OUT remains a separate step for linked vehicles.</span></div>
@@ -165,6 +166,15 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   function startAdd(){if(!config)return;setEditing(null);setAssetImageFile(null);if(isAdmin&&config.table==="ptc_assets")setSiteId("");setForm({...empty(config.fields),...(section==="breakdowns"?{status:"Check in Progress"}:{})});setBreakdownMode("easy");setBreakdownSummary("");setBreakdownFaultType("Mechanical");setFormOpen(true);setMessage("");}
   function startEdit(row:any){if(!config)return;setAssetImageFile(null);setEditing(row);if(isAdmin)setSiteId(row.site_id||"");const values=Object.fromEntries(config.fields.map(f=>[f.key,row[f.key]==null?"":String(row[f.key]).slice(0,10)])) as Record<string,string>;if(section==="breakdowns"){const raw=String(row.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]||"";const fault=raw.match(/^Fault type:\s*(.*)$/m)?.[1]||"Mechanical";const description=raw.replace(/^Summary:\s*.*\n?/m,"").replace(/^Fault type:\s*.*\n?/m,"").trim();values.complaint=description;values.problem_category=row.problem_category||"Breakdown";setBreakdownSummary(summary);setBreakdownFaultType(fault);}setForm(values);setBreakdownMode("advanced");setFormOpen(true);setMessage("");}
+  async function updateBreakdownCategory(row:any,category:string){
+    if(!(isAdmin||profile.role==="supervisor")||!supabase)return;
+    if(isPreview){setMessage("Preview is read-only. Open the live PTC Garage address to update breakdown status.");return;}
+    setSaving(true);setMessage("");
+    const {error}=await supabase.from("breakdown_jobs").update({problem_category:category}).eq("id",row.id);
+    if(error)setMessage("Could not update breakdown type: "+error.message);
+    else{setMessage("Breakdown type updated successfully.");await load();}
+    setSaving(false);
+  }
   async function updateBreakdownStatus(row:any,status:string){
     if(!(isAdmin||profile.role==="supervisor")||!supabase)return;
     if(isPreview){setMessage("Preview is read-only. Open the live PTC Garage address to update breakdown status.");return;}
@@ -176,7 +186,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   async function save(e:React.FormEvent){
     e.preventDefault(); if(section==="breakdowns"&&isPreview){setMessage("Preview is read-only. No live records have been changed.");return;} if(!supabase||!config)return;
-    const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? siteId : profile.site_id;
+    const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? siteId : (profile.site_id || editing?.site_id || "");
     const siteRequired = config.table !== "tasks_projects" && !(config.table === "ptc_assets" && isAdmin);
     if(siteRequired && !actualSite){setMessage("Select a site to continue. If no site is available, contact your administrator.");return;}
     const payload:any={};
@@ -272,7 +282,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
           <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primaryBtn siteSave" disabled={saving}>{saving?"Saving...":editing?"Save changes":"Save record"}</button></div>
         </form>
       </div>}
-      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} canManage={isAdmin||profile.role==="supervisor"} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} statusSaving={saving}/>:<>
+      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} canManage={isAdmin||profile.role==="supervisor"} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} onCategoryUpdate={updateBreakdownCategory} statusSaving={saving}/>:<>
       <div className="moduleToolbar moduleToolbarAdvanced">
         <input aria-label="Search records" placeholder="Search by PTC ID, name, description or summary" value={search} onChange={e=>setSearch(e.target.value)}/>
         <select aria-label="Filter records" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
