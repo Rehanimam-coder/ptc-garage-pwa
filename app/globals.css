@@ -749,3 +749,41 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
   white-space: nowrap;
   overflow: visible;
 }
+
+
+/* Distinct, consistent colours for every Breakdown Management vehicle status. */
+.breakdownStatus.statusToneDetecting,
+.breakdownStatusSelect.statusToneDetecting,
+.breakdownStatusSelect option.statusToneDetecting { background:#f3e8ff; color:#7e22ce; }
+.breakdownStatus.statusToneCheck,
+.breakdownStatusSelect.statusToneCheck,
+.breakdownStatusSelect option.statusToneCheck { background:#dbeafe; color:#1d4ed8; }
+.breakdownStatus.statusToneWork,
+.breakdownStatusSelect.statusToneWork,
+.breakdownStatusSelect option.statusToneWork { background:#ffedd5; color:#c2410c; }
+.breakdownStatus.statusToneWaiting,
+.breakdownStatusSelect.statusToneWaiting,
+.breakdownStatusSelect option.statusToneWaiting { background:#fef3c7; color:#92400e; }
+.breakdownStatus.statusToneReceived,
+.breakdownStatusSelect.statusToneReceived,
+.breakdownStatusSelect option.statusToneReceived { background:#cffafe; color:#0e7490; }
+.breakdownStatus.statusToneService,
+.breakdownStatusSelect.statusToneService,
+.breakdownStatusSelect option.statusToneService { background:#ede9fe; color:#6d28d9; }
+.breakdownStatus.statusToneOutside,
+.breakdownStatusSelect.statusToneOutside,
+.breakdownStatusSelect option.statusToneOutside { background:#fce7f3; color:#be185d; }
+.breakdownStatus.statusToneNeedService,
+.breakdownStatusSelect.statusToneNeedService,
+.breakdownStatusSelect option.statusToneNeedService { background:#fee2e2; color:#b91c1c; }
+.breakdownStatus.statusToneInvestigation,
+.breakdownStatusSelect.statusToneInvestigation,
+.breakdownStatusSelect option.statusToneInvestigation { background:#e0e7ff; color:#3730a3; }
+.breakdownStatus.statusToneCompleted,
+.breakdownStatusSelect.statusToneCompleted,
+.breakdownStatusSelect option.statusToneCompleted { background:#dcfce7; color:#166534; }
+.breakdownStatus.statusToneDefault,
+.breakdownStatusSelect.statusToneDefault,
+.breakdownStatusSelect option.statusToneDefault { background:#f1f5f9; color:#334155; }
+.breakdownStatusSelect { border:1px solid currentColor; border-radius:8px; font-weight:700; padding:7px 9px; }
+.breakdownStatusSelect option { font-weight:600; }
