@@ -649,7 +649,7 @@ export default function Home() {
         {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection}/>}
         {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
-        {section==="reports"&&profile.role==="admin"&&<AdminReportCreation/>}
+        {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
         {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role!=="storekeeper" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
