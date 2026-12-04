@@ -656,3 +656,70 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownBoardTabs button.active{background:#eaf6ef;border-color:#b8ddc7;color:#17663d}
 .breakdownBoardTabs button b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#fff;color:inherit;font-size:10px}
 @media(max-width:680px){.breakdownBoardTabs{overflow-x:auto}.breakdownBoardTabs button{white-space:nowrap}.breakdownBoardToolbar input{flex-basis:100%}.breakdownBoardToolbar select{flex:1;min-width:130px}}
+
+
+/* Manager dashboard: colorful, lifted hover cards */
+.managerMetricCard{
+  position:relative;
+  overflow:hidden;
+  cursor:default;
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,filter .2s ease;
+}
+.managerMetricCard:hover{
+  transform:translateY(-5px);
+  box-shadow:0 13px 28px rgba(30,64,175,.13)!important;
+  filter:saturate(1.08);
+}
+.managerBreakdownPanel{
+  position:relative;
+  overflow:hidden;
+  background:linear-gradient(135deg,#f8fbff 0%,#f5f3ff 42%,#fff7ed 100%)!important;
+  border:1px solid #dbeafe!important;
+  box-shadow:0 8px 24px rgba(30,64,175,.07)!important;
+}
+.managerBreakdownCard{
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  border-radius:14px!important;
+  min-height:120px!important;
+  box-shadow:0 4px 12px rgba(15,23,42,.055)!important;
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,filter .2s ease!important;
+}
+.managerBreakdownCard:before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:76px;height:76px;
+  right:-25px;bottom:-31px;
+  border-radius:50%;
+  background:currentColor;
+  opacity:.055;
+  transition:transform .22s ease,opacity .22s ease;
+}
+.managerBreakdownCard:nth-child(1){background:linear-gradient(145deg,#dbeafe,#ffffff 78%)!important;border-color:#93c5fd!important}
+.managerBreakdownCard:nth-child(2){background:linear-gradient(145deg,#ffedd5,#ffffff 78%)!important;border-color:#fdba74!important}
+.managerBreakdownCard:nth-child(3){background:linear-gradient(145deg,#dcfce7,#ffffff 78%)!important;border-color:#86efac!important}
+.managerBreakdownCard:nth-child(4){background:linear-gradient(145deg,#fee2e2,#ffffff 78%)!important;border-color:#fca5a5!important}
+.managerBreakdownCard:nth-child(5){background:linear-gradient(145deg,#fef3c7,#ffffff 78%)!important;border-color:#fcd34d!important}
+.managerBreakdownCard:nth-child(6){background:linear-gradient(145deg,#ede9fe,#ffffff 78%)!important;border-color:#c4b5fd!important}
+.managerBreakdownCard:nth-child(7){background:linear-gradient(145deg,#cffafe,#ffffff 78%)!important;border-color:#67e8f9!important}
+.managerBreakdownCard:nth-child(8){background:linear-gradient(145deg,#fce7f3,#ffffff 78%)!important;border-color:#f9a8d4!important}
+.managerBreakdownCard:nth-child(9){background:linear-gradient(145deg,#e0e7ff,#ffffff 78%)!important;border-color:#a5b4fc!important}
+.managerBreakdownCard:hover{
+  transform:translateY(-6px) scale(1.015);
+  box-shadow:0 15px 30px rgba(30,64,175,.15)!important;
+  filter:saturate(1.12);
+}
+.managerBreakdownCard:hover:before{transform:scale(1.7);opacity:.1}
+.managerBreakdownCard:focus-visible{
+  outline:3px solid #2563eb;
+  outline-offset:3px;
+}
+.managerBreakdownCard[aria-pressed="true"]{
+  box-shadow:0 0 0 3px rgba(37,99,235,.17),0 12px 25px rgba(30,64,175,.12)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .managerMetricCard,.managerBreakdownCard,.managerBreakdownCard:before{transition:none!important}
+  .managerMetricCard:hover,.managerBreakdownCard:hover{transform:none}
+}
