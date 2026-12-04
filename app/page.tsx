@@ -275,7 +275,7 @@ export default function Home() {
   useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
-  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","roles-permissions","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance"].includes(section)) void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","roles-permissions","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile?.role === "storekeeper" && section === "general-stores") void loadSites(); }, [profile, section]);
   useEffect(()=>{if(profile&&["parts-order","orders","parts-receive","receipts"].includes(section)){void loadPartsOrders();if(profile.role!=="storekeeper"){void loadVehicles();if(profile.role==="admin")void loadSites();}}},[profile,section]);
   useEffect(() => {
@@ -538,14 +538,14 @@ export default function Home() {
     : profile.role === "supervisor"
     ? [
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:History}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock},{id:"maintenance-history",label:"Daily Maintenance History",icon:History}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
     : [
       {label:"OVERVIEW",items:[{id:"overview",label:"Dashboard",icon:LayoutDashboard},{id:"my-actions",label:"My actions",icon:ClipboardCheck},{id:"home",label:"Home",icon:HomeIcon},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:History}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock},{id:"maintenance-history",label:"Daily Maintenance History",icon:History}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
       {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2},{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard}]},
@@ -762,42 +762,6 @@ function VisitTable({rows}:{rows:Vehicle[]}) {
   return <div className="recordCardGrid">{rows.map(v=><article className="recordCard" key={v.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{v.ptc_id||"No PTC ID"}</span><h3>{v.vehicle_type}</h3><small>{v.purpose_of_visit||"Garage visit"}</small></div><span className={v.status==="IN"?"statusActive":"statusInactive"}>{v.status}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Problem</small><b>{v.complaint||"—"}</b></div><div className="recordCardField"><small>Work description</small><b>{v.work_description||"—"}</b></div><div className="recordCardField"><small>IN date</small><b>{formatDateTime(v.in_at)}</b></div><div className="recordCardField"><small>OUT date</small><b>{v.out_at?formatDateTime(v.out_at):"—"}</b></div><div className="recordCardField"><small>Duration</small><b>{formatDuration(v.in_at,v.out_at)}</b></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Work team</small><b>{v.work_details?.length?v.work_details.map(w=>w.name+" ("+w.designation+"): "+w.work_done).join("; "):"—"}</b></div></div></details></article>)}</div>;
 }
 
-function BreakdownJobsSummary() {
-  const [rows,setRows]=useState<any[]>([]);
-  const [loading,setLoading]=useState(true);
-  const [selected,setSelected]=useState("");
-  const [error,setError]=useState("");
-  async function load() {
-    if(!supabase){setLoading(false);setError("Database connection is unavailable.");return;}
-    setLoading(true);setError("");
-    const {data,error}=await supabase.from("breakdown_jobs").select("*").order("created_at",{ascending:false}).limit(5000);
-    if(error)setError("Could not load breakdown job summary: "+error.message);
-    else setRows(data||[]);
-    setLoading(false);
-  }
-  useEffect(()=>{void load();},[]);
-  const status=(r:any)=>String(r.status||"").toLowerCase();
-  const cards=[
-    {key:"total",label:"TOTAL RECORDS",items:rows},
-    {key:"breakdowns",label:"BREAKDOWNS",items:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown"))},
-    {key:"completed",label:"COMPLETED",items:rows.filter(r=>/completed|done/.test(status(r)))},
-    {key:"open",label:"OPEN CASES",items:rows.filter(r=>!/completed|done/.test(status(r)))},
-    {key:"waiting",label:"WAITING FOR PARTS",items:rows.filter(r=>/waiting for parts|waiting/.test(status(r)))},
-    {key:"work",label:"WORK IN PROGRESS",items:rows.filter(r=>/work in progress/.test(status(r)))},
-    {key:"check",label:"CHECK IN PROGRESS",items:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(status(r)))},
-    {key:"parts",label:"PARTS RECEIVED",items:rows.filter(r=>/parts received/.test(status(r)))},
-    {key:"service",label:"SENT SERVICE CENTER",items:rows.filter(r=>/service center|outside garage/.test(status(r)))}
-  ];
-  const chosen=cards.find(c=>c.key===selected);
-  return <section className="breakdownSummaryPanel">
-    <div className="breakdownSummaryHeading"><div><h3>Breakdown Jobs Summary</h3><p>Click any card to view its matching breakdown job records.</p></div><button type="button" className="refreshBtn" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
-    {error&&<p className="siteError">{error}</p>}
-    <div className="breakdownSummaryCards">{cards.map((card,index)=><button type="button" key={card.key} className="breakdownSummaryCard" data-tone={index%9} aria-pressed={selected===card.key} onClick={()=>setSelected(selected===card.key?"":card.key)}><span>{card.label}</span><strong>{loading?"—":card.items.length.toLocaleString()}</strong><small>{loading?"Loading records…":"View matching records"}</small></button>)}</div>
-    {chosen&&<div className="breakdownSummaryResults"><div className="breakdownSummaryHeading"><h4>{chosen.label} — Matching Records ({chosen.items.length})</h4><button type="button" onClick={()=>setSelected("")}>Clear selection</button></div>
-      {chosen.items.length?<div className="breakdownSummaryTableWrap"><table><thead><tr><th>PTC ID</th><th>Site</th><th>Category</th><th>Problem</th><th>Status</th><th>Priority</th><th>Assigned To</th><th>Reported Date</th><th>Remarks</th></tr></thead><tbody>{chosen.items.map((r:any)=><tr key={r.id}><td>{r.ptc_id||"—"}</td><td>{r.source_site||"—"}</td><td>{r.problem_category||"—"}</td><td>{r.complaint||"—"}</td><td>{r.status||"—"}</td><td>{r.priority||"—"}</td><td>{r.assigned_to||"—"}</td><td>{r.reported_date||r.created_at?.slice(0,10)||"—"}</td><td>{r.remarks||"—"}</td></tr>)}</tbody></table></div>:<p className="breakdownSummaryEmpty">No records match this card.</p>}
-    </div>}
-  </section>;
-}
 
 function Stat({icon,label,value,hint}:{icon:React.ReactNode;label:string;value:number;hint:string}) { return <div className="statCard"><div className="statTop"><span>{label}</span><i>{icon}</i></div><strong>{value.toLocaleString()}</strong><small>{hint}</small></div>; }
 function Quick({icon,title,desc,onClick}:{icon:React.ReactNode;title:string;desc:string;onClick:()=>void}) { return <button className="quickCard" onClick={onClick}><i>{icon}</i><b>{title}</b><span>{desc}</span><ArrowUpRight className="quickArrow" size={18}/></button>; }
