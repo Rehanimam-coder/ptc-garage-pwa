@@ -71,7 +71,8 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
       const key = norm(ptcValue); if (!key) return;
       const current = map.get(key) || { ptc: String(ptcValue).trim(), type: "", name: "", plate: "", chassis: "", sites: new Set<string>(), asset: null };
       if (!current.type && typeValue) current.type = String(typeValue);
-      if (!current.name && row.asset_name) current.name = String(row.asset_name);\n      if (!current.plate && row.registration_number) current.plate = String(row.registration_number);\n      if (!current.chassis && row.chassis_number) current.chassis = String(row.chassis_number);
+      if (!current.name && row.asset_name) current.name = String(row.asset_name);
+      if (!current.plate && row.registration_number) current.plate = String(row.registration_number);\n      if (!current.chassis && row.chassis_number) current.chassis = String(row.chassis_number);
       const name = siteName(siteId, fallbackSite);
       if (name && name !== "Unknown site") current.sites.add(name);
       if (!current.asset && row.asset_name) current.asset = row;
