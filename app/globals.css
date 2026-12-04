@@ -676,6 +676,8 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownSummaryCard[data-tone="7"]{background:linear-gradient(145deg,#fce7f3,#fff 80%);border-color:#f9a8d4}
 .breakdownSummaryCard[data-tone="8"]{background:linear-gradient(145deg,#e0e7ff,#fff 80%);border-color:#a5b4fc}
 .breakdownSummaryCard span{font-size:10px;font-weight:800;letter-spacing:.25px}
+.breakdownSummaryCard .breakdownSummaryCardLabel{display:flex;align-items:center;gap:8px;min-height:22px}
+.breakdownSummaryCard .breakdownSummaryCardLabel svg{flex:0 0 auto;opacity:.82}
 .breakdownSummaryCard strong{font-size:26px;line-height:1.1}
 .breakdownSummaryCard small{font-size:10px;color:#64748b}
 .breakdownSummaryCard:hover{transform:translateY(-5px) scale(1.015);box-shadow:0 14px 26px rgba(30,64,175,.14)}
