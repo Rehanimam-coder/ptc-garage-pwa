@@ -196,7 +196,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
-    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Overdue Preventive Maintenance", overdueSchedules], ["Maintenance History", historyRows], ["Preventive Maintenance", scheduleRows],
+    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Maintenance History", historyRows],
     ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
@@ -289,7 +289,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
     </section>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
-      {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; const active = selectedMetricCard === item.key; return <button key={item.key} type="button" className="managerMetricCard" aria-pressed={active} onClick={() => setSelectedMetricCard(active ? "" : item.key)} style={{ ...panel, width:"100%", minWidth:0, padding:12, textAlign:"left", cursor:"pointer", color:"#172033", background:active ? `linear-gradient(145deg,${theme.bg},#fff)` : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor:active ? "#c49a3a" : theme.border, boxShadow:active ? "0 0 0 2px rgba(196,154,58,.18),0 4px 12px rgba(15,23,42,.045)" : "0 4px 12px rgba(15,23,42,.045)" }}>
+      {metricCards.filter(item => !showExports || item.key !== "overdue-pm").map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; const active = selectedMetricCard === item.key; return <button key={item.key} type="button" className="managerMetricCard" aria-pressed={active} onClick={() => setSelectedMetricCard(active ? "" : item.key)} style={{ ...panel, width:"100%", minWidth:0, padding:12, textAlign:"left", cursor:"pointer", color:"#172033", background:active ? `linear-gradient(145deg,${theme.bg},#fff)` : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor:active ? "#c49a3a" : theme.border, boxShadow:active ? "0 0 0 2px rgba(196,154,58,.18),0 4px 12px rgba(15,23,42,.045)" : "0 4px 12px rgba(15,23,42,.045)" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", color:theme.accent, fontSize:11, fontWeight:800 }}><span>{item.label}</span><span style={{ display:"inline-flex", padding:7, borderRadius:10, background:theme.iconBg }}><Icon size={17}/></span></div>
         <b style={{ display:"block", fontSize:23, color:"#172554", margin:"6px 0 3px" }}>{typeof item.value === "number" ? item.value.toLocaleString("en-AE") : item.value}</b>
         <small style={{ color:"#64748b", fontSize:10 }}>{active ? "Selected · click to clear" : item.note}</small>
@@ -336,11 +336,11 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Management Status", breakdownStatusRows, "No breakdown management records found for this period.")}
     {sectionTable("Pending Parts Request Ageing", pendingAgeRows, "No pending parts requests.")}
-    {sectionTable("Overdue Preventive Maintenance", overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": formatDate(m.expected_due_date), "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) })), "No overdue preventive maintenance.")}
+    {!showExports && sectionTable("Overdue Preventive Maintenance", overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": formatDate(m.expected_due_date), "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) })), "No overdue preventive maintenance.")}
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
     {sectionTable("Mechanic & Maintenance History", historyRows, "No maintenance history found for this period.")}
-    {sectionTable("Preventive Maintenance", scheduleRows, "No preventive maintenance records found for this period.")}
+    {!showExports && sectionTable("Preventive Maintenance", scheduleRows, "No preventive maintenance records found for this period.")}
     {sectionTable("Site-wise Performance", sitesSummary, "No site data found.")}
     {sectionTable("General Stores Snapshot", storeRows, "No general store updates found in this period.")}
     <p style={{ color: "#64748b", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}><MapPin size={13}/> Report access is read-only. Your account cannot create, edit or delete operational records.</p>
