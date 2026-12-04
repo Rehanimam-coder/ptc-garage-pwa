@@ -57,7 +57,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const waiting=count(r=>/waiting for parts/.test(normalized(r)));
   const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r)));
   const completed=count(r=>/completed|done/.test(normalized(r)));
-  const visibleFiltered=filtered.filter(r=>recordView==="history"?/completed|done/.test(normalized(r)):/completed|done/.test(normalized(r))===false);
+  const visibleFiltered=statusFilter!=="all"?filtered:filtered.filter(r=>recordView==="history"?/completed|done/.test(normalized(r)):/completed|done/.test(normalized(r))===false);
   const stages=["Waiting for Parts","Check in Progress","Work in Progress","Completed"];
   const stageIndex=(status:string)=>{const v=status.toLowerCase();if(/completed|done/.test(v))return 3;if(/work in progress/.test(v))return 2;if(/check in progress|in progress/.test(v))return 1;if(/waiting/.test(v))return 0;return -1;};
   const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
@@ -236,7 +236,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     const searchable = Object.fromEntries([...(config?.fields || []).map(field => [field.key, r[field.key]]), ["site", siteName(r.site_id)]]);
     const matchesSearch = JSON.stringify(searchable).toLowerCase().includes(search.toLowerCase());
     const status = String(statusKey ? r[statusKey] || "" : "").toLowerCase();
-    const matchesStatus = statusFilter==="all" || (statusFilter==="open" ? !/complete|closed|cancelled|inactive|disposed|paused/i.test(status) : status===statusFilter.toLowerCase());
+    const matchesStatus = statusFilter==="all" || (statusFilter==="open" ? !/complete|closed|cancelled|inactive|disposed|paused/i.test(status) : status.replace(/\s+/g," ").trim()===statusFilter.toLowerCase().replace(/\s+/g," ").trim());
     const matchesCategory = categoryFilter==="all" || categoryFields.some(field=>String(r[field.key]||"").trim()===categoryFilter);
     return matchesSearch && matchesStatus && matchesCategory;
   }),[rows,search,statusFilter,statusKey,categoryFilter,categoryFields]);
