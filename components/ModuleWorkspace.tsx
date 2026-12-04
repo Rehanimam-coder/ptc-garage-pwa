@@ -51,6 +51,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const [customStatusOpen,setCustomStatusOpen]=useState<Record<string,boolean>>({});
   const [customStatusDraft,setCustomStatusDraft]=useState<Record<string,string>>({});
   const [recordView,setRecordView]=useState<"active"|"history">("active");
+  const [selectedSummary,setSelectedSummary]=useState("");
   const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").toLowerCase();
   const active=count(r=>!/completed|done/.test(normalized(r)));
@@ -62,8 +63,31 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const stageIndex=(status:string)=>{const v=status.toLowerCase();if(/completed|done/.test(v))return 3;if(/waiting for parts|waiting/.test(v))return 1;if(/work in progress|parts received|service center|outside garage/.test(v))return 2;if(/check in progress|detecting|investigation|in progress/.test(v))return 0;return -1;};
   const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
   const label=(r:any)=>String(r.status||"Open");
+  const summaryCards=[
+    {key:"total",label:"TOTAL RECORDS",rows:rows},
+    {key:"breakdowns",label:"BREAKDOWNS",rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown"))},
+    {key:"completed",label:"COMPLETED",rows:rows.filter(r=>/completed|done/.test(normalized(r)))},
+    {key:"open",label:"OPEN CASES",rows:rows.filter(r=>!/completed|done/.test(normalized(r)))},
+    {key:"waiting",label:"WAITING FOR PARTS",rows:rows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
+    {key:"work",label:"WORK IN PROGRESS",rows:rows.filter(r=>/work in progress/.test(normalized(r)))},
+    {key:"check",label:"CHECK IN PROGRESS",rows:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(normalized(r)))},
+    {key:"parts",label:"PARTS RECEIVED",rows:rows.filter(r=>/parts received/.test(normalized(r)))},
+    {key:"service",label:"SENT SERVICE CENTER",rows:rows.filter(r=>/service center|outside garage/.test(normalized(r)))}
+  ];
+  const selectedSummaryCard=summaryCards.find(card=>card.key===selectedSummary);
   return <div className="breakdownBoard">
     <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><h2>Breakdown Management</h2><p>Track each reported incident from initial check through repair completion.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
+    <section className="breakdownSummaryPanel">
+      <div className="breakdownSummaryHeading"><div><h3>Breakdown Summary</h3><p>Select a card to see matching breakdown records.</p></div>{selectedSummaryCard&&<button type="button" onClick={()=>setSelectedSummary("")}>Clear selection</button>}</div>
+      <div className="breakdownSummaryCards">
+        {summaryCards.map((card,index)=><button type="button" key={card.key} className="breakdownSummaryCard" data-tone={index%9} aria-pressed={selectedSummary===card.key} onClick={()=>setSelectedSummary(selectedSummary===card.key?"":card.key)}>
+          <span>{card.label}</span><strong>{card.rows.length}</strong><small>View matching records</small>
+        </button>)}
+      </div>
+      {selectedSummaryCard&&<div className="breakdownSummaryResults"><h4>{selectedSummaryCard.label} — Matching Records ({selectedSummaryCard.rows.length})</h4>
+        {selectedSummaryCard.rows.length?<div className="breakdownSummaryTableWrap"><table><thead><tr><th>PTC ID</th><th>Site</th><th>Category</th><th>Problem</th><th>Status</th><th>Priority</th><th>Assigned To</th><th>Reported Date</th><th>Remarks</th></tr></thead><tbody>{selectedSummaryCard.rows.map((r:any)=><tr key={r.id}><td>{r.ptc_id||"—"}</td><td>{r.source_site||siteName(r.site_id)}</td><td>{r.problem_category||"—"}</td><td>{r.complaint||"—"}</td><td>{r.status||"—"}</td><td>{r.priority||"—"}</td><td>{r.assigned_to||"—"}</td><td>{r.reported_date||r.created_at?.slice(0,10)||"—"}</td><td>{r.remarks||"—"}</td></tr>)}</tbody></table></div>:<p className="breakdownSummaryEmpty">No records match this card.</p>}
+      </div>}
+    </section>
     <div className="breakdownBoardToolbar">
       <div className="breakdownBoardTabs" role="tablist" aria-label="Breakdown records">
         <button type="button" role="tab" aria-selected={recordView==="active"} className={recordView==="active"?"active":""} onClick={()=>setRecordView("active")}>Active Breakdowns <b>{active}</b></button>
