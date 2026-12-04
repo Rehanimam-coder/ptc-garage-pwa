@@ -146,7 +146,16 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const vehicles = data.vehicles.filter(v => v.site_id === site.id);
     const orders = data.orders.filter(o => o.site_id === site.id);
     const breakdowns = data.breakdowns.filter((r:any) => r.site_id === site.id);
-    return { site: site.name, vehicles: vehicles.length, breakdowns: breakdowns.length, open: data.openVehicles.filter(v => v.site_id === site.id).length, released: vehicles.filter(v => v.status === "OUT").length, partsOrders: orders.length, purchaseCost: costSummary(orders) };
+    const isClosed = (r:any) => /^(completed|done|closed)$/i.test(String(r.status || "").trim());
+    return {
+      site: site.name,
+      vehicles: vehicles.length,
+      breakdowns: breakdowns.length,
+      breakdownOpen: breakdowns.filter((r:any) => !isClosed(r)).length,
+      breakdownClosed: breakdowns.filter((r:any) => isClosed(r)).length,
+      partsOrders: orders.length,
+      purchaseCost: costSummary(orders)
+    };
   }).filter(s => siteId === "all" || sites.find(x => x.name === s.site)?.id === siteId), [sites, data, siteId]);
 
   const visitRows = data.vehicles.map(v => {
