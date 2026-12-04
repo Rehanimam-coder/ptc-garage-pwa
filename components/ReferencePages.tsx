@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
+import DateInput from "@/components/DateInput";
 import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge } from "lucide-react";
 
 type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"storekeeper"|"manager"; site_id:string|null; is_active:boolean };
@@ -92,7 +93,7 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
  </section>;
 
  if(section==="overview"||section==="home")return <section style={{padding:24,display:"grid",gap:18}}>
-  <div style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:20,flexWrap:"wrap"}}><div style={{display:"flex",gap:16,alignItems:"center"}}><span style={{background:"#effaf4",border:"1px solid #a7f3d0",borderRadius:16,padding:17,color:"#08683d"}}><Activity size={26}/></span><div><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>OPERATIONS OVERVIEW</small><h1 style={{...title,marginTop:4}}>Dashboard</h1><p style={muted}>A summary of current operational activity.</p></div></div><div style={{display:"flex",gap:8,alignItems:"end",flexWrap:"wrap"}}><label>From date<input type="date" style={field} value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To date<input type="date" style={field} value={to} onChange={e=>setTo(e.target.value)}/></label><button style={greenButton} onClick={()=>void load()}>Apply dates</button><button style={button} onClick={()=>onNavigate("centralized-reports")}><FileBarChart2 size={16}/> Open reports</button></div></div>
+  <div style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:20,flexWrap:"wrap"}}><div style={{display:"flex",gap:16,alignItems:"center"}}><span style={{background:"#effaf4",border:"1px solid #a7f3d0",borderRadius:16,padding:17,color:"#08683d"}}><Activity size={26}/></span><div><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>OPERATIONS OVERVIEW</small><h1 style={{...title,marginTop:4}}>Dashboard</h1><p style={muted}>A summary of current operational activity.</p></div></div><div style={{display:"flex",gap:8,alignItems:"end",flexWrap:"wrap"}}><label>From date<DateInput style={field} value={from} onChange={setFrom}/></label><label>To date<DateInput style={field} value={to} onChange={setTo}/></label><button style={greenButton} onClick={()=>void load()}>Apply dates</button><button style={button} onClick={()=>onNavigate("centralized-reports")}><FileBarChart2 size={16}/> Open reports</button></div></div>
   <div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>MAINTENANCE · ALL REPORTED DATES</small><h2 style={{fontSize:20,margin:"5px 0 16px"}}>Maintenance Overview</h2><div style={grid}>
    {canSeeVehicles&&metric("Open breakdowns",activeBreakdowns.length,<Wrench size={20}/>,"Open and in-progress jobs","breakdowns")}
    {canSeeVehicles&&metric("Critical jobs",critical.length,<AlertTriangle size={20}/>,"High / urgent priority","breakdowns")}
