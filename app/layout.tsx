@@ -7,11 +7,14 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   themeColor: "#10243e",
   icons: {
-    icon: [{ url: "/app-icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/app-icon.svg", type: "image/svg+xml" }]
+    icon: [
+      { url: "/app-icon-180.png", sizes: "180x180", type: "image/png" },
+      { url: "/app-icon.svg", type: "image/svg+xml" }
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }]
   }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en-GB"><body>{children}</body></html>;
+  return <html lang="en-GB"><head><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" /></head><body>{children}</body></html>;
 }
