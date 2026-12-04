@@ -50,12 +50,14 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const [pendingStatuses,setPendingStatuses]=useState<Record<string,string>>({});
   const [customStatusOpen,setCustomStatusOpen]=useState<Record<string,boolean>>({});
   const [customStatusDraft,setCustomStatusDraft]=useState<Record<string,string>>({});
+  const [recordView,setRecordView]=useState<"active"|"history">("active");
   const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").toLowerCase();
   const active=count(r=>!/completed|done|cancelled/.test(normalized(r)));
   const waiting=count(r=>/waiting for parts/.test(normalized(r)));
   const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r)));
   const completed=count(r=>/completed|done/.test(normalized(r)));
+  const visibleFiltered=filtered.filter(r=>recordView==="history"?/completed|done/.test(normalized(r)):/completed|done/.test(normalized(r))===false);
   const stages=["Waiting for Parts","Check in Progress","Work in Progress","Completed"];
   const stageIndex=(status:string)=>{const v=status.toLowerCase();if(/completed|done/.test(v))return 3;if(/work in progress/.test(v))return 2;if(/check in progress|in progress/.test(v))return 1;if(/waiting/.test(v))return 0;return -1;};
   const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
@@ -70,14 +72,18 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
       <div className="breakdownKpi"><span>Completed</span><strong>{completed}</strong><small>Ready for Vehicle OUT process</small></div>
     </div>
     <div className="breakdownBoardToolbar">
+      <div className="breakdownBoardTabs" role="tablist" aria-label="Breakdown records">
+        <button type="button" role="tab" aria-selected={recordView==="active"} className={recordView==="active"?"active":""} onClick={()=>setRecordView("active")}>Active Breakdowns <b>{active}</b></button>
+        <button type="button" role="tab" aria-selected={recordView==="history"} className={recordView==="history"?"active":""} onClick={()=>setRecordView("history")}>Breakdown History <b>{completed}</b></button>
+      </div>
       <input aria-label="Search breakdown details" placeholder="Search PTC ID, vehicle, site or problem..." value={search} onChange={e=>setSearch(e.target.value)}/>
       <select aria-label="Filter breakdown details" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
         <option value="all">All breakdowns</option><option value="open">Active jobs</option>{Array.from(new Set(rows.map(r=>String(r.status||"").trim()).filter(Boolean))).sort().map(v=><option key={v} value={v}>{v}</option>)}
       </select>
-      <span>{filtered.length} breakdown{filtered.length===1?"":"s"} shown</span>
+      <span>{visibleFiltered.length} {recordView==="history"?"completed record":"active breakdown"}{visibleFiltered.length===1?"":"s"} shown</span>
     </div>
-    {loading?<div className="breakdownEmpty">Loading breakdown jobs...</div>:filtered.length===0?<div className="breakdownEmpty"><b>{rows.length?"No matching jobs":"No breakdown details yet"}</b><span>{rows.length?"Try another search or status filter.":"Add a breakdown here when a WhatsApp group update is received."}</span></div>:
-      <div className="breakdownJobList">{filtered.map(row=>{const idx=stageIndex(label(row));const linked=Boolean(row.source_vehicle_visit_id);const done=idx===3;return <article className="breakdownJob" key={row.id}>
+    {loading?<div className="breakdownEmpty">Loading breakdown jobs...</div>:visibleFiltered.length===0?<div className="breakdownEmpty"><b>{recordView==="history"?"No completed breakdowns yet":rows.length?"No active breakdowns match your search":"No breakdown details yet"}</b><span>{recordView==="history"?"Completed breakdowns will appear here automatically.":rows.length?"Try another search or status filter.":"Add a breakdown here when a WhatsApp group update is received."}</span></div>:
+      <div className="breakdownJobList">{visibleFiltered.map(row=>{const idx=stageIndex(label(row));const linked=Boolean(row.source_vehicle_visit_id);const done=idx===3;return <article className="breakdownJob" key={row.id}>
         <div className="breakdownJobTop"><div className="breakdownVehicleIdentity"><span className="breakdownPtc">{row.ptc_id||"PTC ID not recorded"}</span><h3>{row.vehicle_type||"Vehicle / equipment"}</h3><small>{row.source_site||siteName(row.site_id)} · {row.reported_date?formatDate(row.reported_date):"Date not recorded"} · {row.problem_category||"Breakdown"}{row.priority?" · "+row.priority+" priority":""}</small></div><span className={"breakdownStatus "+(done?"isDone":/waiting/i.test(label(row))?"isWaiting":"isActive")}>{label(row)}</span></div>
         <div className="breakdownIssue"><span>REPORTED PROBLEM</span><p>{issue(row)}</p></div>
         <div className="breakdownProgress">{stages.map((stage,i)=><div className={"breakdownProgressStep "+(idx>=i?"reached":"")+(idx===i?" current":"")} key={stage}><i>{idx>i?"✓":i+1}</i><span>{stage}</span></div>)}</div>
@@ -85,7 +91,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
           {canManage?<div className="breakdownAdminActions"><label className="breakdownStatusControl"><span>Vehicle Status</span><select aria-label={"Vehicle status for "+(row.ptc_id||"breakdown job")} value={pendingStatuses[row.id]??label(row)} onChange={e=>setPendingStatuses(p=>({...p,[row.id]:e.target.value}))}>{["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"].map(v=><option key={v}>{v}</option>)}</select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingStatuses[row.id]??label(row))===label(row))} onClick={()=>onStatusUpdate(row,pendingStatuses[row.id]??label(row))}>{statusSaving?"Saving...":"Save vehicle status"}</button><button type="button" className="breakdownUpdateBtn secondary" title="Enter a custom vehicle status" aria-label="Edit custom vehicle status" onClick={()=>{setCustomStatusOpen(p=>({...p,[row.id]:!p[row.id]}));setCustomStatusDraft(p=>({...p,[row.id]:p[row.id]??label(row)}));}}>✏️</button>{customStatusOpen[row.id]&&<label className="breakdownStatusControl"><span>Custom status</span><input aria-label="Custom vehicle status" value={customStatusDraft[row.id]??""} onChange={e=>setCustomStatusDraft(p=>({...p,[row.id]:e.target.value}))} placeholder="Enter another status"/></label>}{customStatusOpen[row.id]&&<button type="button" className="breakdownUpdateBtn" disabled={statusSaving||!(customStatusDraft[row.id]||"").trim()} onClick={()=>{const value=(customStatusDraft[row.id]||"").trim();onStatusUpdate(row,value);setPendingStatuses(p=>({...p,[row.id]:value}));setCustomStatusOpen(p=>({...p,[row.id]:false}));}}>Save custom status</button>}<button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onEdit(row)}>Edit details</button>{isAdmin&&<button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onDelete(row)}>Delete record</button>}</div>:<span className="breakdownReadOnly">Update from WhatsApp information</span>}
         </div>
       </article>})}</div>}
-    <div className="breakdownWorkflowNote"><b>Simple workflow</b><span>Admin or Supervisor enters WhatsApp updates here. Completing an incident updates its linked Vehicle IN status only. Record actual repair work as separate Daily Maintenance entries; Vehicle OUT remains a separate step.</span></div>
+    <div className="breakdownWorkflowNote"><b>Simple workflow</b><span>Update the breakdown here using the existing process. When Vehicle Status is set to Completed, the record automatically moves from Active Breakdowns to Breakdown History. The history keeps the reported date, completion date, repair time, parts order and receipt timeline, waiting time and remarks. Vehicle OUT remains a separate step; related repair jobs can also be recorded individually in Daily Maintenance.</span></div>
   </div>;
 }
 
