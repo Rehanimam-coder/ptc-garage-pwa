@@ -77,14 +77,14 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
         <button type="button" role="tab" aria-selected={recordView==="history"} className={recordView==="history"?"active":""} onClick={()=>setRecordView("history")}>Breakdown History <b>{completed}</b></button>
       </div>
       <input aria-label="Search breakdown details" placeholder="Search PTC ID, vehicle, site or problem..." value={search} onChange={e=>setSearch(e.target.value)}/>
-      <select aria-label="Filter breakdown details" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+      <select aria-label="Filter breakdown details" value={statusFilter} onChange={e=>{const next=e.target.value;setStatusFilter(next);if(/^(completed|done)$/i.test(next))setRecordView("history");else if(next!=="all")setRecordView("active");}}>
         <option value="all">All breakdowns</option><option value="open">Active jobs</option>{Array.from(new Set(rows.map(r=>String(r.status||"").trim()).filter(Boolean))).sort().map(v=><option key={v} value={v}>{v}</option>)}
       </select>
       <span>{visibleFiltered.length} {recordView==="history"?"completed record":"active breakdown"}{visibleFiltered.length===1?"":"s"} shown</span>
     </div>
     {loading?<div className="breakdownEmpty">Loading breakdown jobs...</div>:visibleFiltered.length===0?<div className="breakdownEmpty"><b>{recordView==="history"?"No completed breakdowns yet":rows.length?"No active breakdowns match your search":"No breakdown details yet"}</b><span>{recordView==="history"?"Completed breakdowns will appear here automatically.":rows.length?"Try another search or status filter.":"Add a breakdown here when a WhatsApp group update is received."}</span></div>:
       <div className="breakdownJobList">{visibleFiltered.map(row=>{const idx=stageIndex(label(row));const linked=Boolean(row.source_vehicle_visit_id);const done=idx===3;return <article className="breakdownJob" key={row.id}>
-        <div className="breakdownJobTop"><div className="breakdownVehicleIdentity"><span className="breakdownPtc">{row.ptc_id||"PTC ID not recorded"}</span><h3>{row.vehicle_type||"Vehicle / equipment"}</h3><small>{row.source_site||siteName(row.site_id)} · {row.reported_date?formatDate(row.reported_date):"Date not recorded"} · {row.problem_category||"Breakdown"}{row.priority?" · "+row.priority+" priority":""}</small></div><span className={"breakdownStatus "+(done?"isDone":/waiting/i.test(label(row))?"isWaiting":"isActive")}>{label(row)}</span></div>
+        <div className="breakdownJobTop"><div className="breakdownVehicleIdentity"><span className="breakdownPtc">{row.ptc_id||"PTC ID not recorded"}</span><h3>{row.vehicle_type&&row.vehicle_type!=="Not recorded"?row.vehicle_type:"Vehicle details not provided in source file"}</h3><small>{row.source_site||siteName(row.site_id)} · {row.reported_date?formatDate(row.reported_date):"Date not recorded"} · {row.problem_category||"Breakdown"}{row.priority?" · "+row.priority+" priority":""}</small></div><span className={"breakdownStatus "+(done?"isDone":/waiting/i.test(label(row))?"isWaiting":"isActive")}>{label(row)}</span></div>
         <div className="breakdownIssue"><span>REPORTED PROBLEM</span><p>{issue(row)}</p></div>
         <div className="breakdownProgress">{stages.map((stage,i)=><div className={"breakdownProgressStep "+(idx>=i?"reached":"")+(idx===i?" current":"")} key={stage}><i>{idx>i?"✓":i+1}</i><span>{stage}</span></div>)}</div>
         <div className="breakdownJobFoot"><div className="breakdownJobMeta"><span><small>Entry time</small><b>{row.source_file?(row.entry_time_text||"—"):(row.started_at?formatDateTime(row.started_at):row.created_at?formatDateTime(row.created_at):"—")}</b></span><span><small>Completed time</small><b>{row.source_file?(row.completed_time_text||"—"):(row.completed_at?formatDateTime(row.completed_at):"—")}</b></span><span><small>Repair time</small><b>{row.source_file?(row.repair_time||"—"):(row.started_at&&row.completed_at?(()=>{const mins=Math.max(0,Math.round((new Date(row.completed_at).getTime()-new Date(row.started_at).getTime())/60000));return mins>=1440?`${Math.floor(mins/1440)} Days ${Math.floor(mins%1440/60)} Hours`:mins>=60?`${Math.floor(mins/60)} Hours ${mins%60} Minutes`:`${mins} Minutes`;})():"—")}</b></span><span><small>Parts ordered</small><b>{row.source_file?(row.parts_order_date_text||"—"):(row.parts_ordered_at?formatDateTime(row.parts_ordered_at):"—")}</b></span><span><small>Parts received</small><b>{row.source_file?(row.parts_received_date_text||"—"):(row.parts_received_at?formatDateTime(row.parts_received_at):"—")}</b></span><span><small>Parts waiting</small><b>{row.source_file?(row.waiting_days_for_parts||"—"):(row.parts_ordered_at&&row.parts_received_at?(()=>{const mins=Math.max(0,Math.round((new Date(row.parts_received_at).getTime()-new Date(row.parts_ordered_at).getTime())/60000));return mins>=1440?`${Math.floor(mins/1440)} Days ${Math.floor(mins%1440/60)} Hours`:mins>=60?`${Math.floor(mins/60)} Hours ${mins%60} Minutes`:`${mins} Minutes`;})():"—")}</b></span></div>
@@ -138,11 +138,21 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   async function load() {
     if (!supabase || !config) return;
     setLoading(true); setMessage("");
-    let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).limit(500);
-    if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects") q = q.eq("site_id",siteId);
-    const {data,error} = await q;
-    if (error) setMessage("Unable to load records: " + error.message);
-    else setRows(data || []);
+    let allData:any[] = [];
+    let offset = 0;
+    const pageSize = 1000;
+    let loadError:any = null;
+    while (true) {
+      let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
+      if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects") q = q.eq("site_id",siteId);
+      const {data,error} = await q;
+      if (error) { loadError = error; break; }
+      allData = allData.concat(data || []);
+      if (!data || data.length < pageSize) break;
+      offset += pageSize;
+    }
+    if (loadError) setMessage("Unable to load records: " + loadError.message);
+    else setRows(allData);
     setLoading(false);
   }
   async function logAction(action:string, module:string, id:string|null, details:any={}) {
