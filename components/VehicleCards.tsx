@@ -42,6 +42,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
   const [selected, setSelected] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [historyType, setHistoryType] = useState<"all" | "maintenance" | "breakdown">("all");
 
   async function load() {
     if (!supabase || profile.role !== "admin") return;
@@ -117,16 +118,22 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     }).sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
   }, [selected, maintenance, sites]);
 
-  const filteredTimeline = useMemo(() => timeline.filter(r => {
+  const dateFilteredTimeline = useMemo(() => timeline.filter(r => {
     const d = r.date ? String(r.date).slice(0, 10) : "";
     return (!from || d >= from) && (!to || d <= to);
   }), [timeline, from, to]);
 
+  const filteredTimeline = useMemo(() => dateFilteredTimeline.filter(r =>
+    historyType === "all" ||
+    (historyType === "maintenance" && r.category === "Daily Maintenance") ||
+    (historyType === "breakdown" && r.category === "Breakdown Repair")
+  ), [dateFilteredTimeline, historyType]);
+
   const counts = useMemo(() => ({
-    daily: filteredTimeline.filter(x => x.category === "Daily Maintenance").length,
-    breakdown: filteredTimeline.filter(x => x.category === "Breakdown Repair").length,
+    daily: dateFilteredTimeline.filter(x => x.category === "Daily Maintenance").length,
+    breakdown: dateFilteredTimeline.filter(x => x.category === "Breakdown Repair").length,
     cost: maintenance.filter(r => norm(r.ptc_id) === selected).reduce((sum, r) => sum + Number(r.price || 0), 0)
-  }), [filteredTimeline, maintenance, selected]);
+  }), [dateFilteredTimeline, maintenance, selected]);
 
   function exportExcel() {
     const summary = [{ "PTC ID": selectedVehicle?.ptc || selected, "Vehicle Type": selectedVehicle?.type || "", "Plate Number": selectedVehicle?.plate || "", "Chassis Number": selectedVehicle?.chassis || "", "Sites": [...(selectedVehicle?.sites || [])].join(", "), "Daily Maintenance Entries": counts.daily, "Breakdown Events": counts.breakdown,  "Known Cost (AED)": counts.cost }];
@@ -157,13 +164,18 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         <div className="vehicleCardsDirectoryHead"><b>PTC ID Records</b><span>{filteredVehicles.length} PTC IDs</span></div>
         <div className="vehicleCardsSearch"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search PTC ID..."/></div>
         <select className="vehicleCardsSiteFilter" value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites</option>{sites.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select>
-        <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>PTC ID {v.ptc}</b><small>{v.name || v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not assigned in asset master"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
+        <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setHistoryType("all");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>PTC ID {v.ptc}</b><small>{v.name || v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not assigned in asset master"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
       </aside>
       <div className="vehicleCardsDetail">
         {!selectedVehicle ? <div className="siteEmpty">{loading ? "Loading vehicle files..." : "Select a PTC ID to open its complete history file."}</div> : <>
           <div className="vehicleFileHeader"><div><span className="eyebrow dark">SAVED WORK HISTORY</span><h2>{selectedVehicle.ptc}</h2><div className="vehicleAssetMeta"><span><small>Plate Number</small><b>{display(selectedVehicle.plate)}</b></span><span><small>Chassis Number</small><b>{display(selectedVehicle.chassis)}</b></span><span><small>Vehicle Type</small><b>{display(selectedVehicle.type)}</b></span></div><p className="vehicleAssetSite">{[...selectedVehicle.sites].join(", ") || "Site not assigned in asset master"}</p></div><div className="vehicleFileActions"><button className="secondaryBtn" onClick={exportExcel}><Download size={15}/> Excel</button><button className="primaryBtn siteSave" onClick={exportPdf}><Printer size={15}/> PDF</button></div></div>
           <div className="vehicleFileStats"><article><small>Maintenance Entries</small><b>{counts.daily}</b></article><article><small>Breakdown Repairs</small><b>{counts.breakdown}</b></article><article><small>Known Cost</small><b>{money(counts.cost)}</b></article></div>
           <div className="vehicleHistoryFilters"><label>From date<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To date<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><button className="secondaryBtn" onClick={()=>{setFrom("");setTo("");}}><X size={14}/> Clear dates</button><span>{filteredTimeline.length} history record(s)</span></div>
+          <div className="vehicleHistoryTypeFilters" role="group" aria-label="Filter work history">
+            <button type="button" className={historyType==="all"?"active":""} onClick={()=>setHistoryType("all")}>All History <b>{dateFilteredTimeline.length}</b></button>
+            <button type="button" className={historyType==="maintenance"?"active":""} onClick={()=>setHistoryType("maintenance")}>Maintenance Only <b>{counts.daily}</b></button>
+            <button type="button" className={historyType==="breakdown"?"active":""} onClick={()=>setHistoryType("breakdown")}>Breakdown Only <b>{counts.breakdown}</b></button>
+          </div>
           <div className="vehicleTimeline">{filteredTimeline.map(r=><article className="vehicleTimelineItem" key={r.id}><div className="vehicleTimelineRail"><span className={"vehicleTimelineIcon "+(r.category==="Breakdown Repair"?"breakdown":false?"parts":r.category==="Daily Maintenance"?"maintenance":"vehicle")}>{r.category==="Breakdown Repair"?<AlertTriangle size={16}/>:r.category.includes("Parts")?<Package size={16}/>:r.category==="Daily Maintenance"?<Wrench size={16}/>:r.category.includes("Preventive")?<CalendarDays size={16}/>:<CarFront size={16}/>}</span></div><div className="vehicleTimelineBody"><div className="vehicleTimelineTop"><div><small>{r.category} · {r.site}</small><h3>{r.title}</h3></div><time>{r.date ? formatDateTime(r.date) : "—"}</time></div>{r.description&&<p>{r.description}</p>}<div className="vehicleTimelineMeta">{r.status&&<span>{r.status}</span>}{r.mechanic&&<span>Mechanic: {r.mechanic}</span>}{r.quantity&&<span>Qty: {r.quantity}</span>}{r.cost!=="—"&&<span>Cost: {r.cost}</span>}{r.reference&&<span>Ref: {r.reference}</span>}{r.supplier&&<span>Supplier: {r.supplier}</span>}<span>Source: {r.source}</span></div></div></article>)}{filteredTimeline.length===0&&<div className="siteEmpty">No history found for this PTC ID in the selected date range.</div>}</div>
         </>}
       </div>
