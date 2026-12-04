@@ -51,25 +51,25 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         ref_number: null,
         work_reference: line.reference.trim() || null,
         remark: [overallWork.trim() ? "Overall work: " + overallWork.trim() : "", line.remarks.trim()].filter(Boolean).join(" | ") || remark.trim() || null,
-        source_sheet: "General Maintenance",
+        source_sheet: "Daily Maintenance",
         source_file: "PTC Garage App",
         created_by: profile.user_id,
         work_details: [{ work_done: line.work.trim(), name: line.mechanic.trim(), unit: line.unit.trim(), quantity: line.quantity.trim(), reference_number: line.reference.trim(), remarks: line.remarks.trim() }],
       }));
       const { error: insertError } = await supabase.from("maintenance_history").insert(payload);
       if (insertError) throw insertError;
-      setNotice(payload.length + " General Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
+      setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
       setDate(today()); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]);
     } catch (e: any) {
-      setError(e?.message || "Could not save General Maintenance records.");
+      setError(e?.message || "Could not save Daily Maintenance records.");
     } finally { setSaving(false); }
   }
   return <section className="sitePage">
-    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>General Maintenance</h1><p>Record routine repairs and maintenance separately from Breakdown Management. Each work line is saved as its own history record.</p></div><div className="siteActions"><button className="secondaryBtn" type="button" onClick={() => onNavigate("maintenance-history")}><History size={16}/> Maintenance History</button></div></div>
+    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Record routine repairs and maintenance separately from Breakdown Management. Each work line is saved as its own history record.</p></div><div className="siteActions"><button className="secondaryBtn" type="button" onClick={() => onNavigate("maintenance-history")}><History size={16}/> Maintenance History</button></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
     <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New General Maintenance Entry</h3><p>This form does not create a Breakdown job or change Vehicle IN / OUT status.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Daily Maintenance Entry</h3><p>This form does not create a Breakdown job or change Vehicle IN / OUT status.</p></div></div>
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
           <label>Maintenance Date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
@@ -91,9 +91,9 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
           </div>
           {lines.length>1 && <button type="button" className="iconAction deactivate" onClick={()=>setLines(current=>current.filter((_,i)=>i!==index))}><Trash2 size={14}/> Remove entry</button>}
         </div>)}
-        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving entries..." : "Save General Maintenance"} <Save size={16}/></button></div>
+        <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving entries..." : "Save Daily Maintenance"} <Save size={16}/></button></div>
       </form>
     </div>
-    <div className="siteFootnote">General Maintenance entries are stored in Maintenance History and remain separate from Breakdown jobs. Existing records are not modified.</div>
+    <div className="siteFootnote">Daily Maintenance entries are stored in Maintenance History and remain separate from Breakdown jobs. Existing records are not modified.</div>
   </section>;
 }
