@@ -281,12 +281,10 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
       {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
     </section>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
-      {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; const active = selectedMetricCard === item.key; return <button key={item.key} type="button" className="managerBreakdownCard managerTopMetricCard" aria-pressed={active} onClick={() => setSelectedMetricCard(active ? "" : item.key)} style={{ "--card-accent": theme.accent, "--card-border": theme.border, "--card-tint": theme.bg, borderColor: active ? theme.accent : theme.border, background: active ? theme.bg : `linear-gradient(145deg,${theme.bg},#ffffff)`, boxShadow: active ? "0 0 0 2px "+theme.border : undefined } as React.CSSProperties}>
-        <span className="managerBreakdownIcon" style={{ color:theme.accent, background:theme.iconBg }}><Icon size={19} strokeWidth={2.1}/></span>
-        <span className="managerBreakdownLabel" style={{ color:theme.accent }}>{item.label}</span>
-        <strong className="managerBreakdownValue">{typeof item.value === "number" ? item.value.toLocaleString("en-AE") : item.value}</strong>
-        <small className="managerBreakdownHint">{active ? "Selected · click to clear" : item.note}</small>
-        <span className="managerBreakdownArrow" aria-hidden="true">↗</span>
+      {metricCards.map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; const active = selectedMetricCard === item.key; return <button key={item.key} type="button" className="managerMetricCard" aria-pressed={active} onClick={() => setSelectedMetricCard(active ? "" : item.key)} style={{ ...panel, width:"100%", minWidth:0, padding:12, textAlign:"left", cursor:"pointer", color:"#172033", background:active ? `linear-gradient(145deg,${theme.bg},#fff)` : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor:active ? "#c49a3a" : theme.border, boxShadow:active ? "0 0 0 2px rgba(196,154,58,.18),0 4px 12px rgba(15,23,42,.045)" : "0 4px 12px rgba(15,23,42,.045)" }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", color:theme.accent, fontSize:11, fontWeight:800 }}><span>{item.label}</span><span style={{ display:"inline-flex", padding:7, borderRadius:10, background:theme.iconBg }}><Icon size={17}/></span></div>
+        <b style={{ display:"block", fontSize:23, color:"#172554", margin:"6px 0 3px" }}>{typeof item.value === "number" ? item.value.toLocaleString("en-AE") : item.value}</b>
+        <small style={{ color:"#64748b", fontSize:10 }}>{active ? "Selected · click to clear" : item.note}</small>
       </button>; })}
     </section>
     {selectedMetric && <section style={{ ...panel, padding:0, overflow:"hidden", borderColor:"#cbd5e1", background:"#fff" }}>
@@ -301,18 +299,16 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
         <div><h2 style={{ margin: 0, color: "#7c2d12", fontSize: 17 }}>Breakdown Management Dashboard</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Select any card to view its matching records. This dashboard is view-only.</p></div>
         {selectedBreakdown && <button type="button" style={button} onClick={() => setSelectedBreakdownCard("")}>Clear selection</button>}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
         {breakdownCards.map((card,index) => {
-          const theme = breakdownCardThemes[index];
+          const theme = metricPalette[index % metricPalette.length];
           const active = selectedBreakdownCard === card.key;
           const Icon = card.icon;
-          return <button className="managerBreakdownCard" key={card.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : card.key)}
-            style={{ "--card-accent": theme.color, "--card-border": theme.border, "--card-tint": theme.bg, borderColor: active ? theme.color : theme.border, background: active ? theme.bg : "#fff", boxShadow: active ? "0 0 0 2px "+theme.border : undefined } as React.CSSProperties}>
-            <span className="managerBreakdownIcon" style={{ color: theme.color, background: theme.bg }}><Icon size={19} strokeWidth={2.1}/></span>
-            <span className="managerBreakdownLabel" style={{ color: theme.color }}>{card.label}</span>
-            <strong className="managerBreakdownValue">{card.rows.length.toLocaleString("en-AE")}</strong>
-            <small className="managerBreakdownHint">{active ? "Selected · click to clear" : "View matching records"}</small>
-            <span className="managerBreakdownArrow" aria-hidden="true">↗</span>
+          return <button className="managerMetricCard" key={card.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : card.key)}
+            style={{ ...panel, width:"100%", minWidth:0, padding:12, textAlign:"left", cursor:"pointer", color:"#172033", background:`linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor:active ? "#c49a3a" : theme.border, boxShadow:active ? "0 0 0 2px rgba(196,154,58,.18),0 4px 12px rgba(15,23,42,.045)" : "0 4px 12px rgba(15,23,42,.045)" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", color:theme.accent, fontSize:11, fontWeight:800 }}><span>{card.label}</span><span style={{ display:"inline-flex", padding:7, borderRadius:10, background:theme.iconBg }}><Icon size={17}/></span></div>
+            <b style={{ display:"block", fontSize:23, color:"#172554", margin:"6px 0 3px" }}>{card.rows.length.toLocaleString("en-AE")}</b>
+            <small style={{ color:"#64748b", fontSize:10 }}>{active ? "Selected · click to clear" : "View matching records"}</small>
           </button>;
         })}
       </div>
