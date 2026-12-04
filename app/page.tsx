@@ -644,6 +644,7 @@ export default function Home() {
         {section==="breakdown-dashboard"&&profile.role!=="storekeeper"&&<section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">BREAKDOWN MANAGEMENT</span><h1>Daily Breakdown Summary</h1><p>Daily overview of vehicles registered under Breakdown purpose.</p></div><button className="refreshBtn" onClick={loadVehicles}><RefreshCw size={16}/> Refresh</button></div>
           <div className="statsGrid"><Stat icon={<AlertTriangle/>} label="Total Breakdowns" value={breakdownVehicles.length} hint="All loaded records"/><Stat icon={<CarFront/>} label="Currently in Garage" value={breakdownVehicles.filter(v=>v.status==="IN").length} hint="Open breakdown cases"/><Stat icon={<LogOut/>} label="Released Vehicles" value={breakdownVehicles.filter(v=>v.status==="OUT").length} hint="Completed / released"/></div>
+          <BreakdownJobsSummary/>
           <div className="siteListHeader"><div><h3>Recent breakdown activity</h3><p>Latest Breakdown entries across your permitted site scope.</p></div><button className="secondaryBtn" onClick={()=>setSection("breakdowns")}>View Breakdown Details <ArrowUpRight size={15}/></button></div>
           <VisitTable rows={breakdownVehicles.slice(0,12)}/>
         </section>}
@@ -763,5 +764,43 @@ function visitCategory(purpose:string|null):"breakdown"|"maintenance"|"other" {
 function VisitTable({rows}:{rows:Vehicle[]}) {
   return <div className="recordCardGrid">{rows.map(v=><article className="recordCard" key={v.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{v.ptc_id||"No PTC ID"}</span><h3>{v.vehicle_type}</h3><small>{v.purpose_of_visit||"Garage visit"}</small></div><span className={v.status==="IN"?"statusActive":"statusInactive"}>{v.status}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Problem</small><b>{v.complaint||"—"}</b></div><div className="recordCardField"><small>Work description</small><b>{v.work_description||"—"}</b></div><div className="recordCardField"><small>IN date</small><b>{formatDateTime(v.in_at)}</b></div><div className="recordCardField"><small>OUT date</small><b>{v.out_at?formatDateTime(v.out_at):"—"}</b></div><div className="recordCardField"><small>Duration</small><b>{formatDuration(v.in_at,v.out_at)}</b></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Work team</small><b>{v.work_details?.length?v.work_details.map(w=>w.name+" ("+w.designation+"): "+w.work_done).join("; "):"—"}</b></div></div></details></article>)}</div>;
 }
+
+function BreakdownJobsSummary() {
+  const [rows,setRows]=useState<any[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [selected,setSelected]=useState("");
+  const [error,setError]=useState("");
+  async function load() {
+    if(!supabase){setLoading(false);setError("Database connection is unavailable.");return;}
+    setLoading(true);setError("");
+    const {data,error}=await supabase.from("breakdown_jobs").select("*").order("created_at",{ascending:false}).limit(5000);
+    if(error)setError("Could not load breakdown job summary: "+error.message);
+    else setRows(data||[]);
+    setLoading(false);
+  }
+  useEffect(()=>{void load();},[]);
+  const status=(r:any)=>String(r.status||"").toLowerCase();
+  const cards=[
+    {key:"total",label:"TOTAL RECORDS",items:rows},
+    {key:"breakdowns",label:"BREAKDOWNS",items:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown"))},
+    {key:"completed",label:"COMPLETED",items:rows.filter(r=>/completed|done/.test(status(r)))},
+    {key:"open",label:"OPEN CASES",items:rows.filter(r=>!/completed|done/.test(status(r)))},
+    {key:"waiting",label:"WAITING FOR PARTS",items:rows.filter(r=>/waiting for parts|waiting/.test(status(r)))},
+    {key:"work",label:"WORK IN PROGRESS",items:rows.filter(r=>/work in progress/.test(status(r)))},
+    {key:"check",label:"CHECK IN PROGRESS",items:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(status(r)))},
+    {key:"parts",label:"PARTS RECEIVED",items:rows.filter(r=>/parts received/.test(status(r)))},
+    {key:"service",label:"SENT SERVICE CENTER",items:rows.filter(r=>/service center|outside garage/.test(status(r)))}
+  ];
+  const chosen=cards.find(c=>c.key===selected);
+  return <section className="breakdownSummaryPanel">
+    <div className="breakdownSummaryHeading"><div><h3>Breakdown Jobs Summary</h3><p>Click any card to view its matching breakdown job records.</p></div><button type="button" className="refreshBtn" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+    {error&&<p className="siteError">{error}</p>}
+    <div className="breakdownSummaryCards">{cards.map((card,index)=><button type="button" key={card.key} className="breakdownSummaryCard" data-tone={index%9} aria-pressed={selected===card.key} onClick={()=>setSelected(selected===card.key?"":card.key)}><span>{card.label}</span><strong>{loading?"—":card.items.length.toLocaleString()}</strong><small>{loading?"Loading records…":"View matching records"}</small></button>)}</div>
+    {chosen&&<div className="breakdownSummaryResults"><div className="breakdownSummaryHeading"><h4>{chosen.label} — Matching Records ({chosen.items.length})</h4><button type="button" onClick={()=>setSelected("")}>Clear selection</button></div>
+      {chosen.items.length?<div className="breakdownSummaryTableWrap"><table><thead><tr><th>PTC ID</th><th>Site</th><th>Category</th><th>Problem</th><th>Status</th><th>Priority</th><th>Assigned To</th><th>Reported Date</th><th>Remarks</th></tr></thead><tbody>{chosen.items.map((r:any)=><tr key={r.id}><td>{r.ptc_id||"—"}</td><td>{r.source_site||"—"}</td><td>{r.problem_category||"—"}</td><td>{r.complaint||"—"}</td><td>{r.status||"—"}</td><td>{r.priority||"—"}</td><td>{r.assigned_to||"—"}</td><td>{r.reported_date||r.created_at?.slice(0,10)||"—"}</td><td>{r.remarks||"—"}</td></tr>)}</tbody></table></div>:<p className="breakdownSummaryEmpty">No records match this card.</p>}
+    </div>}
+  </section>;
+}
+
 function Stat({icon,label,value,hint}:{icon:React.ReactNode;label:string;value:number;hint:string}) { return <div className="statCard"><div className="statTop"><span>{label}</span><i>{icon}</i></div><strong>{value.toLocaleString()}</strong><small>{hint}</small></div>; }
 function Quick({icon,title,desc,onClick}:{icon:React.ReactNode;title:string;desc:string;onClick:()=>void}) { return <button className="quickCard" onClick={onClick}><i>{icon}</i><b>{title}</b><span>{desc}</span><ArrowUpRight className="quickArrow" size={18}/></button>; }
