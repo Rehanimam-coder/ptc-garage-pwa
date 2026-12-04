@@ -36,6 +36,22 @@ export default function AdminReportCreation() {
   const [error,setError]=useState("");
   const [updated,setUpdated]=useState("");
 
+  function applyPreset(value:string){
+    const now=new Date();
+    const asISO=(d:Date)=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10);};
+    const start=new Date(now); const end=new Date(now);
+    if(value==="week"){
+      const day=(now.getDay()+6)%7; start.setDate(now.getDate()-day);
+    } else if(value==="last7"){
+      start.setDate(now.getDate()-6);
+    } else if(value==="month"){
+      start.setDate(1);
+    } else if(value==="lastmonth"){
+      start.setDate(1); start.setMonth(start.getMonth()-1); end.setDate(0);
+    }
+    setFrom(asISO(start)); setTo(asISO(end));
+  }
+
   const generate=useCallback(async()=>{
     if(!supabase||!from||!to||from>to){setError("Please select a valid date range.");return;}
     setLoading(true);setError("");setGenerated(false);
@@ -120,6 +136,7 @@ export default function AdminReportCreation() {
     <div className="siteIntro"><div><span className="eyebrow dark">ADMIN REPORT CENTRE</span><h1>Performance Report Creation</h1><p>Generate weekly, monthly or custom date-range reports with repeat breakdowns and maintenance jobs counted as separate events.</p></div></div>
     <section className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>Report Filters</h3><p>PTC IDs are counted once; every breakdown and maintenance job is counted individually.</p></div></div>
       <div className="siteFields">
+        <label>Quick Range<select defaultValue="custom" onChange={e=>{if(e.target.value!=="custom")applyPreset(e.target.value);}}><option value="custom">Custom Date Range</option><option value="week">This Week</option><option value="last7">Last 7 Days</option><option value="month">This Month</option><option value="lastmonth">Previous Month</option></select></label>
         <label>From Date<DateInput value={from} max={to} onChange={setFrom} required/></label>
         <label>To Date<DateInput value={to} min={from} onChange={setTo} required/></label>
         <label>Site<select value={siteId} onChange={e=>setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
