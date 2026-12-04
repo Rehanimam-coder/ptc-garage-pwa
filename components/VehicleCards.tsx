@@ -136,21 +136,27 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
   }), [dateFilteredTimeline, maintenance, selected]);
 
   function exportExcel() {
-    const summary = [{ "PTC ID": selectedVehicle?.ptc || selected, "Vehicle Type": selectedVehicle?.type || "", "Plate Number": selectedVehicle?.plate || "", "Chassis Number": selectedVehicle?.chassis || "", "Sites": [...(selectedVehicle?.sites || [])].join(", "), "Daily Maintenance Entries": counts.daily, "Breakdown Events": counts.breakdown,  "Known Cost (AED)": counts.cost }];
+    const reportType = historyType === "maintenance" ? "Maintenance Only" : historyType === "breakdown" ? "Breakdown Only" : "All History";
+    const reportMaintenance = filteredTimeline.filter(r => r.category === "Daily Maintenance").length;
+    const reportBreakdowns = filteredTimeline.filter(r => r.category === "Breakdown Repair").length;
+    const summary = [{ "PTC ID": selectedVehicle?.ptc || selected, "Vehicle Type": selectedVehicle?.type || "", "Plate Number": selectedVehicle?.plate || "", "Chassis Number": selectedVehicle?.chassis || "", "Sites": [...(selectedVehicle?.sites || [])].join(", "), "Report Filter": reportType, "Records Included": filteredTimeline.length, "Maintenance Entries Included": reportMaintenance, "Breakdown Events Included": reportBreakdowns, "Known Cost (AED)": counts.cost }];
     const historyRows = filteredTimeline.map(r => ({ Date: r.date ? formatDateTime(r.date) : "—", Category: r.category, Title: r.title, Description: r.description, Site: r.site, Status: r.status, Mechanic: r.mechanic, Quantity: r.quantity, Cost: r.cost }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), "Vehicle Summary");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(historyRows), "Complete History");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(historyRows), "Filtered History");
     XLSX.writeFile(wb, "PTC_Vehicle_" + (selectedVehicle?.ptc || selected).replace(/[^a-z0-9_-]/gi, "_") + "_History.xlsx");
     setNotice("Excel history exported.");
   }
 
   function exportPdf() {
     const esc = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const reportType = historyType === "maintenance" ? "Maintenance Only" : historyType === "breakdown" ? "Breakdown Only" : "All History";
+    const reportMaintenance = filteredTimeline.filter(r => r.category === "Daily Maintenance").length;
+    const reportBreakdowns = filteredTimeline.filter(r => r.category === "Breakdown Repair").length;
     const rows = filteredTimeline.map(r => "<tr><td>" + esc(r.date ? formatDateTime(r.date) : "—") + "</td><td>" + esc(r.category) + "</td><td>" + esc(r.title) + "</td><td>" + esc(r.description) + "</td><td>" + esc(r.site) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.mechanic) + "</td><td>" + esc(r.cost) + "</td></tr>").join("");
     const w = window.open("", "_blank");
     if (!w) { setError("Please allow pop-ups to create the printable PDF report."); return; }
-    w.document.write("<!doctype html><html><head><title>Vehicle History - " + esc(selected) + "</title><style>body{font:12px Arial,sans-serif;color:#172b3a;padding:24px}h1{margin:0 0 6px}p{color:#526475}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #d8e0e8;padding:7px;text-align:left;vertical-align:top}th{background:#edf2f7}tr{page-break-inside:avoid}@media print{body{padding:8mm}}</style></head><body><h1>PTC Vehicle History — " + esc(selectedVehicle?.ptc || selected) + "</h1><p>Plate Number: " + esc(selectedVehicle?.plate || "—") + " · Chassis Number: " + esc(selectedVehicle?.chassis || "—") + " · Vehicle Type: " + esc(selectedVehicle?.type || "—") + "</p><p>" + esc([...(selectedVehicle?.sites || [])].join(", ")) + "</p><p>Report period: " + esc(from || "All dates") + " to " + esc(to || "Present") + "</p><p>Maintenance entries: " + counts.daily + " · Breakdown repairs: " + counts.breakdown + "</p><table><thead><tr><th>Date</th><th>Category</th><th>Work / Event</th><th>Details</th><th>Site</th><th>Status</th><th>Mechanic</th><th>Cost</th></tr></thead><tbody>" + rows + "</tbody></table><script>window.onload=()=>window.print()</script></body></html>");
+    w.document.write("<!doctype html><html><head><title>Vehicle History - " + esc(selected) + "</title><style>body{font:12px Arial,sans-serif;color:#172b3a;padding:24px}h1{margin:0 0 6px}p{color:#526475}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #d8e0e8;padding:7px;text-align:left;vertical-align:top}th{background:#edf2f7}tr{page-break-inside:avoid}@media print{body{padding:8mm}}</style></head><body><h1>PTC Vehicle History — " + esc(selectedVehicle?.ptc || selected) + "</h1><p>Plate Number: " + esc(selectedVehicle?.plate || "—") + " · Chassis Number: " + esc(selectedVehicle?.chassis || "—") + " · Vehicle Type: " + esc(selectedVehicle?.type || "—") + "</p><p>" + esc([...(selectedVehicle?.sites || [])].join(", ")) + "</p><p>Report type: " + esc(reportType) + "</p><p>Report period: " + esc(from || "All dates") + " to " + esc(to || "Present") + "</p><p>Records included: " + filteredTimeline.length + " · Maintenance entries: " + reportMaintenance + " · Breakdown repairs: " + reportBreakdowns + "</p><table><thead><tr><th>Date</th><th>Category</th><th>Work / Event</th><th>Details</th><th>Site</th><th>Status</th><th>Mechanic</th><th>Cost</th></tr></thead><tbody>" + rows + "</tbody></table><script>window.onload=()=>window.print()</script></body></html>");
     w.document.close();
   }
 
