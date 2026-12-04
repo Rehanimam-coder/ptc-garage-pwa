@@ -14,6 +14,11 @@ const today = () => { const d = new Date(); return [d.getFullYear(), String(d.ge
 export default function GeneralMaintenance({ profile, sites, onNavigate }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void }) {
   const [assignedSiteName, setAssignedSiteName] = useState("");
   const [date, setDate] = useState(today());
+  const [workType, setWorkType] = useState<"Maintenance" | "Breakdown">("Maintenance");
+  const [completedDate, setCompletedDate] = useState("");
+  const [breakdownRows, setBreakdownRows] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historySaving, setHistorySaving] = useState<string | null>(null);
   const [siteId, setSiteId] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
   const [vehicleType, setVehicleType] = useState("");
@@ -26,6 +31,30 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const isAdmin = profile.role === "admin";
   const activeSites = useMemo(() => sites.filter(s => s.is_active), [sites]);
   const selectedSite = sites.find(s => s.id === siteId);
+  async function loadBreakdownHistory() {
+    if (!supabase) return;
+    setHistoryLoading(true);
+    try {
+      let query = supabase.from("maintenance_history").select("id,ptc_id,vehicle_type,site_id,source_site,maintenance_date,breakdown_date,work_completed_date,work_description,work_spare_parts,mechanic_name,remark").eq("source_sheet", "Daily Maintenance").eq("work_type", "Breakdown").order("breakdown_date", { ascending: false });
+      if (!isAdmin && profile.site_id) query = query.eq("site_id", profile.site_id);
+      const { data, error } = await query;
+      if (error) throw error;
+      setBreakdownRows(data || []);
+    } catch (e: any) { setError(e?.message || "Could not load breakdown history."); }
+    finally { setHistoryLoading(false); }
+  }
+  async function saveCompletedDate(id: string, value: string) {
+    if (!supabase) return;
+    setHistorySaving(id); setError(""); setNotice("");
+    try {
+      const { error } = await supabase.from("maintenance_history").update({ work_completed_date: value || null }).eq("id", id).eq("source_sheet", "Daily Maintenance");
+      if (error) throw error;
+      setBreakdownRows(rows => rows.map(row => row.id === id ? { ...row, work_completed_date: value || null } : row));
+      setNotice("Breakdown completion date updated.");
+    } catch (e: any) { setError(e?.message || "Could not update completion date."); }
+    finally { setHistorySaving(null); }
+  }
+  useEffect(() => { void loadBreakdownHistory(); }, [profile.role, profile.site_id]);
   useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
   const updateLine = (index: number, patch: Partial<WorkLine>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   async function save(e: FormEvent) {
@@ -39,6 +68,9 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       if (!lines.length || lines.some(x => !x.work.trim() || !x.mechanic.trim())) throw new Error("Each work entry needs Work Description and Mechanic Name.");
       const payload = lines.map((line, index) => ({
         maintenance_date: date,
+        work_type: workType,
+        breakdown_date: workType === "Breakdown" ? date : null,
+        work_completed_date: workType === "Breakdown" ? (completedDate || null) : null,
         ptc_id: ptcId.trim(),
         vehicle_number: vehicleType.trim(),
         vehicle_type: vehicleType.trim(),
@@ -60,27 +92,30 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       const { error: insertError } = await supabase.from("maintenance_history").insert(payload);
       if (insertError) throw insertError;
       setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
-      setDate(today()); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]);
+      setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]);
+      await loadBreakdownHistory();
     } catch (e: any) {
       setError(e?.message || "Could not save Daily Maintenance records.");
     } finally { setSaving(false); }
   }
   return <section className="sitePage">
-    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Record routine repairs and maintenance separately from Breakdown Management. Each work line is saved as its own history record.</p></div><div className="siteActions"><button className="secondaryBtn" type="button" onClick={() => onNavigate("maintenance-history")}><History size={16}/> Maintenance History</button></div></div>
+    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Save each maintenance or breakdown repair work entry here. This module keeps the complete PTC-wise breakdown and completion history.</p></div><div className="siteActions"><button className="secondaryBtn" type="button" onClick={() => onNavigate("maintenance-history")}><History size={16}/> Maintenance History</button></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
     <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Daily Maintenance Entry</h3><p>This form does not create a Breakdown job or change Vehicle IN / OUT status.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Work Entry</h3><p>Every work line is saved individually in Daily Maintenance history.</p></div></div>
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
-          <label>Maintenance Date<DateInput value={date} onChange={setDate} required/></label>
+          <label>{workType === "Breakdown" ? "Breakdown Date" : "Maintenance Date"}<DateInput value={date} onChange={setDate} required/></label>
+          <label>Work Type<select value={workType} onChange={e=>{setWorkType(e.target.value as "Maintenance" | "Breakdown");setCompletedDate("");}}><option value="Maintenance">Daily Maintenance</option><option value="Breakdown">Breakdown Repair</option></select></label>
+          {workType === "Breakdown" && <label>Work Completed Date (optional)<DateInput value={completedDate} onChange={setCompletedDate}/></label>}
           {isAdmin ? <label>Site<select value={siteId} onChange={e=>setSiteId(e.target.value)} required><option value="">Select site</option>{activeSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label> : <label>Assigned Site<input value={selectedSite?.name || assignedSiteName || "Assigned site"} readOnly/></label>}
           <label>PTC ID<input value={ptcId} onChange={e=>setPtcId(e.target.value)} placeholder="Enter PTC ID" required/></label>
           <label>Vehicle / Equipment Type<input value={vehicleType} onChange={e=>setVehicleType(e.target.value)} placeholder="e.g. Truck, Trailer, Excavator" required/></label>
           <label className="siteAddress">Overall Work Description<input value={overallWork} onChange={e=>setOverallWork(e.target.value)} placeholder="Optional summary of this maintenance visit"/></label>
           <label className="siteAddress">General Remarks<input value={remark} onChange={e=>setRemark(e.target.value)} placeholder="Optional remarks"/></label>
         </div>
-        <div className="workTeamHeading"><div><b>Work entries</b><p className="workEntryHint">Add separate rows for multiple jobs, mechanics, units or references.</p></div><button type="button" className="secondaryBtn" onClick={()=>setLines(current=>[...current,blankLine()])}><Plus size={15}/> Add work entry</button></div>
+        <div className="workTeamHeading"><div><b>Work entries</b><p className="workEntryHint">Each row is saved as a separate record under this PTC ID.</p></div><button type="button" className="secondaryBtn" onClick={()=>setLines(current=>[...current,blankLine()])}><Plus size={15}/> Add work entry</button></div>
         {lines.map((line,index)=><div className="workTeamRow" key={index}>
           <label>Work / Spare Parts Description<input value={line.work} onChange={e=>updateLine(index,{work:e.target.value})} placeholder="Describe maintenance work" required/></label>
           <label>Mechanic Name(s)<input value={line.mechanic} onChange={e=>updateLine(index,{mechanic:e.target.value})} placeholder="Mechanic name" required/></label>
@@ -95,6 +130,10 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving entries..." : "Save Daily Maintenance"} <Save size={16}/></button></div>
       </form>
     </div>
-    <div className="siteFootnote">Daily Maintenance entries are stored in Maintenance History and remain separate from Breakdown jobs. Existing records are not modified.</div>
+    <div className="siteFormCard" style={{marginTop:20}}>
+      <div className="siteListHeader"><div><h3>Breakdown History</h3><p>Breakdown date and actual work completion date, recorded only from this Daily Maintenance module.</p></div><button type="button" className="secondaryBtn" onClick={()=>void loadBreakdownHistory()} disabled={historyLoading}>{historyLoading?"Refreshing...":"Refresh history"}</button></div>
+      {historyLoading ? <div className="siteEmpty">Loading breakdown history...</div> : breakdownRows.length === 0 ? <div className="siteEmpty">No breakdown repair entries saved from Daily Maintenance yet.</div> : <div className="tableWrap"><table className="dataTable"><thead><tr><th>PTC ID</th><th>Site</th><th>Breakdown Date</th><th>Work Description</th><th>Mechanic</th><th>Work Completed Date</th><th>Action</th></tr></thead><tbody>{breakdownRows.map(row=><tr key={row.id}><td><b>{row.ptc_id || "—"}</b></td><td>{sites.find(site=>site.id===row.site_id)?.name || row.source_site || "—"}</td><td>{row.breakdown_date || row.maintenance_date || "—"}</td><td>{row.work_description || row.work_spare_parts || "—"}</td><td>{row.mechanic_name || "—"}</td><td><DateInput value={row.work_completed_date || ""} onChange={value=>setBreakdownRows(rows=>rows.map(item=>item.id===row.id?{...item,work_completed_date:value}:item))}/></td><td><button type="button" className="primaryBtn siteSave" disabled={historySaving===row.id} onClick={()=>void saveCompletedDate(row.id,row.work_completed_date || "")}>{historySaving===row.id?"Saving...":"Save date"}</button></td></tr>)}</tbody></table></div>}
+    </div>
+    <div className="siteFootnote">Vehicle work history is collected only from saved entries in this Daily Maintenance module. No other module is used as a source.</div>
   </section>;
 }
