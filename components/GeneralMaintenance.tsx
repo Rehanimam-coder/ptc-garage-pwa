@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import DateInput from "@/components/DateInput";
 import { CalendarDays, Plus, Trash2, Save, History } from "lucide-react";
 
 type Profile = { user_id: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null; full_name?: string };
@@ -72,7 +73,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Daily Maintenance Entry</h3><p>This form does not create a Breakdown job or change Vehicle IN / OUT status.</p></div></div>
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
-          <label>Maintenance Date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
+          <label>Maintenance Date<DateInput value={date} onChange={setDate} required/></label>
           {isAdmin ? <label>Site<select value={siteId} onChange={e=>setSiteId(e.target.value)} required><option value="">Select site</option>{activeSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label> : <label>Assigned Site<input value={selectedSite?.name || assignedSiteName || "Assigned site"} readOnly/></label>}
           <label>PTC ID<input value={ptcId} onChange={e=>setPtcId(e.target.value)} placeholder="Enter PTC ID" required/></label>
           <label>Vehicle / Equipment Type<input value={vehicleType} onChange={e=>setVehicleType(e.target.value)} placeholder="e.g. Truck, Trailer, Excavator" required/></label>
