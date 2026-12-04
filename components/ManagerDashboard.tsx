@@ -5,7 +5,7 @@ import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
-import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck } from "lucide-react";
+import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck, ClipboardList, CircleCheck, FolderOpen, PackageSearch, Search, PackageCheck, Building2 } from "lucide-react";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "storekeeper"; site_id: string | null };
 type Site = { id: string; name: string; code: string };
@@ -16,6 +16,18 @@ type ReportData = {
 const localToday = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const fetchAllRows = async (query: any) => {
+  const pageSize = 1000;
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const result = await query.range(offset, offset + pageSize - 1);
+    if (result.error) return { data: null, error: result.error };
+    const page = result.data || [];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return { data: rows, error: null };
 };
 const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], stores: [] };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
@@ -60,15 +72,15 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
     const end = new Date(to + "T23:59:59.999").toISOString();
     const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
     const [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult] = await Promise.all([
-      supabase.from("sites").select("id,name,code").order("name"),
-      applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }).limit(5000)),
-      applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }).limit(5000)),
-      supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false }).limit(5000),
-      applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }).limit(5000)),
-      applySite(supabase.from("breakdown_jobs").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).limit(5000)),
-      applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }).limit(5000)),
-      applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }).limit(5000)),
-      applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false }).limit(5000))
+      fetchAllRows(supabase.from("sites").select("id,name,code").order("name")),
+      fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
+      fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
+      fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
+      fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
+      fetchAllRows(applySite(supabase.from("breakdown_jobs").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }))),
+      fetchAllRows(applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }))),
+      fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
+      fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
     ]);
     const results = [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult];
     const failed = results.find((r: any) => r.error);
@@ -97,15 +109,15 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
   const uniquePtcIds = new Set(data.vehicles.map(v => String(v.ptc_id || "").trim()).filter(Boolean)).size;
   const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase();
   const breakdownCards = [
-    { key: "total", label: "TOTAL RECORDS", rows: data.breakdowns },
-    { key: "breakdowns", label: "BREAKDOWNS", rows: data.breakdowns.filter((r:any) => String(r.problem_category || "").toLowerCase().includes("breakdown")) },
-    { key: "completed", label: "COMPLETED", rows: data.breakdowns.filter((r:any) => /completed|done/.test(normalizedBreakdownStatus(r))) },
-    { key: "open", label: "OPEN CASES", rows: data.breakdowns.filter((r:any) => !/completed|done/.test(normalizedBreakdownStatus(r))) },
-    { key: "waiting", label: "WAITING FOR PARTS", rows: data.breakdowns.filter((r:any) => /waiting for parts|waiting/.test(normalizedBreakdownStatus(r))) },
-    { key: "work", label: "WORK IN PROGRESS", rows: data.breakdowns.filter((r:any) => /work in progress/.test(normalizedBreakdownStatus(r))) },
-    { key: "check", label: "CHECK IN PROGRESS", rows: data.breakdowns.filter((r:any) => /check in progress|detecting the issue|under investigation/.test(normalizedBreakdownStatus(r))) },
-    { key: "parts", label: "PARTS RECEIVED", rows: data.breakdowns.filter((r:any) => /parts received/.test(normalizedBreakdownStatus(r))) },
-    { key: "service", label: "SENT SERVICE CENTER", rows: data.breakdowns.filter((r:any) => /service center|outside garage/.test(normalizedBreakdownStatus(r))) }
+    { key: "total", label: "TOTAL RECORDS", icon: ClipboardList, rows: data.breakdowns },
+    { key: "breakdowns", label: "BREAKDOWNS", icon: AlertTriangle, rows: data.breakdowns.filter((r:any) => String(r.problem_category || "").toLowerCase().includes("breakdown")) },
+    { key: "completed", label: "COMPLETED", icon: CircleCheck, rows: data.breakdowns.filter((r:any) => /completed|done/.test(normalizedBreakdownStatus(r))) },
+    { key: "open", label: "OPEN CASES", icon: FolderOpen, rows: data.breakdowns.filter((r:any) => !/completed|done/.test(normalizedBreakdownStatus(r))) },
+    { key: "waiting", label: "WAITING FOR PARTS", icon: PackageSearch, rows: data.breakdowns.filter((r:any) => /waiting for parts|waiting/.test(normalizedBreakdownStatus(r))) },
+    { key: "work", label: "WORK IN PROGRESS", icon: Wrench, rows: data.breakdowns.filter((r:any) => /work in progress/.test(normalizedBreakdownStatus(r))) },
+    { key: "check", label: "CHECK IN PROGRESS", icon: Search, rows: data.breakdowns.filter((r:any) => /check in progress|detecting the issue|under investigation/.test(normalizedBreakdownStatus(r))) },
+    { key: "parts", label: "PARTS RECEIVED", icon: PackageCheck, rows: data.breakdowns.filter((r:any) => /parts received/.test(normalizedBreakdownStatus(r))) },
+    { key: "service", label: "SENT SERVICE CENTER", icon: Building2, rows: data.breakdowns.filter((r:any) => /service center|outside garage/.test(normalizedBreakdownStatus(r))) }
   ];
   const selectedBreakdown = breakdownCards.find(card => card.key === selectedBreakdownCard);
   const breakdownCardThemes = [
@@ -270,11 +282,14 @@ export default function ManagerDashboard({ profile }: { profile: Profile }) {
         {breakdownCards.map((card,index) => {
           const theme = breakdownCardThemes[index];
           const active = selectedBreakdownCard === card.key;
-          return <button key={card.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : card.key)}
-            style={{ textAlign:"left", cursor:"pointer", minHeight:104, borderRadius:12, padding:"12px 13px", border:"1px solid "+(active ? theme.color : theme.border), background:active ? theme.bg : "#fff", boxShadow:active ? "0 0 0 2px "+theme.border : "0 2px 8px rgba(15,23,42,.035)" }}>
-            <span style={{ display:"block", color:theme.color, fontSize:10, fontWeight:800, letterSpacing:".35px" }}>{card.label}</span>
-            <strong style={{ display:"block", color:"#172554", fontSize:25, margin:"8px 0 4px" }}>{card.rows.length}</strong>
-            <small style={{ color:"#64748b", fontSize:10 }}>{active ? "Selected · click to clear" : "View matching records"}</small>
+          const Icon = card.icon;
+          return <button className="managerBreakdownCard" key={card.key} type="button" aria-pressed={active} onClick={() => setSelectedBreakdownCard(active ? "" : card.key)}
+            style={{ "--card-accent": theme.color, "--card-border": theme.border, "--card-tint": theme.bg, borderColor: active ? theme.color : theme.border, background: active ? theme.bg : "#fff", boxShadow: active ? "0 0 0 2px "+theme.border : undefined } as React.CSSProperties}>
+            <span className="managerBreakdownIcon" style={{ color: theme.color, background: theme.bg }}><Icon size={19} strokeWidth={2.1}/></span>
+            <span className="managerBreakdownLabel" style={{ color: theme.color }}>{card.label}</span>
+            <strong className="managerBreakdownValue">{card.rows.length.toLocaleString("en-AE")}</strong>
+            <small className="managerBreakdownHint">{active ? "Selected · click to clear" : "View matching records"}</small>
+            <span className="managerBreakdownArrow" aria-hidden="true">↗</span>
           </button>;
         })}
       </div>
