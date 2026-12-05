@@ -54,6 +54,41 @@ const durationBetween = (start?: string | null, end?: string | null) => { if (!s
 const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-CA") : "";
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
+type BreakdownDonutProps = { title: string; completed: number; pending: number; total: number; subtitle?: string };
+function BreakdownDonut({ title, completed, pending, total, subtitle }: BreakdownDonutProps) {
+  const completedPercent = total ? Math.round((completed / total) * 100) : 0;
+  const split = total ? (completed / total) * 100 : 0;
+  const ringStyle: React.CSSProperties = {
+    width: 142, height: 142, flex: "0 0 142px", borderRadius: "50%",
+    background: total ? `conic-gradient(#16a34a 0% ${split}%, #f59e0b ${split}% 100%)` : "#e2e8f0",
+    display: "grid", placeItems: "center"
+  };
+  return (
+    <article style={{ ...panel, padding: 16, minWidth: 0 }}>
+      <div style={{ color: "#17324d", fontSize: 13, fontWeight: 800 }}>{title}</div>
+      {subtitle && <div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>{subtitle}</div>}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 18, flexWrap: "wrap", paddingTop: 14 }}>
+        <div style={ringStyle} role="img" aria-label={`${title}: ${completed} completed, ${pending} pending, ${total} total`}>
+          <div style={{ width: 100, height: 100, borderRadius: "50%", background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 0 0 1px #e2e8f0" }}>
+            <strong style={{ color: "#172554", fontSize: 25, lineHeight: 1.1 }}>{total.toLocaleString("en-AE")}</strong>
+            <span style={{ color: "#64748b", fontSize: 10, fontWeight: 700 }}>TOTAL</span>
+          </div>
+        </div>
+        <div style={{ display: "grid", gap: 10, minWidth: 118 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: "#16a34a" }} />
+            <div><div style={{ color: "#166534", fontSize: 11, fontWeight: 800 }}>Completed</div><strong style={{ color: "#172554", fontSize: 17 }}>{completed.toLocaleString("en-AE")} <small style={{ color: "#64748b", fontSize: 11 }}>({completedPercent}%)</small></strong></div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: "#f59e0b" }} />
+            <div><div style={{ color: "#92400e", fontSize: 11, fontWeight: 800 }}>Pending</div><strong style={{ color: "#172554", fontSize: 17 }}>{pending.toLocaleString("en-AE")} <small style={{ color: "#64748b", fontSize: 11 }}>({total ? 100 - completedPercent : 0}%)</small></strong></div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export default function ManagerDashboard({ profile, showExports = false }: { profile: Profile; showExports?: boolean }) {
   const [from, setFrom] = useState("2020-01-01");
   const [to, setTo] = useState(localToday);
@@ -80,7 +115,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
       fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
-      fetchAllRows(applySite(supabase.from("breakdown_jobs").select("*").gte("reported_date", from).lte("reported_date", to).order("reported_date", { ascending: false }))),
+      fetchAllRows(supabase.from("breakdown_jobs").select("*").gte("reported_date", from).lte("reported_date", to).order("reported_date", { ascending: false })),
       fetchAllRows(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false })),
       fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
       fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
@@ -97,10 +132,11 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const normalizedSite = (value: unknown) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
     // Historical rows may have a text Site value but no site_id. Match either field so old and new saved records appear in the same report.
     const maintenanceRows = (historyResult.data || []).filter((row: any) => siteId === "all" || row.site_id === siteId || (!!selectedSite && [selectedSite.name, selectedSite.code].some((value: any) => normalizedSite(value) === normalizedSite(row.source_site))));
+    const breakdownRows = (breakdownResult.data || []).filter((row: any) => siteId === "all" || row.site_id === siteId || (!!selectedSite && [selectedSite.name, selectedSite.code].some((value: any) => normalizedSite(value) === normalizedSite(row.source_site))));
     setSites(availableSites);
     setData({
       assets: assetResult.data || [], vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
-      breakdowns: breakdownResult.data || [], maintenance: maintenanceRows,
+      breakdowns: breakdownRows, maintenance: maintenanceRows,
       schedules: scheduleResult.data || [], stores: storeResult.data || []
     });
     setUpdatedAt(formatDateTime(new Date().toISOString()));
@@ -124,6 +160,14 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const totalVehicles = new Set(data.assets.map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const uniquePtcIds = new Set([...data.vehicles, ...data.breakdowns, ...data.maintenance].map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase();
+  const isBreakdownCompleted = (row: any) => !!row.completed_at || /^(completed|done|closed)$/i.test(normalizedBreakdownStatus(row));
+  const overallBreakdownCompleted = data.breakdowns.filter(isBreakdownCompleted).length;
+  const overallBreakdownPending = data.breakdowns.length - overallBreakdownCompleted;
+  const breakdownDonutSites = sites.filter(site => siteId === "all" || site.id === siteId).map(site => {
+    const rows = data.breakdowns.filter((row: any) => row.site_id === site.id || [site.name, site.code].some(value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "") === String(row.source_site || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "")));
+    const completed = rows.filter(isBreakdownCompleted).length;
+    return { name: site.name, total: rows.length, completed, pending: rows.length - completed };
+  });
   const breakdownCards = [
     { key: "total", label: "TOTAL RECORDS", icon: ClipboardList, rows: data.breakdowns },
     { key: "breakdowns", label: "BREAKDOWNS", icon: AlertTriangle, rows: data.breakdowns.filter((r:any) => String(r.problem_category || "").toLowerCase().includes("breakdown")) },
@@ -382,6 +426,16 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
             <small style={{ color:"#64748b", fontSize:10 }}>{active ? "Selected · click to clear" : "View matching records"}</small>
           </button>;
         })}
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <div style={{ marginBottom: 10 }}>
+          <h3 style={{ margin: 0, color: "#17324d", fontSize: 14 }}>Breakdown Completion Percentage</h3>
+          <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 11 }}>Completed and pending breakdowns for the selected date range and site.</p>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(255px,1fr))", gap: 10 }}>
+          <BreakdownDonut title="Overall Breakdown" completed={overallBreakdownCompleted} pending={overallBreakdownPending} total={data.breakdowns.length} subtitle="All matching breakdown records" />
+          {breakdownDonutSites.map(site => <BreakdownDonut key={site.name} title={site.name} completed={site.completed} pending={site.pending} total={site.total} subtitle="Site-wise completion" />)}
+        </div>
       </div>
       {selectedBreakdown && <div style={{ marginTop:14, border:"1px solid #e2e8f0", borderRadius:12, overflow:"hidden", background:"#fff" }}>
         <div style={{ padding:"11px 13px", background:"#f8fafc", borderBottom:"1px solid #e2e8f0", color:"#17324d", fontWeight:800, fontSize:13 }}>{selectedBreakdown.label} — {selectedBreakdown.rows.length} matching records</div>
