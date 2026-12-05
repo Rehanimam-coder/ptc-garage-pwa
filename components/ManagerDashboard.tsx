@@ -64,11 +64,11 @@ function BreakdownDonut({ title, completed, pending, total, subtitle }: Breakdow
     display: "grid", placeItems: "center"
   };
   return (
-    <article style={{ ...panel, padding: 16, minWidth: 0 }}>
+    <article className="breakdownDonutCard" style={{ ...panel, padding: 16, minWidth: 0 }}>
       <div style={{ color: "#17324d", fontSize: 13, fontWeight: 800 }}>{title}</div>
       {subtitle && <div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>{subtitle}</div>}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 18, flexWrap: "wrap", paddingTop: 14 }}>
-        <div style={ringStyle} role="img" aria-label={`${title}: ${completed} completed, ${pending} pending, ${total} total`}>
+        <div className="breakdownDonutRing" style={ringStyle} role="img" aria-label={`${title}: ${completed} completed, ${pending} pending, ${total} total`}>
           <div style={{ width: 100, height: 100, borderRadius: "50%", background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 0 0 1px #e2e8f0" }}>
             <strong style={{ color: "#172554", fontSize: 25, lineHeight: 1.1 }}>{total.toLocaleString("en-AE")}</strong>
             <span style={{ color: "#64748b", fontSize: 10, fontWeight: 700 }}>TOTAL</span>
@@ -428,11 +428,11 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         })}
       </div>
       <div style={{ marginTop: 16 }}>
-        <div style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0, color: "#17324d", fontSize: 14 }}>Breakdown Completion Percentage</h3>
+        <div className="breakdownDonutHeading" style={{ marginBottom: 10 }}>
+          <h3 style={{ margin: 0, color: "#17324d", fontSize: 15 }}>Breakdown Completion Overview</h3>
           <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 11 }}>Completed and pending breakdowns for the selected date range and site.</p>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(255px,1fr))", gap: 10 }}>
+        <div className="breakdownDonutGrid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(255px,1fr))", gap: 12 }}>
           <BreakdownDonut title="Overall Breakdown" completed={overallBreakdownCompleted} pending={overallBreakdownPending} total={data.breakdowns.length} subtitle="All matching breakdown records" />
           {breakdownDonutSites.map(site => <BreakdownDonut key={site.name} title={site.name} completed={site.completed} pending={site.pending} total={site.total} subtitle="Site-wise completion" />)}
         </div>
