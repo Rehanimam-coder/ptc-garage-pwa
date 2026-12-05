@@ -11,7 +11,7 @@ type Profile = { user_id: string; username: string | null; full_name: string; ro
 type Site = { id: string; name: string; code: string };
 type ReportData = {
   assets: any[]; vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
-  maintenance: any[]; schedules: any[]; stores: any[];
+  maintenance: any[]; schedules: any[]; stores: any[]; breakdownStatusHistory: any[]; vehicleStatusHistory: any[]; storeHistory: any[];
 };
 const localToday = () => {
   const now = new Date();
@@ -29,7 +29,7 @@ const fetchAllRows = async (query: any) => {
   }
   return { data: rows, error: null };
 };
-const emptyData: ReportData = { assets: [], vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], stores: [] };
+const emptyData: ReportData = { assets: [], vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], stores: [], breakdownStatusHistory: [], vehicleStatusHistory: [], storeHistory: [] };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
 const metricPalette = [
   { bg: "#eff6ff", border: "#bfdbfe", accent: "#2563eb", iconBg: "#dbeafe" },
@@ -108,7 +108,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const start = new Date(from + "T00:00:00").toISOString();
     const end = new Date(to + "T23:59:59.999").toISOString();
     const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
-    const [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult] = await Promise.all([
+    const [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult, breakdownStatusHistoryResult, vehicleStatusHistoryResult, storeHistoryResult] = await Promise.all([
       fetchAllRows(supabase.from("sites").select("id,name,code").order("name")),
       fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category").order("ptc_id"))),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
@@ -118,9 +118,12 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       fetchAllRows(supabase.from("breakdown_jobs").select("*").or(`and(reported_date.gte.${from},reported_date.lte.${to}),reported_date.is.null`).order("reported_date", { ascending: false })),
       fetchAllRows(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false })),
       fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
-      fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
+      fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false }))),
+      fetchAllRows(supabase.from("breakdown_status_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false })),
+      fetchAllRows(applySite(supabase.from("vehicle_status_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false }))),
+      fetchAllRows(applySite(supabase.from("general_store_item_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false })))
     ]);
-    const results = [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult];
+    const results = [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult, breakdownStatusHistoryResult, vehicleStatusHistoryResult, storeHistoryResult];
     const failed = results.find((r: any) => r.error);
     if (failed) { setError("Some report data could not be loaded: " + failed.error.message); setLoading(false); return; }
     const allOrders = orderResult.data || [];
@@ -133,11 +136,14 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     // Historical rows may have a text Site value but no site_id. Match either field so old and new saved records appear in the same report.
     const maintenanceRows = (historyResult.data || []).filter((row: any) => siteId === "all" || row.site_id === siteId || (!!selectedSite && [selectedSite.name, selectedSite.code].some((value: any) => normalizedSite(value) === normalizedSite(row.source_site))));
     const breakdownRows = (breakdownResult.data || []).filter((row: any) => siteId === "all" || row.site_id === siteId || (!!selectedSite && [selectedSite.name, selectedSite.code].some((value: any) => normalizedSite(value) === normalizedSite(row.source_site))));
+    const breakdownIds = new Set(breakdownRows.map((row:any)=>row.id));
+    const breakdownStatusRows = (breakdownStatusHistoryResult.data || []).filter((row:any)=>breakdownIds.has(row.breakdown_job_id));
     setSites(availableSites);
     setData({
       assets: assetResult.data || [], vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
       breakdowns: breakdownRows, maintenance: maintenanceRows,
-      schedules: scheduleResult.data || [], stores: storeResult.data || []
+      schedules: scheduleResult.data || [], stores: storeResult.data || [],
+      breakdownStatusHistory: breakdownStatusRows, vehicleStatusHistory: vehicleStatusHistoryResult.data || [], storeHistory: storeHistoryResult.data || []
     });
     setUpdatedAt(formatDateTime(new Date().toISOString()));
     setLoading(false);
@@ -326,7 +332,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
     ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Daily Maintenance", historyRows],
-    ["General Stores", storeRows], ["Site Summary", sitesSummary]
+    ["General Stores", storeRows], ["Breakdown Status Change History", data.breakdownStatusHistory], ["Vehicle Status Change History", data.vehicleStatusHistory], ["General Stores Change History", data.storeHistory], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
   function downloadExcel() {
@@ -374,7 +380,11 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     { key:"orders", label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open", rows: partsRequestRows },
     { key:"cost", label: "Purchase Cost", value: totalCost, icon: DollarSign, note: "Invoice cost in recorded currency values", rows: purchaseRows },
     { key:"overdue-pm", label: "Overdue PM", value: overdueSchedules.length, icon: CalendarDays, note: "Past due date and not completed", rows: overduePmRows },
-    { key:"breakdown-records", label: "Breakdown Records", value: data.breakdowns.length, icon: AlertTriangle, note: "Management register entries in selected period", rows: breakdownRecordRows }
+    { key:"breakdown-records", label: "Breakdown Records", value: data.breakdowns.length, icon: AlertTriangle, note: "Management register entries in selected period", rows: breakdownRecordRows },
+    { key:"daily-maintenance", label: "Daily Maintenance", value: data.maintenance.length, icon: Wrench, note: "Daily Maintenance history entries in selected period", rows: historyRows },
+    { key:"breakdown-history", label: "Breakdown Status Changes", value: data.breakdownStatusHistory.length, icon: ClipboardList, note: "Recorded status transitions", rows: data.breakdownStatusHistory.map((r:any)=>({ "Breakdown ID":r.breakdown_job_id,"Status":r.status,"Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })) },
+    { key:"vehicle-history", label: "Vehicle Status Changes", value: data.vehicleStatusHistory.length, icon: Clock3, note: "Vehicle status history entries", rows: data.vehicleStatusHistory.map((r:any)=>({ "Vehicle Visit ID":r.vehicle_visit_id,"Site":siteName(sites,r.site_id),"Status":r.vehicle_status,"Reason":r.reason||"—","Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })) },
+    { key:"store-history", label: "General Store Changes", value: data.storeHistory.length, icon: Package, note: "Stock quantity / detail change history", rows: data.storeHistory.map((r:any)=>({ "Item ID":r.item_id,"Site":siteName(sites,r.site_id),"Action":r.action,"Old Values":JSON.stringify(r.old_values||{}),"New Values":JSON.stringify(r.new_values||{}),"Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })) }
   ];
   const selectedMetric = metricCards.find(card => card.key === selectedMetricCard);
 
@@ -480,6 +490,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
     {sectionTable("Daily Maintenance Records", historyRows, "No daily maintenance records found for this period.")}
+    {sectionTable("Breakdown Status Change History", data.breakdownStatusHistory.map((r:any)=>({ "Breakdown ID":r.breakdown_job_id,"Status":r.status,"Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })), "No breakdown status changes found for this period.")}
+    {sectionTable("Vehicle Status Change History", data.vehicleStatusHistory.map((r:any)=>({ "Vehicle Visit ID":r.vehicle_visit_id,"Site":siteName(sites,r.site_id),"Status":r.vehicle_status,"Reason":r.reason||"—","Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })), "No vehicle status changes found for this period.")}
+    {sectionTable("General Stores Change History", data.storeHistory.map((r:any)=>({ "Item ID":r.item_id,"Site":siteName(sites,r.site_id),"Action":r.action,"Old Values":JSON.stringify(r.old_values||{}),"New Values":JSON.stringify(r.new_values||{}),"Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })), "No General Stores change history found for this period.")}
     {!showExports && sectionTable("Preventive Maintenance", scheduleRows, "No preventive maintenance records found for this period.")}
     {sectionTable("Site-wise Performance", sitesSummary, "No site data found.")}
     {sectionTable("General Stores Snapshot", storeRows, "No general store updates found in this period.")}
