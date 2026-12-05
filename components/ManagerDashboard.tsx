@@ -215,10 +215,35 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       "Total Breakdowns": opened.length,
       "Closed": closed.length,
       "Open": open.length,
-      "Sites": [...new Set(opened.map((row: any) => row.source_site || siteName(sites, row.site_id)))].filter((value: string) => value && value !== "—").join(", ") || "—",
-      "Open Breakdown Reasons": open.map((row: any) => [row.ptc_id, row.complaint || row.remarks || row.problem_category || "Reason not recorded"].filter(Boolean).join(": ")).join(" | ") || "—",
-      "Garage / Repair Time (IN to OUT)": opened.map((row: any) => (row.ptc_id || "Vehicle") + ": " + (row.repair_time || durationBetween(row.started_at, row.completed_at))).join(" | ") || "—"
+      "Open Breakdown Reasons": open.map((row: any) => [row.ptc_id, row.complaint || row.remarks || row.problem_category || "Reason not recorded"].filter(Boolean).join(": ")).join(" | ") || "—"
     };
+  });
+  // Repair duration bands are calculated only from records with a usable duration.
+  const repairDurationMinutes = (row: any): number | null => {
+    if (row.started_at && row.completed_at) {
+      const start = new Date(row.started_at).getTime();
+      const end = new Date(row.completed_at).getTime();
+      if (Number.isFinite(start) && Number.isFinite(end) && end >= start) return (end - start) / 60000;
+    }
+    const raw = String(row.repair_time || "").trim().toLowerCase();
+    if (!raw) return null;
+    const day = raw.match(/(\\d+(?:\\.\\d+)?)\\s*d(?:ay)?s?/);
+    const hour = raw.match(/(\\d+(?:\\.\\d+)?)\\s*h(?:our)?s?/);
+    const minute = raw.match(/(\\d+(?:\\.\\d+)?)\\s*m(?:in(?:ute)?)?s?/);
+    if (!day && !hour && !minute) return null;
+    return Number(day?.[1] || 0) * 1440 + Number(hour?.[1] || 0) * 60 + Number(minute?.[1] || 0);
+  };
+  const durationBands = [
+    { label: "0–1 hour", min: 0, max: 60 },
+    { label: "1–4 hours", min: 60, max: 240 },
+    { label: "4–12 hours", min: 240, max: 720 },
+    { label: "12–24 hours", min: 720, max: 1440 },
+    { label: "Over 24 hours", min: 1440, max: Infinity }
+  ];
+  const calculableDurations = data.breakdowns.map(repairDurationMinutes).filter((value): value is number => value !== null);
+  const repairDurationRows = durationBands.map(band => {
+    const records = calculableDurations.filter(value => value >= band.min && value < band.max).length;
+    return { "Duration band": band.label, "Records": records, "Share of " + calculableDurations.length + " calculable records": calculableDurations.length ? (records / calculableDurations.length * 100).toFixed(1) + "%" : "0.0%" };
   });
   const breakdownDetailRows = allBreakdownVisits.map(v => ({ "Breakdown Date": v.in_at ? formatDateTime(v.in_at) : "—", "PTC ID": v.ptc_id || "—", "Vehicle": v.vehicle_type || "—", "Site": siteName(sites, v.site_id), "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—", "Status": v.status === "OUT" || v.out_at ? "Closed" : (v.vehicle_status || "Check in Progress"), "Closed Date": v.out_at ? formatDateTime(v.out_at) : "—", "Garage / Repair Time (IN to OUT)": durationBetween(v.in_at, v.out_at) }));
   const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
@@ -227,7 +252,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
-    ["Daily Breakdown Summary", breakdownDailyRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Maintenance History", historyRows],
+    ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Maintenance History", historyRows],
     ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
@@ -364,6 +389,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
+    {sectionTable("Repair Duration Bands", repairDurationRows, "No calculable repair durations found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Management Status", breakdownStatusRows, "No breakdown management records found for this period.")}
     {sectionTable("Pending Parts Request Ageing", pendingAgeRows, "No pending parts requests.")}
