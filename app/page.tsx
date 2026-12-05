@@ -497,7 +497,7 @@ export default function Home() {
 
   const storekeeperSections = new Set(["orders","new-requests","receipts","general-stores","parts-purchasing","notifications","my-profile","help-guide"]);
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
-  const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","help-guide"]);
+  const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
   const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "storekeeper" ? storekeeperSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
     if (profile && !sectionAllowed) setSection(profile.role === "storekeeper" ? "orders" : profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : "overview");
@@ -543,6 +543,7 @@ export default function Home() {
     ? [
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"parts-receive",label:"Confirm Parts Received",icon:Boxes},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch}]},
+      {label:"ACCOUNT",items:[{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
     : [
