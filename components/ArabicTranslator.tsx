@@ -117,9 +117,8 @@ const translations: Record<string, string> = {
   "Select an Excel workbook (.xlsx or .xls).":"اختر ملف Excel بصيغة ‎.xlsx أو ‎.xls.",
   "No maintenance records were found. Check the Master Database or vehicle worksheets.":"لم يتم العثور على سجلات صيانة. تحقق من ورقة قاعدة البيانات الرئيسية أو أوراق المركبات.",
   "The workbook is ready for review. Check any issues and confirm the records to import.":"أصبح ملف العمل جاهزاً للمراجعة. تحقق من المشكلات وأكد السجلات المطلوب استيرادها.",
-  "Remaining records have been skipped.":"تم تخطي السجلات المتبقية."
-
-"Vehicle IN History":"سجل دخول المركبات","Vehicle OUT History":"سجل خروج المركبات","Register Vehicle IN":"تسجيل دخول المركبة","Register Vehicle OUT":"تسجيل خروج المركبة",
+  "Remaining records have been skipped.":"تم تخطي السجلات المتبقية.",
+  "Vehicle IN History":"سجل دخول المركبات","Vehicle OUT History":"سجل خروج المركبات","Register Vehicle IN":"تسجيل دخول المركبة","Register Vehicle OUT":"تسجيل خروج المركبة",
   "Register vehicles entering the garage and start their repair tracking.":"سجّل المركبات عند دخول الورشة وابدأ متابعة إصلاحها.",
   "Record completed repair work and release the vehicle after final checks.":"سجّل أعمال الإصلاح المكتملة وأطلق المركبة بعد الفحوصات النهائية.",
   "Record the PTC ID, vehicle type, site and reported problem when the vehicle enters.":"سجّل معرّف PTC ونوع المركبة والموقع والمشكلة المبلغ عنها عند دخول المركبة.",
