@@ -129,7 +129,7 @@ export default function Home() {
   const [reportMessage,setReportMessage]=useState("");
   const [openNavGroups,setOpenNavGroups]=useState<Record<string,boolean>>({
     "OVERVIEW":true,"WORKSPACE":true,"VEHICLE MANAGEMENT":true,"PARTS MANAGEMENT":true,
-    "PARTS AND SERVICES":true,"BREAKDOWN MANAGEMENT":true,"MAINTENANCE":true,
+    "PARTS AND SERVICES":true,"WORKSHOP & MAINTENANCE":true,"BREAKDOWN MANAGEMENT":true,"MAINTENANCE":true,
     "COLLABORATION":true,"INSIGHTS":true,"REPORTS":true,"ADMINISTRATION":true,"SUPPORT":true
   });
 
@@ -583,7 +583,7 @@ export default function Home() {
             <span>{tr(group.label)}</span><ChevronDown size={14} className={openNavGroups[group.label]?"groupChevron expanded":"groupChevron"}/>
           </button>
           {openNavGroups[group.label]&&<div className="navGroupItems">
-            {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>setSection(item.id)}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
+            {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>{setSection(item.id);setOpenNavGroups(prev=>({...prev,[group.label]:true}));}}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
           </div>}
         </div>)}
       </nav>
