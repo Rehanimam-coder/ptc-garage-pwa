@@ -33,10 +33,6 @@ $$;
 revoke all on function private.cleanup_daily_notifications() from public, anon, authenticated;
 
 -- Dubai is UTC+4: 20:00 UTC is midnight at the start of the next Dubai day.
-create extension if not exists pg_cron with schema pg_catalog;
-grant usage on schema cron to postgres;
-grant all privileges on all tables in schema cron to postgres;
-
 select cron.unschedule(jobid)
 from cron.job
 where jobname = 'ptc-garage-daily-notification-reset';
