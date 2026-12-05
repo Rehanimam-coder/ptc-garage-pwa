@@ -145,6 +145,28 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   useEffect(() => { void load(); }, [load]);
 
+  // Keep the same dashboard data current across Admin sessions/devices.
+  // Refresh when this page becomes active and when Breakdown Management rows change.
+  useEffect(() => {
+    const refreshWhenActive = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    window.addEventListener("focus", refreshWhenActive);
+    window.addEventListener("pageshow", refreshWhenActive);
+    document.addEventListener("visibilitychange", refreshWhenActive);
+    const channel = supabase?.channel("ptc-breakdown-dashboard-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "breakdown_jobs" }, () => {
+        if (document.visibilityState === "visible") void load();
+      })
+      .subscribe();
+    return () => {
+      window.removeEventListener("focus", refreshWhenActive);
+      window.removeEventListener("pageshow", refreshWhenActive);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+      if (channel && supabase) void supabase.removeChannel(channel);
+    };
+  }, [load]);
+
   // Keep the default To Date current each day while preserving any date the user selects manually.
   useEffect(() => {
     if (toDateManuallyEdited) return;
