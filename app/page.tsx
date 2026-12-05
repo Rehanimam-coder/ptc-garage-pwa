@@ -540,8 +540,7 @@ export default function Home() {
     ]
     : profile.role === "supervisor"
     ? [
-      {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock},{id:"maintenance-history",label:"Daily Maintenance History",icon:History}]},
+      {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"parts-receive",label:"Confirm Parts Received",icon:Boxes},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
