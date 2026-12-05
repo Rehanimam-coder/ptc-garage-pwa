@@ -202,9 +202,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   });
   const breakdownCards = [
     { key: "total", label: "TOTAL RECORDS", icon: ClipboardList, rows: data.breakdowns },
-    { key: "breakdowns", label: "BREAKDOWNS", icon: AlertTriangle, rows: data.breakdowns.filter((r:any) => String(r.problem_category || "").toLowerCase().includes("breakdown")) },
-    { key: "completed", label: "COMPLETED", icon: CircleCheck, rows: data.breakdowns.filter((r:any) => /completed|done/.test(normalizedBreakdownStatus(r))) },
-    { key: "open", label: "OPEN CASES", icon: FolderOpen, rows: data.breakdowns.filter((r:any) => !/completed|done/.test(normalizedBreakdownStatus(r))) },
+    { key: "breakdowns", label: "ACTIVE BREAKDOWNS", icon: AlertTriangle, rows: data.breakdowns.filter((r:any) => String(r.problem_category || "").toLowerCase().includes("breakdown") && !isBreakdownCompleted(r)) },
+    { key: "completed", label: "COMPLETED", icon: CircleCheck, rows: data.breakdowns.filter(isBreakdownCompleted) },
+    { key: "open", label: "OPEN CASES", icon: FolderOpen, rows: data.breakdowns.filter((r:any) => !isBreakdownCompleted(r)) },
     { key: "waiting", label: "WAITING FOR PARTS", icon: PackageSearch, rows: data.breakdowns.filter((r:any) => /waiting for parts|waiting/.test(normalizedBreakdownStatus(r))) },
     { key: "work", label: "WORK IN PROGRESS", icon: Wrench, rows: data.breakdowns.filter((r:any) => /work in progress/.test(normalizedBreakdownStatus(r))) },
     { key: "check", label: "CHECK IN PROGRESS", icon: Search, rows: data.breakdowns.filter((r:any) => /check in progress|detecting the issue|under investigation/.test(normalizedBreakdownStatus(r))) },
