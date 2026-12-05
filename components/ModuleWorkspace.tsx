@@ -69,12 +69,13 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
     return ()=>{cancelled=true;};
   },[rows]);
   const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
-  const normalized=(r:any)=>String(r.status||"").toLowerCase();
-  const active=count(r=>!/completed|done/.test(normalized(r)));
-  const waiting=count(r=>/waiting for parts/.test(normalized(r)));
-  const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r)));
-  const completed=count(r=>/completed|done/.test(normalized(r)));
-  const visibleFiltered=statusFilter!=="all"?filtered:filtered.filter(r=>recordView==="history"?/completed|done/.test(normalized(r)):/completed|done/.test(normalized(r))===false);
+  const normalized=(r:any)=>String(r.status||"").trim().toLowerCase();
+  const isCompleted=(r:any)=>!!r.completed_at||/^(completed|complete|done|closed)$/i.test(normalized(r));
+  const active=count(r=>!isCompleted(r));
+  const waiting=count(r=>/waiting for parts/.test(normalized(r))&&!isCompleted(r));
+  const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r))&&!isCompleted(r));
+  const completed=count(isCompleted);
+  const visibleFiltered=(statusFilter!=="all"?filtered.filter(r=>recordView==="history"?isCompleted(r):!isCompleted(r)):filtered).filter(r=>recordView==="history"?isCompleted(r):!isCompleted(r));
 
   const issue=(r:any)=>{const raw=String(r.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]?.trim()||"";const details=raw.replace(/^Summary:\s*.*(?:\n|$)/m,"").replace(/^Fault type:\s*.*(?:\n|$)/m,"").trim();return [summary,details].filter(Boolean).join(" — ")||"No problem description recorded";};
   const label=(r:any)=>String(r.status||"Open");
@@ -95,9 +96,9 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const statusOptions=["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"];
   const summaryCards=[
     {key:"total",label:"TOTAL RECORDS",icon:ClipboardList,rows:rows},
-    {key:"breakdowns",label:"ACTIVE BREAKDOWNS",icon:Wrench,rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown")&&!/completed|done/.test(normalized(r)))},
-    {key:"completed",label:"COMPLETED",icon:CheckCircle2,rows:rows.filter(r=>/completed|done/.test(normalized(r)))},
-    {key:"open",label:"OPEN CASES",icon:AlertCircle,rows:rows.filter(r=>!/completed|done/.test(normalized(r)))},
+    {key:"breakdowns",label:"ACTIVE BREAKDOWNS",icon:Wrench,rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown")&&!isCompleted(r))},
+    {key:"completed",label:"COMPLETED",icon:CheckCircle2,rows:rows.filter(isCompleted)},
+    {key:"open",label:"OPEN CASES",icon:AlertCircle,rows:rows.filter(r=>!isCompleted(r))},
     {key:"waiting",label:"WAITING FOR PARTS",icon:Package,rows:rows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
     {key:"work",label:"WORK IN PROGRESS",icon:Cog,rows:rows.filter(r=>/work in progress/.test(normalized(r)))},
     {key:"check",label:"CHECK IN PROGRESS",icon:Search,rows:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(normalized(r)))},
