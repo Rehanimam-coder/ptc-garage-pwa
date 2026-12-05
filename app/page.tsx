@@ -285,7 +285,7 @@ export default function Home() {
   useEffect(() => {
     if (profile && ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","breakdowns","maintenance","reports"].includes(section) && profile.role !== "storekeeper") {
       void loadVehicles();
-      if (profile.role === "admin" && ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","reports"].includes(section)) void loadSites();
+      if (profile.role === "admin" && ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","breakdowns","reports"].includes(section)) void loadSites();
     }
   }, [profile, section]);
 
