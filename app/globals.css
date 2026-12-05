@@ -806,6 +806,7 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .vehicleFileText{display:flex;flex-direction:column;gap:3px;min-width:0}
 .vehicleFileText b{font-size:13px}
 .vehicleFileText small{font-size:10px;color:#718096;white-space:normal;line-height:1.35}
+.vehicleCategoryMiniIcon{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:21px;height:21px;margin-right:5px;border-radius:6px;background:#edf4ef;color:#147449;flex:0 0 21px}
 .vehicleCardsDetail{padding:18px}
 .vehicleFileHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:16px;border-bottom:1px solid #edf1f4}
 .vehicleFileHeader h2{font-size:24px;margin:5px 0;color:#172b3a}
