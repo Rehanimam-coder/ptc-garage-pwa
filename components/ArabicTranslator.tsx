@@ -254,21 +254,17 @@ function translateText(value: string, language: "en" | "ar") {
   const trimmed = value.trim();
   if (!trimmed) return value;
 
-  // Translate known interface phrases even when React renders them beside
-  // dynamic values (for example: "Showing 1-10 of 25" or "Search records...").
-  // Longest phrases are matched first so a short label cannot break a longer one.
-  const phrases = Object.keys(dictionary).filter((phrase) => phrase.length >= 3)
+  // Match known interface phrases inside mixed text and dynamic labels.
+  const phrases = Object.keys(dictionary)
+    .filter((phrase) => phrase.length >= 3)
     .sort((a, b) => b.length - a.length);
   if (!phrases.length) return value;
 
-  const escaped = phrases.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\function translateText(value: string, language: "en" | "ar") {
-  const trimmed = value.trim();
-  const dictionary = language === "ar" ? translations : reverseTranslations;
-  const translated = dictionary[trimmed];
-  return translated ? value.replace(trimmed, translated) : value;
-}"));
+  const escaped = phrases.map((phrase) =>
+    phrase.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
+  );
   const matcher = new RegExp(
-    `(?<![A-Za-z0-9])(?:${escaped.join("|")})(?![A-Za-z0-9])`,
+    \`(?<![A-Za-z0-9])(?:\${escaped.join("|")})(?![A-Za-z0-9])\`,
     "g"
   );
   const translated = trimmed.replace(matcher, (phrase) => dictionary[phrase] ?? phrase);
