@@ -110,12 +110,12 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
   const today=new Date().toISOString().slice(0,10);
   const taskItems=tasks.filter(x=>!["Completed","Cancelled"].includes(x.status)).map(x=>({id:x.id,module:"Task",reference:"",title:x.title,due:x.due_date,updated:x.updated_at||x.created_at,status:x.due_date&&x.due_date<today?"Overdue":x.status,site:x.site_id,detail:x.description||"Task / project"}));
   const pmItems=pm.filter(x=>x.status==="Active"&&x.expected_due_date).map(x=>({id:x.id,module:"Preventive maintenance",reference:x.ptc_id,title:x.maintenance_work,due:x.expected_due_date,updated:x.updated_at||x.created_at,status:x.expected_due_date<today?"Overdue":"Scheduled",site:x.site_id,detail:x.vehicle_type||x.repeat_by}));
-  const breakdownItems=breakdowns.filter(x=>!["Completed","Cancelled"].includes(x.status)).map(x=>({id:x.id,module:"Breakdown",reference:x.ptc_id||"",title:x.complaint,due:null,updated:x.reported_date||x.updated_at||x.created_at,status:x.status,site:x.site_id,detail:x.vehicle_type}));
+  const breakdownItems=breakdowns.filter(x=>!x.completed_at&&!/^(completed|complete|done|closed|cancelled)$/i.test(String(x.status||"").trim())).map(x=>({id:x.id,module:"Breakdown",reference:x.ptc_id||"",title:x.complaint,due:null,updated:x.reported_date||x.updated_at||x.created_at,status:x.status,site:x.site_id,detail:x.vehicle_type}));
   return [...taskItems,...pmItems,...breakdownItems].sort((a,b)=>(a.due||"9999-12-31").localeCompare(b.due||"9999-12-31")||(a.updated||"").localeCompare(b.updated||""));
  },[tasks,pm,breakdowns]);
  const filteredActions=actions.filter(x=>(moduleFilter==="all"||x.module===moduleFilter)&&(!search||[x.title,x.reference,x.module,x.detail].join(" ").toLowerCase().includes(search.toLowerCase())));
- const activeBreakdowns=breakdowns.filter(x=>!["Completed","Cancelled"].includes(x.status));
- const critical=breakdowns.filter(x=>["High","Urgent"].includes(x.priority)&&!["Completed","Cancelled"].includes(x.status));
+ const activeBreakdowns=breakdowns.filter(x=>!x.completed_at&&!/^(completed|complete|done|closed|cancelled)$/i.test(String(x.status||"").trim()));
+ const critical=breakdowns.filter(x=>["High","Urgent"].includes(x.priority)&&!x.completed_at&&!/^(completed|complete|done|closed|cancelled)$/i.test(String(x.status||"").trim()));
  const overduePm=pm.filter(x=>x.status==="Active"&&x.expected_due_date&&x.expected_due_date<new Date().toISOString().slice(0,10));
  const overdueTasks=tasks.filter(x=>x.status!=="Completed"&&x.due_date&&x.due_date<new Date().toISOString().slice(0,10));
  const completedToday=breakdowns.filter(x=>x.status==="Completed"&&x.updated_at?.slice(0,10)===new Date().toISOString().slice(0,10)).length;
