@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
-import { Search, RefreshCw, Download, FileText, CarFront, Wrench, AlertTriangle, Package, CalendarDays, X, Printer } from "lucide-react";
+import { Search, RefreshCw, Download, FileText, CarFront, Truck, BusFront, Container, Tractor, Wrench, AlertTriangle, Package, CalendarDays, X, Printer } from "lucide-react";
 
 type Profile = { user_id: string; role: "admin" | "supervisor" | "storekeeper" | "manager" };
 type Site = { id: string; name: string; is_active: boolean };
@@ -18,6 +18,15 @@ type TimelineItem = {
 const norm = (v: any) => String(v ?? "").trim().toUpperCase();
 const display = (v: any) => v === null || v === undefined || v === "" ? "—" : String(v);
 const money = (v: any, currency = "AED") => v === null || v === undefined || v === "" ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + currency;
+
+function VehicleCategoryIcon({ type }: { type: string }) {
+  const value = norm(type);
+  if (value.includes("TRAILER")) return <Container size={17}/>;
+  if (value.includes("BUS")) return <BusFront size={17}/>;
+  if (value.includes("TRACTOR") || value.includes("EXCAVATOR") || value.includes("LOADER") || value.includes("EQUIPMENT")) return <Tractor size={17}/>;
+  if (value.includes("TRUCK") || value.includes("RECOVERY") || value.includes("CRANE")) return <Truck size={17}/>;
+  return <CarFront size={17}/>;
+}
 
 async function fetchAll(table: string): Promise<AnyRow[]> {
   if (!supabase) return [];
@@ -71,9 +80,26 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
 
   const vehicleKeys = useMemo(() => {
     const map = new Map<string, { ptc: string; type: string; name: string; plate: string; chassis: string; sites: Set<string>; asset: AnyRow | null }>();
+    // Historical imports sometimes contain only a numeric ID (123), while the asset master has TR-123.
+    // Resolve it only when exactly one asset has that numeric suffix, so different categories never merge.
+    const assetsBySuffix = new Map<string, string[]>();
+    assets.forEach(asset => {
+      const id = String(asset.ptc_id || "").trim();
+      const match = id.match(/^[A-Z]+-(\d+)$/i);
+      if (match) assetsBySuffix.set(match[1], [...(assetsBySuffix.get(match[1]) || []), id]);
+    });
+    const canonicalPtc = (value: any) => {
+      const raw = String(value ?? "").trim();
+      if (/^\d+$/.test(raw)) {
+        const matches = assetsBySuffix.get(raw) || [];
+        if (matches.length === 1) return matches[0];
+      }
+      return raw;
+    };
     const add = (row: AnyRow, ptcValue: any, typeValue: any, siteId: any, fallbackSite = "") => {
-      const key = norm(ptcValue); if (!key) return;
-      const current = map.get(key) || { ptc: String(ptcValue).trim(), type: "", name: "", plate: "", chassis: "", sites: new Set<string>(), asset: null };
+      const canonical = canonicalPtc(ptcValue);
+      const key = norm(canonical); if (!key) return;
+      const current = map.get(key) || { ptc: canonical, type: "", name: "", plate: "", chassis: "", sites: new Set<string>(), asset: null };
       if (!current.type && typeValue) current.type = String(typeValue);
       if (!current.name && row.asset_name) current.name = String(row.asset_name);
       if (!current.plate && row.registration_number) current.plate = String(row.registration_number);
@@ -198,7 +224,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         <div className="vehicleCardsDirectoryHead"><b>PTC ID Records</b><span>{filteredVehicles.length} PTC IDs</span></div>
         <div className="vehicleCardsSearch"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search PTC ID..."/></div>
         <select className="vehicleCardsSiteFilter" value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites</option>{sites.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select>
-        <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setHistoryType("all");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>PTC ID {v.ptc}</b><small>{v.name || v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not assigned in asset master"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
+        <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setHistoryType("all");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>{v.ptc}</b><small><span className="vehicleCategoryMiniIcon"><VehicleCategoryIcon type={v.type}/></span>{v.name || v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not assigned in asset master"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
       </aside>
       <div className="vehicleCardsDetail">
         {!selectedVehicle ? <div className="siteEmpty">{loading ? "Loading vehicle files..." : "Select a PTC ID to open its complete history file."}</div> : <>
@@ -214,6 +240,6 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         </>}
       </div>
     </div>
-    <div className="siteFootnote">All 353 PTC vehicle/equipment records are listed from PTC Assets. Work history combines Daily Maintenance entries with imported historical Breakdown Management records.</div>
+    <div className="siteFootnote">Vehicle files are grouped by the official fleet ID from PTC Assets. Numeric-only historical IDs are matched to a full fleet ID only when the match is unique.</div>
   </section>;
 }
