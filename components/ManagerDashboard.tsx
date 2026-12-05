@@ -8,7 +8,7 @@ import DateInput from "@/components/DateInput";
 import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck, ClipboardList, CircleCheck, FolderOpen, PackageSearch, Search, PackageCheck, Building2 } from "lucide-react";
 
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "storekeeper"; site_id: string | null };
-type Site = { id: string; name: string; code: string };
+type Site = { id: string; name: string; code: string; is_active?: boolean };
 type ReportData = {
   assets: any[]; vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
   maintenance: any[]; schedules: any[]; stores: any[]; tasks: any[]; breakdownStatusHistory: any[]; vehicleStatusHistory: any[]; storeHistory: any[];
@@ -109,7 +109,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const end = new Date(to + "T23:59:59.999").toISOString();
     const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
     const [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult, breakdownStatusHistoryResult, vehicleStatusHistoryResult, storeHistoryResult, taskResult] = await Promise.all([
-      fetchAllRows(supabase.from("sites").select("id,name,code").order("name")),
+      fetchAllRows(supabase.from("sites").select("id,name,code,is_active").order("name")),
       fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category").order("ptc_id"))),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
       fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
@@ -165,6 +165,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       .on("postgres_changes", { event: "*", schema: "public", table: "breakdown_jobs" }, () => {
         if (document.visibilityState === "visible") void load();
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "sites" }, () => {
+        if (document.visibilityState === "visible") void load();
+      })
       .subscribe();
     return () => {
       window.removeEventListener("focus", refreshWhenActive);
@@ -192,7 +195,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const isBreakdownCompleted = (row: any) => !!row.completed_at || /^(completed|done|closed)$/i.test(normalizedBreakdownStatus(row));
   const overallBreakdownCompleted = data.breakdowns.filter(isBreakdownCompleted).length;
   const overallBreakdownPending = data.breakdowns.length - overallBreakdownCompleted;
-  const breakdownDonutSites = sites.filter(site => siteId === "all" || site.id === siteId).map(site => {
+  const breakdownDonutSites = sites.filter(site => site.is_active !== false && (siteId === "all" || site.id === siteId)).map(site => {
     const rows = data.breakdowns.filter((row: any) => row.site_id === site.id || [site.name, site.code].some(value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "") === String(row.source_site || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "")));
     const completed = rows.filter(isBreakdownCompleted).length;
     return { name: site.name, total: rows.length, completed, pending: rows.length - completed };
