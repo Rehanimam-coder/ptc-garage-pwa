@@ -12,6 +12,7 @@ import AdminReportCreation from "@/components/AdminReportCreation";
 import VehicleCards from "@/components/VehicleCards";
 import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
+import ProfileAvatar from "@/components/ProfileAvatar";
 import ArabicTranslator from "@/components/ArabicTranslator";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History } from "lucide-react";
 
@@ -31,7 +32,7 @@ function formatPartsWaitDuration(startAt: string | null | undefined, receipts: a
   return completed ? duration : `Waiting · ${duration}`;
 }
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null; is_active: boolean };
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null; is_active: boolean; avatar_url?: string | null };
 type Counts = { inGarage: number; openOrders: number; receivedToday: number; users: number };
 type Site = { id: string; name: string; code: string; address: string | null; is_active: boolean; created_at?: string };
 type WorkDetail = { name: string; designation: string; work_done: string };
@@ -140,7 +141,7 @@ export default function Home() {
     if (!supabase) { setChecking(false); return; }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setProfile(null); setChecking(false); return; }
-    const { data, error } = await supabase.from("profiles").select("user_id,username,full_name,role,site_id,is_active").eq("user_id", user.id).single();
+    const { data, error } = await supabase.from("profiles").select("user_id,username,full_name,role,site_id,is_active,avatar_url").eq("user_id", user.id).single();
     if (error || !data || !data.is_active) {
       await supabase.auth.signOut();
       setProfile(null);
@@ -585,11 +586,11 @@ export default function Home() {
           </div>}
         </div>)}
       </nav>
-      <div className="sideBottom"><div className="userChip"><div className="avatar">{(profile.full_name||profile.username||"U").slice(0,1).toUpperCase()}</div><div><b>{profile.full_name}</b><small>{profile.role==="storekeeper"?"Store Keeper":profile.role==="admin"?"Administrator":"Supervisor"}</small></div></div><button className="logoutBtn" onClick={logout}><LogOut size={17}/> {tr("Sign out")}</button></div>
+      <div className="sideBottom"><div className="userChip"><ProfileAvatar path={profile.avatar_url} name={profile.full_name||profile.username} size={34} className="avatar"/><div><b>{profile.full_name}</b><small>{profile.role==="storekeeper"?"Store Keeper":profile.role==="admin"?"Administrator":profile.role==="manager"?"Manager":"Supervisor"}</small></div></div><button className="logoutBtn" onClick={logout}><LogOut size={17}/> {tr("Sign out")}</button></div>
     </aside>
-    <section className="mainArea"><header className="topbar"><div><span className="eyebrow dark">PTC MAINTENANCE</span><h2>{pageTitle}</h2></div><div className="topRight"><button type="button" className="languageToggle" onClick={()=>setLanguage(language==="en"?"ar":"en")} aria-label="Switch language">{language==="en"?"عربي":"EN"}</button><button type="button" className="mobileLogoutBtn" onClick={logout}><LogOut size={16}/><span>{tr("Sign out")}</span></button><span className="liveDot"/> <span>{tr("System online")}</span><div className="topAvatar">{greeting.slice(0,1).toUpperCase()}</div></div></header>
+    <section className="mainArea"><header className="topbar"><div><span className="eyebrow dark">PTC MAINTENANCE</span><h2>{pageTitle}</h2></div><div className="topRight"><button type="button" className="languageToggle" onClick={()=>setLanguage(language==="en"?"ar":"en")} aria-label="Switch language">{language==="en"?"عربي":"EN"}</button><button type="button" className="mobileLogoutBtn" onClick={logout}><LogOut size={16}/><span>{tr("Sign out")}</span></button><span className="liveDot"/> <span>{tr("System online")}</span><ProfileAvatar path={profile.avatar_url} name={profile.full_name} size={34} className="topAvatar"/></div></header>
       <div className="content">
-        {section==="overview"&&profile.role==="admin" ? <ManagerDashboard profile={profile}/> : ["overview","home","my-actions","my-profile"].includes(section) && <ReferencePages section={section} profile={profile!} sites={sites} onNavigate={setSection} language={language} onLanguageChange={setLanguage}/> }
+        {section==="overview"&&profile.role==="admin" ? <ManagerDashboard profile={profile}/> : ["overview","home","my-actions","my-profile"].includes(section) && <ReferencePages section={section} profile={profile!} sites={sites} onNavigate={setSection} language={language} onLanguageChange={setLanguage} onAvatarChange={(path)=>setProfile(current=>current?{...current,avatar_url:path}:current)}/> }
         {["parts-order","orders","new-requests","parts-purchasing"].includes(section)&&<section className="sitePage partsPage">
           <div className="siteIntro"><div><span className="eyebrow dark">PARTS MANAGEMENT</span><h1>{section==="parts-order"?"New Parts Request":section==="orders"?(profile.role==="storekeeper"?"Parts Order History":"Parts Order"):section==="new-requests"?"New Request":"Parts and purchasing"}</h1><p>{section==="parts-order"?"Create a new parts request with multiple part lines.":section==="orders"?(profile.role==="storekeeper"?"Review the complete parts order history.":"Each part is listed separately. Record every delivery against that part; partial quantities stay open and can be received again on later dates."):section==="new-requests"?"Register the official Request Number and Request Date for new orders received from Supervisors.":"Confirm registered orders as Purchased, then update supplier and invoice details. Completed purchasing records become read-only for Store Keeper."}</p></div><button className="refreshBtn" onClick={loadPartsOrders}><RefreshCw size={16}/> Refresh</button></div>
           {partsMessage&&<div className={partsMessage.toLowerCase().includes("successfully")?"siteSuccess":"siteError"}>{partsMessage}</div>}
