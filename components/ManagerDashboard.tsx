@@ -57,6 +57,7 @@ const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.na
 export default function ManagerDashboard({ profile, showExports = false }: { profile: Profile; showExports?: boolean }) {
   const [from, setFrom] = useState("2020-01-01");
   const [to, setTo] = useState(localToday);
+  const [toDateManuallyEdited, setToDateManuallyEdited] = useState(false);
   const [siteId, setSiteId] = useState("all");
   const [sites, setSites] = useState<Site[]>([]);
   const [data, setData] = useState<ReportData>(emptyData);
@@ -101,6 +102,13 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   }, [from, to, siteId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Keep the default To Date current each day while preserving any date the user selects manually.
+  useEffect(() => {
+    if (toDateManuallyEdited) return;
+    const timer = window.setInterval(() => setTo(localToday()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [toDateManuallyEdited]);
 
   const breakdownVisits = useMemo(() => data.vehicles.filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")), [data.vehicles]);
   const inGarage = data.openVehicles.length;
@@ -279,7 +287,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#075985", fontWeight: 800 }}><span style={{ display: "inline-flex", padding: 7, borderRadius: 9, background: "#dbeafe" }}><CalendarDays size={17}/></span> Dashboard Filters</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         <label><span style={label}>From Date</span><DateInput style={field} value={from} max={to} onChange={setFrom}/></label>
-        <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={setTo}/></label>
+        <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={value => { setTo(value); setToDateManuallyEdited(true); }}/></label>
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button></>}
