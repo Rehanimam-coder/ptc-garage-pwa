@@ -55,7 +55,7 @@ const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateSt
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
 export default function ManagerDashboard({ profile, showExports = false }: { profile: Profile; showExports?: boolean }) {
-  const [from, setFrom] = useState(localToday);
+  const [from, setFrom] = useState("2020-01-01");
   const [to, setTo] = useState(localToday);
   const [siteId, setSiteId] = useState("all");
   const [sites, setSites] = useState<Site[]>([]);
@@ -78,7 +78,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
       fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
-      fetchAllRows(applySite(supabase.from("breakdown_jobs").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }))),
+      fetchAllRows(applySite(supabase.from("breakdown_jobs").select("*").gte("reported_date", from).lte("reported_date", to).order("reported_date", { ascending: false }))),
       fetchAllRows(applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }))),
       fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
       fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
