@@ -248,7 +248,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   async function save(e:React.FormEvent){
     e.preventDefault(); if(section==="breakdowns"&&isPreview){setMessage("Preview is read-only. No live records have been changed.");return;} if(!supabase||!config)return;
-    const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? (siteId || editing?.site_id || sites.find(s=>String(s.name||"").trim().toLowerCase()===String(editing?.source_site||"").trim().toLowerCase())?.id || "") : (profile.site_id || editing?.site_id || "");
+    const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? (siteId || editing?.site_id || sites.find(s=>String(s.name||"").trim().toLowerCase()===String(form.source_site||editing?.source_site||"").trim().toLowerCase())?.id || "") : (profile.site_id || editing?.site_id || sites.find(s=>String(s.name||"").trim().toLowerCase()===String(form.source_site||editing?.source_site||"").trim().toLowerCase())?.id || "");
     // Existing records keep their saved site while editing; site is mandatory only for new records.
     const siteRequired = !editing && config.table !== "tasks_projects" && !(config.table === "ptc_assets" && isAdmin) && !(section==="breakdowns" && Boolean(form.source_site?.trim()));
     if(siteRequired && !actualSite){setMessage("Select a site to continue. If no site is available, contact your administrator.");return;}
@@ -266,8 +266,9 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
       if(uploadError){setMessage("Image upload failed: "+uploadError.message);setSaving(false);return;}
       payload.image_url=supabase.storage.from("ptc-asset-images").getPublicUrl(imagePath).data.publicUrl;
     }
-    payload.site_id=actualSite||null;
-    if(section==="breakdowns"&&!payload.source_site)payload.source_site=sites.find(s=>s.id===actualSite)?.name||null;
+    // Keep an existing site's foreign key when the edit form does not expose a site selector.
+    payload.site_id=actualSite || editing?.site_id || null;
+    if(section==="breakdowns"&&!payload.source_site)payload.source_site=sites.find(s=>s.id===payload.site_id)?.name||editing?.source_site||null;
     if(!editing)payload.created_by=profile.user_id;
     setSaving(true);setMessage("");
     const result=editing?await supabase.from(config.table).update(payload).eq("id",editing.id):await supabase.from(config.table).insert(payload).select("id").single();
@@ -319,6 +320,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         <form className="siteForm" onSubmit={save}>
           {(isAdmin||(profile.role==="storekeeper"&&config.table==="general_store_items"))&&<div className="siteFields"><label>{config.table==="ptc_assets"?"Site (optional — assign later)":"Site"}<select required={config.table!=="ptc_assets"} value={siteId} onChange={e=>setSiteId(e.target.value)}><option value="">{config.table==="ptc_assets"?"Unassigned":"Select site"}</option>{sites.filter(s=>s.is_active||s.id===siteId).map(s=><option key={s.id} value={s.id}>{s.name}{s.is_active?"":" (Inactive — existing record)"}</option>)}</select></label></div>}
           {section==="breakdowns"?<div className="breakdownReportForm">
+            {!isAdmin&&<div className="siteFields"><label>Site / Location<input value={siteName(profile.site_id||editing?.site_id||"")!=="—"?siteName(profile.site_id||editing?.site_id||""):String(form.source_site||editing?.source_site||"Site not assigned")} readOnly/></label></div>}
             <div className="breakdownModeTabs" role="tablist" aria-label="Breakdown form mode">
               <button type="button" className={breakdownMode==="easy"?"active":""} onClick={()=>setBreakdownMode("easy")}>Quick entry <small>Basic details</small></button>
               <button type="button" className={breakdownMode==="advanced"?"active":""} onClick={()=>setBreakdownMode("advanced")}>Detailed entry <small>Additional job details</small></button>
