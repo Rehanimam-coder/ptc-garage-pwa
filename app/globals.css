@@ -612,12 +612,12 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownIssue{margin:15px 0 13px;padding:12px 14px;border:1px solid #edf0f2;border-radius:9px;background:#fafcfd}
 .breakdownIssue>span{font-size:8px;font-weight:800;letter-spacing:1px;color:#83909c}
 .breakdownIssue p{margin:5px 0 0;color:#34465a;font-size:12px;line-height:1.55;white-space:pre-line}
-.breakdownProgress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:13px 0 15px}
-.breakdownProgressStep{position:relative;display:flex;align-items:center;gap:7px;min-width:0;color:#9aa5af}
+.breakdownProgress{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:13px 0 15px}
+.breakdownProgressStep{position:relative;display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;color:#9aa5af}
 .breakdownProgressStep:after{content:"";height:2px;flex:1;background:#e5eaee}
 .breakdownProgressStep:last-child:after{display:none}
 .breakdownProgressStep i{display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;border:1px solid #dce3e8;border-radius:50%;background:#fff;font-size:9px;font-style:normal;font-weight:800}
-.breakdownProgressStep span{font-size:9px;font-weight:700;white-space:nowrap}
+.breakdownProgressStep span{font-size:11px;font-weight:700;white-space:normal;overflow-wrap:anywhere}.breakdownProgressStep small{flex-basis:100%;padding-left:30px;font-size:10px;color:#7b8792}
 .breakdownProgressStep.reached{color:#18794e}
 .breakdownProgressStep.reached i{border-color:#8bc7a5;background:#edf8f1;color:#18794e}
 .breakdownProgressStep.reached:after{background:#a8d8bc}
