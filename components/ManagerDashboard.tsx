@@ -10,7 +10,7 @@ import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTria
 type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "storekeeper"; site_id: string | null };
 type Site = { id: string; name: string; code: string };
 type ReportData = {
-  vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
+  assets: any[]; vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
   maintenance: any[]; schedules: any[]; stores: any[];
 };
 const localToday = () => {
@@ -29,7 +29,7 @@ const fetchAllRows = async (query: any) => {
   }
   return { data: rows, error: null };
 };
-const emptyData: ReportData = { vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], stores: [] };
+const emptyData: ReportData = { assets: [], vehicles: [], openVehicles: [], orders: [], allOrders: [], receipts: [], breakdowns: [], maintenance: [], schedules: [], stores: [] };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 18, boxShadow: "0 4px 16px rgba(15,23,42,.035)" };
 const metricPalette = [
   { bg: "#eff6ff", border: "#bfdbfe", accent: "#2563eb", iconBg: "#dbeafe" },
@@ -73,8 +73,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const start = new Date(from + "T00:00:00").toISOString();
     const end = new Date(to + "T23:59:59.999").toISOString();
     const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
-    const [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult] = await Promise.all([
+    const [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult] = await Promise.all([
       fetchAllRows(supabase.from("sites").select("id,name,code").order("name")),
+      fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category").order("ptc_id"))),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
       fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
       fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
@@ -84,7 +85,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
       fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
     ]);
-    const results = [siteResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult];
+    const results = [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult];
     const failed = results.find((r: any) => r.error);
     if (failed) { setError("Some report data could not be loaded: " + failed.error.message); setLoading(false); return; }
     const allOrders = orderResult.data || [];
@@ -93,7 +94,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const receiptRows = (receiptResult.data || []).filter((r: any) => orderIds.has(r.order_id));
     setSites((siteResult.data || []) as Site[]);
     setData({
-      vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
+      assets: assetResult.data || [], vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
       breakdowns: breakdownResult.data || [], maintenance: historyResult.data || [],
       schedules: scheduleResult.data || [], stores: storeResult.data || []
     });
@@ -115,6 +116,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const released = data.vehicles.filter(v => v.status === "OUT").length;
   const openOrders = data.orders.filter(o => !["received", "completed", "cancelled", "closed"].includes(String(o.status || "").toLowerCase())).length;
   const totalCost = costSummary(data.orders);
+  const totalVehicles = new Set(data.assets.map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const uniquePtcIds = new Set([...data.vehicles, ...data.breakdowns, ...data.maintenance].map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase();
   const breakdownCards = [
@@ -260,7 +262,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const wb = XLSX.utils.book_new();
     const summary = [
       ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", formatDate(from), "Date To", formatDate(to)], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
-      ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs (across all records)", uniquePtcIds], ["Breakdown Visits", breakdownVisits.length], ["Breakdown Management Records", data.breakdowns.length], ["General Maintenance Jobs", data.maintenance.filter((r:any) => String(r.source_sheet || "").toLowerCase() === "daily maintenance").length],
+      ["Total Vehicles (distinct Asset Master PTC IDs)", totalVehicles], ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs in activity records", uniquePtcIds], ["Breakdowns (Breakdown Management records)", data.breakdowns.length], ["Breakdown Management Records", data.breakdowns.length], ["General Maintenance Jobs", data.maintenance.filter((r:any) => String(r.source_sheet || "").toLowerCase() === "daily maintenance").length],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
@@ -279,7 +281,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
     };
     const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Maintenance Manager</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
-      "<p>Total Vehicles: " + data.vehicles.length + " | Breakdowns: " + breakdownVisits.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
+      "<p>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
       exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</body></html>";
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
   }
@@ -294,8 +296,8 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const breakdownRecordRows = data.breakdowns.map(r => ({ "PTC ID": r.ptc_id || "—", "Site": r.source_site || siteName(sites,r.site_id), "Category": r.problem_category || "—", "Problem": r.complaint || "—", "Status": r.status || "—", "Priority": r.priority || "—", "Assigned To": r.assigned_to || "—", "Reported Date": r.reported_date ? formatDate(r.reported_date) : r.created_at ? formatDate(r.created_at) : "—", "Remarks": r.remarks || "—" }));
   const metricCards = [
     { key:"visits", label: "Vehicle Visits", value: data.vehicles.length, icon: CarFront, note: "Vehicle IN date in selected period", rows: visitRows },
-    { key:"ptc", label: "Unique PTC IDs", value: uniquePtcIds, icon: CarFront, note: "Distinct PTC IDs in selected visits", rows: uniqueVehicleRows },
-    { key:"breakdown-visits", label: "Breakdown Visits", value: breakdownVisits.length, icon: AlertTriangle, note: "Vehicle entries marked as breakdown", rows: breakdownVisitRows },
+    { key:"ptc", label: "Total Vehicles", value: totalVehicles, icon: CarFront, note: "Distinct PTC IDs in Asset Master", rows: data.assets.map((a:any) => ({ "PTC ID": a.ptc_id || "—", "Asset": a.asset_name || "—", "Type": a.asset_type || a.vehicle_category || "—", "Site": siteName(sites,a.site_id) })) },
+    { key:"breakdown-visits", label: "Breakdowns", value: data.breakdowns.length, icon: AlertTriangle, note: "Breakdown Management records in selected period", rows: breakdownRecordRows },
     { key:"garage", label: "Currently in Garage", value: inGarage, icon: Clock3, note: "Vehicles with IN status", rows: inGarageRows },
     { key:"released", label: "Vehicles Released", value: released, icon: Wrench, note: "Vehicles with OUT status", rows: releasedRows },
     { key:"orders", label: "Parts Requests", value: data.orders.length, icon: Package, note: openOrders + " pending / open", rows: partsRequestRows },
