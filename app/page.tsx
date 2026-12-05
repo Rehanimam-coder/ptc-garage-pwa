@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
@@ -51,9 +51,16 @@ export default function Home() {
   const [checking, setChecking] = useState(true);
   const [section, setSection] = useState("overview");
   const [language, setLanguage] = useState<"en" | "ar">("en");
+  const languageReady = useRef(false);
+  useEffect(() => {
+    const saved = window.localStorage.getItem("ptc-garage-language");
+    if (saved === "ar" || saved === "en") setLanguage(saved);
+    languageReady.current = true;
+  }, []);
   useEffect(() => {
     document.documentElement.lang = language === "ar" ? "ar" : "en-GB";
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+    if (languageReady.current) window.localStorage.setItem("ptc-garage-language", language);
   }, [language]);
   const tr = (value: string) => {
     if (language !== "ar") return value;
