@@ -931,3 +931,22 @@ html[dir="rtl"] .loginLanguage{justify-content:flex-start}
 .breakdownDonutCard strong{font-variant-numeric:tabular-nums}
 @media(hover:none){.breakdownDonutCard:hover{transform:none}.breakdownDonutCard:hover .breakdownDonutRing{transform:none}}
 @media(prefers-reduced-motion:reduce){.breakdownDonutCard,.breakdownDonutCard:before,.breakdownDonutRing{transition:none!important}}
+
+
+/* Arabic workspace direction and typography */
+html[dir="rtl"] body{direction:rtl;text-align:right;font-family:Tahoma,Arial,sans-serif}
+html[dir="rtl"] .appShell,html[dir="rtl"] .loginShell{direction:rtl;text-align:right}
+html[dir="rtl"] .appShell *{letter-spacing:normal}
+html[dir="rtl"] .appShell input,html[dir="rtl"] .appShell textarea,html[dir="rtl"] .appShell select{direction:rtl;text-align:right}
+html[dir="rtl"] .appShell input[type="email"],html[dir="rtl"] .appShell input[type="password"],html[dir="rtl"] .appShell input[type="number"],html[dir="rtl"] .appShell input[type="date"]{direction:ltr;text-align:left}
+html[dir="rtl"] .appShell table{direction:rtl}
+html[dir="rtl"] .appShell th,html[dir="rtl"] .appShell td{text-align:right}
+html[dir="rtl"] .appShell .sidebar,html[dir="rtl"] .appShell aside{ text-align:right}
+html[dir="rtl"] .appShell .topbar,html[dir="rtl"] .appShell .topRight{direction:rtl}
+html[dir="rtl"] .appShell .vehicleTimelineItem{direction:rtl}
+html[dir="rtl"] .appShell .vehicleFileStats article:before{left:auto;right:0}
+html[dir="rtl"] .appShell .vehicleFileCard.active{box-shadow:inset -3px 0 #198052,inset 0 0 transparent}
+html[dir="rtl"] .appShell .vehicleFileCard:hover{transform:translateX(-2px)}
+html[dir="rtl"] .appShell .breakdownDonutHeading:before{order:0}
+html[dir="rtl"] .appShell .languageToggle{direction:ltr}
+html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important}
