@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   themeColor: "#10243e",
   icons: {
     icon: [{ url: "/app-icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/app-icon.svg", type: "image/svg+xml" }]
+    apple: [{ url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" }]
   }
 };
 
