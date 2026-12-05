@@ -75,7 +75,15 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const waiting=count(r=>/waiting for parts/.test(normalized(r))&&!isCompleted(r));
   const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r))&&!isCompleted(r));
   const completed=count(isCompleted);
-  const visibleFiltered=(statusFilter!=="all"?filtered.filter(r=>recordView==="history"?isCompleted(r):!isCompleted(r)):filtered).filter(r=>recordView==="history"?isCompleted(r):!isCompleted(r));
+  const visibleFiltered=rows.filter(r=>{
+    const status=normalized(r).replace(/\s+/g," ").trim();
+    const selected=String(statusFilter||"all").toLowerCase().replace(/\s+/g," ").trim();
+    const matchesStatus=selected==="all"||(selected==="open"?!isCompleted(r):status===selected);
+    const haystack=[r.ptc_id,r.vehicle_type,r.source_site,r.complaint,r.remarks,r.problem_category,r.status].filter(Boolean).join(" ").toLowerCase();
+    const matchesSearch=!search.trim()||haystack.includes(search.trim().toLowerCase());
+    const matchesView=recordView==="history"?isCompleted(r):!isCompleted(r);
+    return matchesStatus&&matchesSearch&&matchesView;
+  });
 
   const issue=(r:any)=>{const raw=String(r.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]?.trim()||"";const details=raw.replace(/^Summary:\s*.*(?:\n|$)/m,"").replace(/^Fault type:\s*.*(?:\n|$)/m,"").trim();return [summary,details].filter(Boolean).join(" — ")||"No problem description recorded";};
   const label=(r:any)=>String(r.status||"Open");
