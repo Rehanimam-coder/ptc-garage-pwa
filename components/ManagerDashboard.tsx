@@ -227,9 +227,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     }
     const raw = String(row.repair_time || "").trim().toLowerCase();
     if (!raw) return null;
-    const day = raw.match(/(\d+(?:\.\d+)?)\\s*d(?:ay)?s?/);
-    const hour = raw.match(/(\d+(?:\.\d+)?)\\s*h(?:our)?s?/);
-    const minute = raw.match(/(\d+(?:\.\d+)?)\\s*m(?:in(?:ute)?)?s?/);
+    const day = raw.match(/(\d+(?:\.\d+)?)\s*d(?:ay)?s?/);
+    const hour = raw.match(/(\d+(?:\.\d+)?)\s*h(?:our)?s?/);
+    const minute = raw.match(/(\d+(?:\.\d+)?)\s*m(?:in(?:ute)?)?s?/);
     if (!day && !hour && !minute) return null;
     return Number(day?.[1] || 0) * 1440 + Number(hour?.[1] || 0) * 60 + Number(minute?.[1] || 0);
   };
@@ -243,7 +243,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const calculableDurations = data.breakdowns.map(repairDurationMinutes).filter((value): value is number => value !== null);
   const repairDurationRows = durationBands.map(band => {
     const records = calculableDurations.filter(value => value >= band.min && value < band.max).length;
-    return { "Duration band": band.label, "Records": records, "Share of " + calculableDurations.length + " calculable records": calculableDurations.length ? (records / calculableDurations.length * 100).toFixed(1) + "%" : "0.0%" };
+    return { "Duration band": band.label, "Records": records, ["Share of " + calculableDurations.length + " calculable records"]: calculableDurations.length ? (records / calculableDurations.length * 100).toFixed(1) + "%" : "0.0%" };
   });
   const breakdownDetailRows = allBreakdownVisits.map(v => ({ "Breakdown Date": v.in_at ? formatDateTime(v.in_at) : "—", "PTC ID": v.ptc_id || "—", "Vehicle": v.vehicle_type || "—", "Site": siteName(sites, v.site_id), "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—", "Status": v.status === "OUT" || v.out_at ? "Closed" : (v.vehicle_status || "Check in Progress"), "Closed Date": v.out_at ? formatDateTime(v.out_at) : "—", "Garage / Repair Time (IN to OUT)": durationBetween(v.in_at, v.out_at) }));
   const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
