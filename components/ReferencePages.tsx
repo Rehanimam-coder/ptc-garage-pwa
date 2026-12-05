@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
 import ProfileAvatar from "@/components/ProfileAvatar";
-import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge, Camera } from "lucide-react";
+import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge, Camera, Package, PackageCheck, Boxes, ClipboardList } from "lucide-react";
 
 type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"storekeeper"|"manager"; site_id:string|null; is_active:boolean; avatar_url?:string|null };
 type Site = { id:string; name:string; is_active:boolean };
@@ -25,6 +25,13 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
  const [pm,setPm]=useState<any[]>([]);
  const [tasks,setTasks]=useState<any[]>([]);
  const [visits,setVisits]=useState<any[]>([]);
+ const [maintenanceHistory,setMaintenanceHistory]=useState<any[]>([]);
+ const [assets,setAssets]=useState<any[]>([]);
+ const [partsOrders,setPartsOrders]=useState<any[]>([]);
+ const [partsReceipts,setPartsReceipts]=useState<any[]>([]);
+ const [storeItems,setStoreItems]=useState<any[]>([]);
+ const [storeHistory,setStoreHistory]=useState<any[]>([]);
+ const [loadError,setLoadError]=useState("");
  const [loading,setLoading]=useState(false);
  const [search,setSearch]=useState("");
  const [moduleFilter,setModuleFilter]=useState("all");
@@ -60,19 +67,42 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
  const canSeeVehicles=profile.role!=="storekeeper";
  async function load(){
   if(!supabase)return;
-  setLoading(true);
-  const requests:any[]=[
-   supabase.from("tasks_projects").select("id,title,description,assigned_to,due_date,priority,status,site_id,created_at,updated_at").order("due_date",{ascending:true}).limit(300)
-  ];
-  if(canSeeVehicles){
-   requests.push(supabase.from("preventive_maintenance").select("id,ptc_id,vehicle_type,maintenance_work,repeat_by,repeat_interval,last_done_value,current_value,expected_due_date,responsible_person,status,site_id,created_at,updated_at").order("expected_due_date",{ascending:true}).limit(300));
-   requests.push(supabase.from("breakdown_jobs").select("id,ptc_id,vehicle_type,complaint,priority,status,assigned_to,site_id,created_at,updated_at").order("created_at",{ascending:false}).limit(300));
-   requests.push(supabase.from("vehicle_visits").select("id,site_id,ptc_id,vehicle_type,complaint,status,in_at,out_at,purpose_of_visit").order("in_at",{ascending:false}).limit(500));
-  }
-  const result=await Promise.all(requests);
-  setTasks(result[0].error?[]:result[0].data||[]);
-  if(canSeeVehicles){setPm(result[1].error?[]:result[1].data||[]);setBreakdowns(result[2].error?[]:result[2].data||[]);setVisits(result[3].error?[]:result[3].data||[]);}
-  else {setPm([]);setBreakdowns([]);setVisits([]);}
+  setLoading(true);setLoadError("");
+  const fetchAll=async(query:any)=>{const rows:any[]=[];for(let offset=0;;offset+=1000){const result=await query.range(offset,offset+999);if(result.error)throw result.error;const page=result.data||[];rows.push(...page);if(page.length<1000)break;}return rows;};
+  try{
+   const jobs:any[]=[
+    fetchAll(supabase.from("tasks_projects").select("*").order("due_date",{ascending:true})),
+    fetchAll(supabase.from("parts_orders").select("*").order("created_at",{ascending:false})),
+    fetchAll(supabase.from("parts_receipts").select("*").order("received_at",{ascending:false}))
+   ];
+   if(canSeeVehicles)jobs.push(
+    fetchAll(supabase.from("preventive_maintenance").select("*").order("expected_due_date",{ascending:true})),
+    fetchAll(supabase.from("breakdown_jobs").select("*").order("reported_date",{ascending:false})),
+    fetchAll(supabase.from("vehicle_visits").select("*").order("in_at",{ascending:false})),
+    fetchAll(supabase.from("maintenance_history").select("*").order("maintenance_date",{ascending:false})),
+    fetchAll(supabase.from("ptc_assets").select("*").order("ptc_id"))
+   );
+   if(profile.role==="storekeeper")jobs.push(
+    fetchAll(supabase.from("general_store_items").select("*").order("item_name")),
+    fetchAll(supabase.from("general_store_item_history").select("*").order("changed_at",{ascending:false}))
+   );
+   const results=await Promise.all(jobs);
+   const [taskRows,orderRows,receiptRows]=results;
+   let pmRows:any[]=[],breakdownRows:any[]=[],visitRows:any[]=[],historyRows:any[]=[],assetRows:any[]=[],stockRows:any[]=[],stockHistoryRows:any[]=[];
+   let index=3;
+   if(canSeeVehicles){pmRows=results[index++];breakdownRows=results[index++];visitRows=results[index++];historyRows=results[index++];assetRows=results[index++];}
+   if(profile.role==="storekeeper"){stockRows=results[index++];stockHistoryRows=results[index++];}
+   const assignedSite=sites.find(s=>s.id===profile.site_id);
+   const siteMatch=(row:any)=>profile.role!=="supervisor"||!profile.site_id||row.site_id===profile.site_id||String(row.source_site||"").trim().toLowerCase()===String(assignedSite?.name||"").trim().toLowerCase();
+   setTasks((taskRows||[]).filter(siteMatch));
+   const visibleOrders=(orderRows||[]).filter(siteMatch);
+   setPartsOrders(visibleOrders);
+   const orderIds=new Set(visibleOrders.map((o:any)=>o.id));
+   setPartsReceipts((receiptRows||[]).filter((r:any)=>orderIds.has(r.order_id)));
+   setPm((pmRows||[]).filter(siteMatch));setBreakdowns((breakdownRows||[]).filter(siteMatch));setVisits((visitRows||[]).filter(siteMatch));
+   setMaintenanceHistory((historyRows||[]).filter(siteMatch));setAssets((assetRows||[]).filter(siteMatch));
+   setStoreItems(stockRows||[]);setStoreHistory(stockHistoryRows||[]);
+  }catch(error:any){setLoadError("Some dashboard data could not be loaded: "+(error?.message||"Unknown error"));}
   setLoading(false);
  }
  useEffect(()=>{void load();},[section,profile.user_id]);
@@ -112,16 +142,33 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
  </section>;
 
  if(section==="overview"||section==="home")return <section style={{padding:24,display:"grid",gap:18}}>
-  <div style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:20,flexWrap:"wrap"}}><div style={{display:"flex",gap:16,alignItems:"center"}}><span style={{background:"#effaf4",border:"1px solid #a7f3d0",borderRadius:16,padding:17,color:"#08683d"}}><Activity size={26}/></span><div><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>OPERATIONS OVERVIEW</small><h1 style={{...title,marginTop:4}}>Dashboard</h1><p style={muted}>A summary of current operational activity.</p></div></div><div style={{display:"flex",gap:8,alignItems:"end",flexWrap:"wrap"}}><label>From date<DateInput style={field} value={from} onChange={setFrom}/></label><label>To date<DateInput style={field} value={to} onChange={setTo}/></label><button style={greenButton} onClick={()=>void load()}>Apply dates</button><button style={button} onClick={()=>onNavigate("centralized-reports")}><FileBarChart2 size={16}/> Open reports</button></div></div>
-  <div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>MAINTENANCE · ALL REPORTED DATES</small><h2 style={{fontSize:20,margin:"5px 0 16px"}}>Maintenance Overview</h2><div style={grid}>
+  <div style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:20,flexWrap:"wrap"}}><div style={{display:"flex",gap:16,alignItems:"center"}}><span style={{background:"#effaf4",border:"1px solid #a7f3d0",borderRadius:16,padding:17,color:"#08683d"}}><Activity size={26}/></span><div><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>OPERATIONS OVERVIEW</small><h1 style={{...title,marginTop:4}}>Dashboard</h1><p style={muted}>Complete operational summary for records available to your role.</p></div></div><div style={{display:"flex",gap:8,alignItems:"end",flexWrap:"wrap"}}><label>From date<DateInput style={field} value={from} onChange={setFrom}/></label><label>To date<DateInput style={field} value={to} onChange={setTo}/></label><button style={greenButton} onClick={()=>void load()} disabled={loading}>{loading?"Refreshing…":"Refresh dashboard"}</button><button style={button} onClick={()=>onNavigate("centralized-reports")}><FileBarChart2 size={16}/> Open reports</button></div></div>
+  {loadError&&<div role="alert" style={{...panel,borderColor:"#fecaca",color:"#b42318"}}>{loadError}</div>}
+  <div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>LIVE DATABASE TOTALS</small><h2 style={{fontSize:20,margin:"5px 0 16px"}}>Operations Overview</h2><div style={grid}>
+   {canSeeVehicles&&metric("Fleet assets",assets.length,<Activity size={20}/>,"PTC IDs in Asset Master","ptc-assets")}
    {canSeeVehicles&&metric("Open breakdowns",activeBreakdowns.length,<Wrench size={20}/>,"Open and in-progress jobs","breakdowns")}
    {canSeeVehicles&&metric("Critical jobs",critical.length,<AlertTriangle size={20}/>,"High / urgent priority","breakdowns")}
-   {metric("Overdue jobs",overdueTasks.length+overduePm.length,<Clock3 size={20}/>,"Tasks and maintenance schedules","my-actions")}
-   {canSeeVehicles&&metric("Completed today",completedToday,<CheckCircle2 size={20}/>,"Completed breakdown jobs","breakdowns")}
-   {canSeeVehicles&&<div style={{...panel,background:"#f3fbf7",minHeight:150}}><div style={{...muted}}>Completion rate</div><div style={{fontSize:32,fontWeight:800}}>{completionRate}%</div><small style={muted}>{breakdowns.filter(x=>x.status==="Completed").length} of {breakdowns.length} breakdowns completed.</small></div>}
+   {canSeeVehicles&&metric("Daily maintenance",maintenanceHistory.filter(v=>(!from||String(v.maintenance_date||"").slice(0,10)>=from)&&(!to||String(v.maintenance_date||"").slice(0,10)<=to)).length,<CheckCircle2 size={20}/>,"Daily Maintenance entries in selected dates","maintenance-history")}
+   {canSeeVehicles&&metric("Vehicle visits",visibleVisits.length,<Gauge size={20}/>,"Vehicle IN/OUT activity in selected dates","vehicle-in")}
+   {canSeeVehicles&&metric("Currently in garage",visits.filter(v=>v.status==="IN").length,<Clock3 size={20}/>,"Vehicles with active IN status","vehicle-in")}
+   {canSeeVehicles&&metric("Overdue preventive maintenance",overduePm.length,<CalendarDays size={20}/>,"Active PM schedules past due date","maintenance")}
+   {metric("Overdue tasks",overdueTasks.length,<Clock3 size={20}/>,"Tasks past due date","my-actions")}
+   {metric("Parts requests",partsOrders.length,<Package size={20}/>,"All request lines available to your role","orders")}
+   {metric("Pending parts requests",partsOrders.filter(o=>!["received","completed","cancelled","closed"].includes(String(o.status||"").toLowerCase())).length,<PackageCheck size={20}/>,"Not fully received / closed","orders")}
+   {profile.role==="storekeeper"&&metric("New requests to register",partsOrders.filter(o=>!o.request_number||!o.request_date).length,<ClipboardList size={20}/>,"Waiting for Request Number and Date","new-requests")}
+   {profile.role==="storekeeper"&&metric("Purchasing updates pending",partsOrders.filter(o=>!!o.request_number&&!!o.request_date&&!o.invoice_number).length,<Package size={20}/>,"Registered requests awaiting invoice details","parts-purchasing")}
+   {profile.role==="storekeeper"&&metric("Awaiting physical receipt",partsOrders.filter(o=>["purchased","partially_received"].includes(String(o.status||"").toLowerCase())).length,<PackageCheck size={20}/>,"Purchased / partially received orders","orders")}
+   {profile.role==="storekeeper"&&metric("Parts receipt entries",partsReceipts.length,<CheckCircle2 size={20}/>,"Recorded receipt transactions","receipts")}
+   {profile.role==="storekeeper"&&metric("General Store items",storeItems.length,<Boxes size={20}/>,"Current stock records","general-stores")}
+   {profile.role==="storekeeper"&&metric("Low stock items",storeItems.filter(i=>Number(i.quantity_on_hand||0)<=Number(i.reorder_level||0)).length,<AlertTriangle size={20}/>,"At or below reorder level","general-stores")}
+   {canSeeVehicles&&<div style={{...panel,background:"#f3fbf7",minHeight:150}}><div style={{...muted}}>Breakdown completion rate</div><div style={{fontSize:32,fontWeight:800}}>{completionRate}%</div><small style={muted}>{breakdowns.filter(x=>x.status==="Completed").length} of {breakdowns.length} loaded breakdown records completed.</small></div>}
   </div></div>
-  <div style={{...panel,background:"#fffcf2",borderColor:"#f8df83",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><b>Needs attention</b><p style={muted}>Only active records available to your role are shown here.</p></div><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button style={button} onClick={()=>onNavigate("maintenance")}><CalendarDays size={16}/> Overdue preventive maintenance <b>{overduePm.length}</b></button><button style={button} onClick={()=>onNavigate("my-actions")}><Clock3 size={16}/> Overdue tasks <b>{overdueTasks.length}</b></button></div></div>
-  <div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>MAINTENANCE · FILTERED DATES</small><h2 style={{fontSize:20,margin:"5px 0 14px"}}>Maintenance Activity</h2><p style={muted}>{visibleVisits.length} vehicle visit records in selected date range. Results include only records available to your role and assigned sites.</p><div style={grid}>{visibleVisits.slice(0,12).map(v=><article key={v.id} style={{border:"1px solid #e5eaf0",borderRadius:12,padding:14}}><b>{v.ptc_id||"Vehicle"} · {v.vehicle_type}</b><p style={muted}>{v.complaint}</p><small style={muted}>{siteName(v.site_id)} · {formatDate(v.in_at)} · {v.status}</small></article>)}</div></div>
+  <div style={{...panel,background:"#fffcf2",borderColor:"#f8df83",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><b>Needs attention</b><p style={muted}>Open work and overdue records are shown below.</p></div><div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{canSeeVehicles&&<button style={button} onClick={()=>onNavigate("maintenance")}><CalendarDays size={16}/> Overdue preventive maintenance <b>{overduePm.length}</b></button>}<button style={button} onClick={()=>onNavigate("my-actions")}><Clock3 size={16}/> Overdue tasks <b>{overdueTasks.length}</b></button>{profile.role==="storekeeper"&&<button style={button} onClick={()=>onNavigate("new-requests")}>New parts requests <b>{partsOrders.filter(o=>!o.request_number||!o.request_date).length}</b></button>}</div></div>
+  {canSeeVehicles&&<div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>BREAKDOWN MANAGEMENT</small><h2 style={{fontSize:20,margin:"5px 0 14px"}}>Recent Breakdown Records ({breakdowns.length} total)</h2>{breakdowns.length?breakdowns.slice(0,25).map(b=><article key={b.id} style={{padding:"11px 0",borderBottom:"1px solid #edf1f5"}}><b>{b.ptc_id||"No PTC ID"} · {b.vehicle_type||"Vehicle"}</b><p style={muted}>{b.complaint||"No complaint recorded"}</p><small style={muted}>{b.source_site||siteName(b.site_id)} · {b.reported_date?formatDate(b.reported_date):"—"} · {b.status||"—"} · {b.priority||"—"}</small></article>):<p style={muted}>No breakdown records found.</p>}</div>}
+  {canSeeVehicles&&<div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>DAILY MAINTENANCE</small><h2 style={{fontSize:20,margin:"5px 0 14px"}}>Maintenance History ({maintenanceHistory.length} total)</h2>{maintenanceHistory.length?maintenanceHistory.filter(m=>(!from||String(m.maintenance_date||"").slice(0,10)>=from)&&(!to||String(m.maintenance_date||"").slice(0,10)<=to)).slice(0,30).map(m=><article key={m.id} style={{padding:"11px 0",borderBottom:"1px solid #edf1f5"}}><b>{m.ptc_id||"No PTC ID"} · {m.vehicle_type||m.vehicle_number||"Vehicle"}</b><p style={muted}>{m.work_spare_parts||m.work_description||"Work details not recorded"}</p><small style={muted}>{m.source_site||siteName(m.site_id)} · {m.maintenance_date?formatDate(m.maintenance_date):"—"} · {m.mechanic_name||"Mechanic not recorded"}</small></article>):<p style={muted}>No Daily Maintenance rows in the selected date range.</p>}</div>}
+  {canSeeVehicles&&<div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>VEHICLE ACTIVITY</small><h2 style={{fontSize:20,margin:"5px 0 14px"}}>Vehicle IN / OUT Activity ({visits.length} total)</h2>{visibleVisits.length?visibleVisits.slice(0,20).map(v=><article key={v.id} style={{padding:"11px 0",borderBottom:"1px solid #edf1f5"}}><b>{v.ptc_id||"Vehicle"} · {v.vehicle_type}</b><p style={muted}>{v.complaint}</p><small style={muted}>{siteName(v.site_id)} · {v.in_at?formatDate(v.in_at):"—"} · {v.status}</small></article>):<p style={muted}>No vehicle visit records in selected date range.</p>}</div>}
+  {profile.role==="storekeeper"&&<div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>PARTS & PURCHASING</small><h2 style={{fontSize:20,margin:"5px 0 14px"}}>Parts Requests & Receipt Status ({partsOrders.length} total)</h2>{partsOrders.length?partsOrders.slice(0,40).map(o=><article key={o.id} style={{padding:"11px 0",borderBottom:"1px solid #edf1f5"}}><b>{o.part_name} · {o.vehicle_ptc_id||"General request"}</b><p style={muted}>{o.quantity} {o.unit} · {o.status||"New"} · {siteName(o.site_id)}</p><small style={muted}>Request: {o.request_number||"Not registered"} · Supplier: {o.supplier_company_name||"Pending"} · Invoice: {o.invoice_number||"Pending"} · Receipts: {partsReceipts.filter(r=>r.order_id===o.id).length}</small></article>):<p style={muted}>No parts request records are available.</p>}</div>}
+  {profile.role==="storekeeper"&&<div style={panel}><small style={{letterSpacing:2,color:"#087a46",fontWeight:800}}>GENERAL STORES</small><h2 style={{fontSize:20,margin:"5px 0 14px"}}>Stock Snapshot & Change History</h2>{storeItems.length?storeItems.slice(0,40).map(item=><article key={item.id} style={{padding:"11px 0",borderBottom:"1px solid #edf1f5"}}><b>{item.item_name} · {item.item_code||"No item code"}</b><p style={muted}>On hand: {item.quantity_on_hand} {item.unit} · Reorder level: {item.reorder_level??"—"} · {siteName(item.site_id)}</p></article>):<p style={muted}>No General Stores stock records are available.</p>}<p style={muted}>Stock change history: {storeHistory.length} entries.</p></div>}
  </section>;
 
  if(section==="my-profile")return <section style={{padding:24,display:"grid",gap:16}}>
