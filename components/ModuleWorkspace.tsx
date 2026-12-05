@@ -95,7 +95,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const statusOptions=["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"];
   const summaryCards=[
     {key:"total",label:"TOTAL RECORDS",icon:ClipboardList,rows:rows},
-    {key:"breakdowns",label:"BREAKDOWNS",icon:Wrench,rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown"))},
+    {key:"breakdowns",label:"ACTIVE BREAKDOWNS",icon:Wrench,rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown")&&!/completed|done/.test(normalized(r)))},
     {key:"completed",label:"COMPLETED",icon:CheckCircle2,rows:rows.filter(r=>/completed|done/.test(normalized(r)))},
     {key:"open",label:"OPEN CASES",icon:AlertCircle,rows:rows.filter(r=>!/completed|done/.test(normalized(r)))},
     {key:"waiting",label:"WAITING FOR PARTS",icon:Package,rows:rows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
