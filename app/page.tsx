@@ -496,7 +496,7 @@ export default function Home() {
 
   const storekeeperSections = new Set(["orders","new-requests","receipts","general-stores","parts-purchasing","notifications","my-profile","help-guide"]);
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
-  const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","ptc-assets","parts-order","orders","receipts","general-stores","help-guide"]);
+  const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","help-guide"]);
   const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "storekeeper" ? storekeeperSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
     if (profile && !sectionAllowed) setSection(profile.role === "storekeeper" ? "orders" : profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : "overview");
