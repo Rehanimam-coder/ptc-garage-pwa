@@ -81,7 +81,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
       fetchAllRows(applySite(supabase.from("breakdown_jobs").select("*").gte("reported_date", from).lte("reported_date", to).order("reported_date", { ascending: false }))),
-      fetchAllRows(applySite(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false }))),
+      fetchAllRows(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false })),
       fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
       fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
     ]);
@@ -92,10 +92,15 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const orderRows = allOrders.filter((o: any) => (o.created_at >= start && o.created_at <= end) || (o.invoice_date >= from && o.invoice_date <= to));
     const orderIds = new Set(allOrders.map((r: any) => r.id));
     const receiptRows = (receiptResult.data || []).filter((r: any) => orderIds.has(r.order_id));
-    setSites((siteResult.data || []) as Site[]);
+    const availableSites = (siteResult.data || []) as Site[];
+    const selectedSite = availableSites.find((site: any) => site.id === siteId);
+    const normalizedSite = (value: unknown) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    // Historical rows may have a text Site value but no site_id. Match either field so old and new saved records appear in the same report.
+    const maintenanceRows = (historyResult.data || []).filter((row: any) => siteId === "all" || row.site_id === siteId || (!!selectedSite && [selectedSite.name, selectedSite.code].some((value: any) => normalizedSite(value) === normalizedSite(row.source_site))));
+    setSites(availableSites);
     setData({
       assets: assetResult.data || [], vehicles: vehicleResult.data || [], openVehicles: openVehicleResult.data || [], orders: orderRows, allOrders, receipts: receiptRows,
-      breakdowns: breakdownResult.data || [], maintenance: historyResult.data || [],
+      breakdowns: breakdownResult.data || [], maintenance: maintenanceRows,
       schedules: scheduleResult.data || [], stores: storeResult.data || []
     });
     setUpdatedAt(formatDateTime(new Date().toISOString()));
@@ -254,7 +259,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
-    ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Maintenance History", historyRows],
+    ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows], ["Daily Maintenance", historyRows],
     ["General Stores", storeRows], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
@@ -262,7 +267,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const wb = XLSX.utils.book_new();
     const summary = [
       ["PTC GARAGE - MAINTENANCE MANAGER REPORT"], ["Date From", formatDate(from), "Date To", formatDate(to)], ["Site", siteId === "all" ? "All Sites" : siteName(sites, siteId)],
-      ["Total Vehicles (distinct Asset Master PTC IDs)", totalVehicles], ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs in activity records", uniquePtcIds], ["Breakdowns (Breakdown Management records)", data.breakdowns.length], ["Breakdown Management Records", data.breakdowns.length], ["General Maintenance Jobs", data.maintenance.filter((r:any) => String(r.source_sheet || "").toLowerCase() === "daily maintenance").length],
+      ["Total Vehicles (distinct Asset Master PTC IDs)", totalVehicles], ["Total Vehicle Visits", data.vehicles.length], ["Unique PTC IDs in activity records", uniquePtcIds], ["Breakdowns (Breakdown Management records)", data.breakdowns.length], ["Breakdown Management Records", data.breakdowns.length], ["Daily Maintenance Work Entries", data.maintenance.length], ["Unique PTC IDs in Daily Maintenance", new Set(data.maintenance.map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size],
       ["Currently in Garage", inGarage], ["Vehicles Released", released], ["Parts Requests", data.orders.length],
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
@@ -398,7 +403,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     {!showExports && sectionTable("Overdue Preventive Maintenance", overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": formatDate(m.expected_due_date), "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) })), "No overdue preventive maintenance.")}
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
-    {sectionTable("Mechanic & Maintenance History", historyRows, "No maintenance history found for this period.")}
+    {sectionTable("Daily Maintenance Records", historyRows, "No daily maintenance records found for this period.")}
     {!showExports && sectionTable("Preventive Maintenance", scheduleRows, "No preventive maintenance records found for this period.")}
     {sectionTable("Site-wise Performance", sitesSummary, "No site data found.")}
     {sectionTable("General Stores Snapshot", storeRows, "No general store updates found in this period.")}
