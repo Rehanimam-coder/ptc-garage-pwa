@@ -115,7 +115,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
       fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
       fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
-      fetchAllRows(supabase.from("breakdown_jobs").select("*").gte("reported_date", from).lte("reported_date", to).order("reported_date", { ascending: false })),
+      fetchAllRows(supabase.from("breakdown_jobs").select("*").or(`and(reported_date.gte.${from},reported_date.lte.${to}),reported_date.is.null`).order("reported_date", { ascending: false })),
       fetchAllRows(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false })),
       fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
       fetchAllRows(applySite(supabase.from("general_store_items").select("*").gte("updated_at", start).lte("updated_at", end).order("updated_at", { ascending: false })))
