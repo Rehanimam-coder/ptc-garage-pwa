@@ -193,25 +193,33 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   });
   const allBreakdownVisits = [...new Map([...data.vehicles, ...data.openVehicles].filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).map(v => [v.id, v])).values()];
   // Daily Breakdown Summary must use the Breakdown Management register, not vehicle visit / Daily Maintenance rows.
-  const breakdownDailyRows = Array.from(data.breakdowns.reduce((byDate: Map<string, any[]>, row: any) => {
+  // Keep the original Daily Breakdown Summary columns; populate them from Breakdown Management records.
+  const breakdownsByReportedDate = data.breakdowns.reduce((byDate: Map<string, any[]>, row: any) => {
     const key = String(row.reported_date || row.created_at || "").slice(0, 10);
     if (!key) return byDate;
-    const rows = byDate.get(key) || []; rows.push(row); byDate.set(key, rows); return byDate;
-  }, new Map<string, any[]>()).entries())
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([key, rows]) => {
-      const isClosed = (row: any) => /^(completed|done|closed)$/i.test(String(row.status || "").trim());
-      const closedRows = rows.filter(isClosed);
-      const openRows = rows.filter((row: any) => !isClosed(row));
-      return {
-        "Breakdown Date": formatDate(key),
-        "Total Breakdowns": rows.length,
-        "Closed": closedRows.length,
-        "Open": openRows.length,
-        "Open Status / PTC ID": openRows.map((row: any) => [row.ptc_id || "No PTC ID", row.status || "Open"].join(" — ")).join(" | ") || "—",
-        "Sites": [...new Set(rows.map((row: any) => row.source_site || siteName(sites, row.site_id)))].filter((value: string) => value && value !== "—").join(", ") || "—"
-      };
-    });
+    const rows = byDate.get(key) || [];
+    rows.push(row);
+    byDate.set(key, rows);
+    return byDate;
+  }, new Map<string, any[]>());
+  const breakdownDailyRows = Array.from({ length: Math.max(0, Math.round((new Date(to + "T00:00:00").getTime() - new Date(from + "T00:00:00").getTime()) / 86400000) + 1) }, (_, i) => {
+    const date = new Date(from + "T00:00:00");
+    date.setDate(date.getDate() + i);
+    const key = date.toLocaleDateString("en-CA");
+    const opened = breakdownsByReportedDate.get(key) || [];
+    const isClosed = (row: any) => !!row.completed_at || /^(completed|done|closed)$/i.test(String(row.status || "").trim());
+    const closed = opened.filter(isClosed);
+    const open = opened.filter((row: any) => !isClosed(row));
+    return {
+      "Breakdown Date": formatDate(key),
+      "Total Breakdowns": opened.length,
+      "Closed": closed.length,
+      "Open": open.length,
+      "Sites": [...new Set(opened.map((row: any) => row.source_site || siteName(sites, row.site_id)))].filter((value: string) => value && value !== "—").join(", ") || "—",
+      "Open Breakdown Reasons": open.map((row: any) => [row.ptc_id, row.complaint || row.remarks || row.problem_category || "Reason not recorded"].filter(Boolean).join(": ")).join(" | ") || "—",
+      "Garage / Repair Time (IN to OUT)": opened.map((row: any) => (row.ptc_id || "Vehicle") + ": " + (row.repair_time || durationBetween(row.started_at, row.completed_at))).join(" | ") || "—"
+    };
+  });
   const breakdownDetailRows = allBreakdownVisits.map(v => ({ "Breakdown Date": v.in_at ? formatDateTime(v.in_at) : "—", "PTC ID": v.ptc_id || "—", "Vehicle": v.vehicle_type || "—", "Site": siteName(sites, v.site_id), "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—", "Status": v.status === "OUT" || v.out_at ? "Closed" : (v.vehicle_status || "Check in Progress"), "Closed Date": v.out_at ? formatDateTime(v.out_at) : "—", "Garage / Repair Time (IN to OUT)": durationBetween(v.in_at, v.out_at) }));
   const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
