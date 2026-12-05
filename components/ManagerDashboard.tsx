@@ -227,9 +227,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     }
     const raw = String(row.repair_time || "").trim().toLowerCase();
     if (!raw) return null;
-    const day = raw.match(/(\\d+(?:\\.\\d+)?)\\s*d(?:ay)?s?/);
-    const hour = raw.match(/(\\d+(?:\\.\\d+)?)\\s*h(?:our)?s?/);
-    const minute = raw.match(/(\\d+(?:\\.\\d+)?)\\s*m(?:in(?:ute)?)?s?/);
+    const day = raw.match(/(\d+(?:\.\d+)?)\\s*d(?:ay)?s?/);
+    const hour = raw.match(/(\d+(?:\.\d+)?)\\s*h(?:our)?s?/);
+    const minute = raw.match(/(\d+(?:\.\d+)?)\\s*m(?:in(?:ute)?)?s?/);
     if (!day && !hour && !minute) return null;
     return Number(day?.[1] || 0) * 1440 + Number(hour?.[1] || 0) * 60 + Number(minute?.[1] || 0);
   };
