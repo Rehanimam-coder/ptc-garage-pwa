@@ -200,7 +200,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     let loadError:any = null;
     while (true) {
       let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
-      if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects") q = q.eq("site_id",siteId);
+      if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects" && config.table !== "breakdown_jobs") q = q.eq("site_id",siteId);
       const {data,error} = await q;
       if (error) { loadError = error; break; }
       allData = allData.concat(data || []);
