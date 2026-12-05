@@ -157,11 +157,13 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         source: "Daily Maintenance"
       } as TimelineItem;
     });
-    const legacyBreakdownItems = breakdownHistory.filter(r => matchesPtc(r.ptc_id)).map(r => ({
+    const legacyBreakdownItems = breakdownHistory.filter(r => matchesPtc(r.ptc_id)).map(r => {
+      const cleanComplaint = String(r.complaint || "").replace(/^Summary:\s*/m, "").replace(/^Fault type:\s*/m, "").trim();
+      return {
       id: "breakdown-" + r.id,
       date: r.reported_date || r.entry_time_text || r.created_at || "",
       category: "Breakdown Repair",
-      title: r.complaint || "Breakdown reported",
+      title: cleanComplaint || "Breakdown reported",
       description: [
         r.entry_time_text ? "Entry time: " + formatDateTime(r.entry_time_text) : "",
         r.completed_time_text ? "Completed time: " + formatDateTime(r.completed_time_text) : "",
@@ -176,7 +178,8 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
       reference: r.vehicle_visit_id || r.source_vehicle_visit_id || "",
       supplier: "",
       source: r.source_file || "Breakdown Management"
-    } as TimelineItem));
+    } as TimelineItem;
+    });
     return [...dailyItems, ...legacyBreakdownItems].sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
   }, [selected, maintenance, breakdownHistory, sites, assets]);
 
