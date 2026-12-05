@@ -76,7 +76,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   const completed=count(r=>/completed|done/.test(normalized(r)));
   const visibleFiltered=statusFilter!=="all"?filtered:filtered.filter(r=>recordView==="history"?/completed|done/.test(normalized(r)):/completed|done/.test(normalized(r))===false);
 
-  const issue=(r:any)=>String(r.complaint||"").replace(/^Summary:\\s*.*(?:\\n|$)/m,"").replace(/^Fault type:\\s*.*(?:\\n|$)/m,"").trim()||"No problem description recorded";
+  const issue=(r:any)=>{const raw=String(r.complaint||"");const summary=raw.match(/^Summary:\s*(.*)$/m)?.[1]?.trim()||"";const details=raw.replace(/^Summary:\s*.*(?:\n|$)/m,"").replace(/^Fault type:\s*.*(?:\n|$)/m,"").trim();return [summary,details].filter(Boolean).join(" — ")||"No problem description recorded";};
   const label=(r:any)=>String(r.status||"Open");
   const statusTone=(value:string)=>{
     const v=String(value||"").toLowerCase();
