@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
-import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge } from "lucide-react";
+import ProfileAvatar from "@/components/ProfileAvatar";
+import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge, Camera } from "lucide-react";
 
-type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"storekeeper"|"manager"; site_id:string|null; is_active:boolean };
+type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"storekeeper"|"manager"; site_id:string|null; is_active:boolean; avatar_url?:string|null };
 type Site = { id:string; name:string; is_active:boolean };
-type Props = { section:string; profile:Profile; sites:Site[]; onNavigate:(section:string)=>void; language:"en"|"ar"; onLanguageChange:(language:"en"|"ar")=>void };
+type Props = { section:string; profile:Profile; sites:Site[]; onNavigate:(section:string)=>void; language:"en"|"ar"; onLanguageChange:(language:"en"|"ar")=>void; onAvatarChange:(path:string)=>void };
 
 const panel:React.CSSProperties={background:"#fff",border:"1px solid #e1e8f0",borderRadius:18,padding:22,boxShadow:"0 5px 18px rgba(18,38,63,.035)"};
 const label:React.CSSProperties={fontSize:12,color:"#64748b",display:"block",marginBottom:6};
@@ -19,7 +20,7 @@ const grid:React.CSSProperties={display:"grid",gridTemplateColumns:"repeat(auto-
 const title:React.CSSProperties={fontSize:28,fontWeight:800,color:"#101828",margin:"0 0 6px"};
 const muted:React.CSSProperties={color:"#64748b",fontSize:14};
 
-export default function ReferencePages({section,profile,sites,onNavigate,language,onLanguageChange}:Props){
+export default function ReferencePages({section,profile,sites,onNavigate,language,onLanguageChange,onAvatarChange}:Props){
  const [breakdowns,setBreakdowns]=useState<any[]>([]);
  const [pm,setPm]=useState<any[]>([]);
  const [tasks,setTasks]=useState<any[]>([]);
@@ -36,6 +37,24 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
  const [notice,setNotice]=useState("");
  const [saving,setSaving]=useState(false);
  const [preferences,setPreferences]=useState({compact:false,notifications:true});
+ const [avatarPath,setAvatarPath]=useState(profile.avatar_url||"");
+ const [avatarUploading,setAvatarUploading]=useState(false);
+ const [avatarNotice,setAvatarNotice]=useState("");
+ useEffect(()=>{setAvatarPath(profile.avatar_url||"");},[profile.avatar_url]);
+ async function uploadProfilePhoto(event:React.ChangeEvent<HTMLInputElement>){
+  const file=event.target.files?.[0]; event.target.value=""; if(!file)return;
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){setAvatarNotice("Choose a JPG, PNG or WebP image.");return;}
+  if(file.size>2*1024*1024){setAvatarNotice("Photo must be 2 MB or smaller.");return;}
+  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+  const path=profile.user_id+"/avatar."+ext;
+  setAvatarUploading(true);setAvatarNotice("");
+  const {error:uploadError}=await supabase!.storage.from("avatars").upload(path,file,{upsert:true,contentType:file.type,cacheControl:"3600"});
+  if(uploadError){setAvatarNotice("Photo upload failed: "+uploadError.message);setAvatarUploading(false);return;}
+  const {error:updateError}=await supabase!.from("profiles").update({avatar_url:path,updated_at:new Date().toISOString()}).eq("user_id",profile.user_id);
+  if(updateError){setAvatarNotice("Photo uploaded but profile could not be updated: "+updateError.message);}
+  else{setAvatarPath(path);onAvatarChange(path);setAvatarNotice("Profile photo updated successfully.");}
+  setAvatarUploading(false);
+ }
 
  const siteName=(id:string|null)=>sites.find(s=>s.id===id)?.name||"—";
  const canSeeVehicles=profile.role!=="storekeeper";
@@ -107,7 +126,7 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
 
  if(section==="my-profile")return <section style={{padding:24,display:"grid",gap:16}}>
   <div style={{display:"flex",gap:26,borderBottom:"1px solid #dbe3eb",padding:"0 10px"}}>{["profile","preferences","security"].map(t=><button key={t} onClick={()=>setTab(t)} style={{...button,border:0,borderRadius:0,borderBottom:tab===t?"3px solid #087a46":"3px solid transparent",color:tab===t?"#087a46":"#334155"}}>{t==="profile"?"Profile":t==="preferences"?"Preferences":"Security"}</button>)}</div>
-  {tab==="profile"&&<><div style={panel}><div style={{display:"flex",gap:18,alignItems:"center"}}><div style={{width:92,height:92,borderRadius:"50%",background:"#e9f5ee",display:"grid",placeItems:"center",fontSize:34,fontWeight:800,color:"#08683d"}}>{(profile.full_name||profile.username||"U").slice(0,1).toUpperCase()}</div><div><h2 style={{fontSize:22,margin:0}}>{profile.full_name}</h2><p style={{margin:"4px 0",color:"#64748b"}}>@{profile.username||"user"}</p><small style={muted}>Profile photo upload will be enabled after confirming the project's private storage bucket; no public bucket is assumed.</small></div></div></div><div style={{...panel,...grid}}><div><small style={label}>Full name</small><b>{profile.full_name}</b></div><div><small style={label}>Email address</small><b>Managed securely by sign-in account</b></div><div><small style={label}>Role</small><b>{profile.role==="admin"?"Super Admin":profile.role==="supervisor"?"Supervisor":"Store Keeper"}</b></div><div><small style={label}>Assigned sites</small><b>{profile.role==="admin"?"All sites":siteName(profile.site_id)}</b></div><div><small style={label}>Primary department</small><b>Not assigned</b></div></div></>}
+  {tab==="profile"&&<><div style={panel}><div style={{display:"flex",gap:18,alignItems:"center",flexWrap:"wrap"}}><ProfileAvatar path={avatarPath} name={profile.full_name} size={92}/><div><h2 style={{fontSize:22,margin:0}}>{profile.full_name}</h2><p style={{margin:"4px 0 12px",color:"#64748b"}}>@{profile.username||"user"}</p><label style={{...greenButton,display:"inline-flex",alignItems:"center",gap:8,cursor:avatarUploading?"wait":"pointer",opacity:avatarUploading?0.6:1}}><Camera size={16}/>{avatarUploading?"Uploading photo…":avatarPath?"Change profile photo":"Add profile photo"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={avatarUploading} onChange={uploadProfilePhoto} style={{display:"none"}}/></label><small style={{...muted,display:"block",marginTop:7}}>JPG, PNG or WebP · Maximum 2 MB · Visible only to your signed-in account.</small>{avatarNotice&&<small style={{display:"block",marginTop:7,color:avatarNotice.includes("successfully")?"#087a46":"#b42318"}}>{avatarNotice}</small>}</div></div></div><div style={{...panel,...grid}}><div><small style={label}>Full name</small><b>{profile.full_name}</b></div><div><small style={label}>Email address</small><b>Managed securely by sign-in account</b></div><div><small style={label}>Role</small><b>{profile.role==="admin"?"Super Admin":profile.role==="supervisor"?"Supervisor":"Store Keeper"}</b></div><div><small style={label}>Assigned sites</small><b>{profile.role==="admin"?"All sites":siteName(profile.site_id)}</b></div><div><small style={label}>Primary department</small><b>Not assigned</b></div></div></>}
   {tab==="preferences"&&<div style={panel}><h2 style={{fontSize:20}}>Preferences</h2><label style={{display:"flex",alignItems:"center",gap:12,padding:"12px 0"}}><input type="checkbox" checked={preferences.notifications} onChange={e=>setPreferences(p=>({...p,notifications:e.target.checked}))}/> Enable in-app notification reminders</label><label style={{display:"flex",alignItems:"center",gap:12,padding:"12px 0"}}><input type="checkbox" checked={preferences.compact} onChange={e=>setPreferences(p=>({...p,compact:e.target.checked}))}/> Compact information density</label><label style={{display:"block",maxWidth:260,marginTop:14}}>Language<select style={field} value={language} onChange={e=>onLanguageChange(e.target.value as "en"|"ar")}><option value="en">English</option><option value="ar">العربية</option></select></label><p style={muted}>Preferences are currently kept for this open session; persistent user preferences require a confirmed settings storage contract.</p></div>}
   {tab==="security"&&<div style={panel}><div style={{display:"flex",gap:10,alignItems:"center"}}><ShieldCheck color="#087a46"/><h2 style={{fontSize:20}}>Account security</h2></div><p style={muted}>Change your sign-in password. Existing role and site permissions are not changed.</p><form onSubmit={async e=>{e.preventDefault();setNotice("");if(password.length<12){setNotice("Use at least 12 characters.");return;}if(password!==confirmPassword){setNotice("Passwords do not match.");return;}setSaving(true);const {error}=await supabase!.auth.updateUser({password});setSaving(false);setNotice(error?error.message:"Password updated successfully.");if(!error){setPassword("");setConfirmPassword("");}}} style={{display:"grid",gap:12,maxWidth:420}}><label>New password<input type="password" style={field} value={password} onChange={e=>setPassword(e.target.value)} minLength={12} autoComplete="new-password"/></label><label>Confirm new password<input type="password" style={field} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={12} autoComplete="new-password"/></label><button style={greenButton} disabled={saving}>{saving?"Updating…":"Update password"} <KeyRound size={16}/></button></form>{notice&&<p style={muted}>{notice}</p>}</div>}
  </section>;
