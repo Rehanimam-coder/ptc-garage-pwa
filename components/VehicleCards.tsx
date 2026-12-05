@@ -163,13 +163,10 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
       category: "Breakdown Repair",
       title: r.complaint || "Breakdown reported",
       description: [
-        r.entry_time_text ? "Reported / Entry: " + formatDateTime(r.entry_time_text) : "",
-        r.completed_time_text ? "Work completed: " + formatDateTime(r.completed_time_text) : "",
-        r.repair_time ? "Repair duration: " + r.repair_time : "",
+        r.entry_time_text ? "Entry time: " + formatDateTime(r.entry_time_text) : "",
+        r.completed_time_text ? "Completed time: " + formatDateTime(r.completed_time_text) : "",
         r.remarks ? "Remarks: " + r.remarks : "",
-        r.parts_order_date_text ? "Parts ordered: " + formatDateTime(r.parts_order_date_text) : "",
-        r.parts_received_date_text ? "Parts received: " + formatDateTime(r.parts_received_date_text) : "",
-        r.waiting_days_for_parts ? "Parts waiting: " + r.waiting_days_for_parts : ""
+
       ].filter(Boolean).join("  |  "),
       site: siteName(r.site_id, r.source_site).replace(/\\b\\w/g, (letter: string) => letter.toUpperCase()),
       status: r.status || "Recorded",
