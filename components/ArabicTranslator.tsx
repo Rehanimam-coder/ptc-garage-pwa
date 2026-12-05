@@ -264,7 +264,7 @@ function translateText(value: string, language: "en" | "ar") {
     phrase.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
   );
   const matcher = new RegExp(
-    \`(?<![A-Za-z0-9])(?:\${escaped.join("|")})(?![A-Za-z0-9])\`,
+    "(?<![A-Za-z0-9])(?:" + escaped.join("|") + ")(?![A-Za-z0-9])",
     "g"
   );
   const translated = trimmed.replace(matcher, (phrase) => dictionary[phrase] ?? phrase);
