@@ -249,7 +249,8 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   async function save(e:React.FormEvent){
     e.preventDefault(); if(section==="breakdowns"&&isPreview){setMessage("Preview is read-only. No live records have been changed.");return;} if(!supabase||!config)return;
     const actualSite = (isAdmin || (profile.role === "storekeeper" && config.table === "general_store_items")) ? (siteId || editing?.site_id || sites.find(s=>String(s.name||"").trim().toLowerCase()===String(editing?.source_site||"").trim().toLowerCase())?.id || "") : (profile.site_id || editing?.site_id || "");
-    const siteRequired = config.table !== "tasks_projects" && !(config.table === "ptc_assets" && isAdmin) && !(section==="breakdowns" && Boolean(form.source_site?.trim()));
+    // Existing records keep their saved site while editing; site is mandatory only for new records.
+    const siteRequired = !editing && config.table !== "tasks_projects" && !(config.table === "ptc_assets" && isAdmin) && !(section==="breakdowns" && Boolean(form.source_site?.trim()));
     if(siteRequired && !actualSite){setMessage("Select a site to continue. If no site is available, contact your administrator.");return;}
     const payload:any={};
     config.fields.forEach(f=>{if(section==="breakdowns"&&(f.key==="started_at"||f.key==="completed_at"))return;const v=form[f.key]?.trim()||null;payload[f.key]=f.type==="number"?(v===null?null:Number(v)):v;});
