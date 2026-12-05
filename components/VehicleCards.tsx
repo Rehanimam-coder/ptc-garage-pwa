@@ -126,7 +126,18 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
 
   const timeline = useMemo(() => {
     if (!selected) return [];
-    const dailyItems = maintenance.filter(r => norm(r.ptc_id) === selected).map(r => {
+    // Match historical numeric PTC IDs to a prefixed fleet ID only when unique.
+    const matchesPtc = (value: any) => {
+      const raw = String(value ?? "").trim();
+      if (norm(raw) === selected) return true;
+      if (!/^\d+$/.test(raw)) return false;
+      const matches = assets.filter(asset => {
+        const match = String(asset.ptc_id || "").trim().match(/^[A-Z]+-(\d+)$/i);
+        return match?.[1] === raw;
+      });
+      return matches.length === 1 && norm(matches[0].ptc_id) === selected;
+    };
+    const dailyItems = maintenance.filter(r => matchesPtc(r.ptc_id)).map(r => {
       const details = Array.isArray(r.work_details) ? r.work_details : [];
       const detailText = details.map((d: any) => [d.work_done, d.name, d.quantity ? [d.quantity, d.unit].filter(Boolean).join(" ") : "", d.reference_number, d.remarks].filter(Boolean).join(" · ")).filter(Boolean).join(" | ");
       const isBreakdown = r.work_type === "Breakdown";
@@ -146,7 +157,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
         source: "Daily Maintenance"
       } as TimelineItem;
     });
-    const legacyBreakdownItems = breakdownHistory.filter(r => norm(r.ptc_id) === selected).map(r => ({
+    const legacyBreakdownItems = breakdownHistory.filter(r => matchesPtc(r.ptc_id)).map(r => ({
       id: "breakdown-" + r.id,
       date: r.reported_date || r.entry_time_text || r.created_at || "",
       category: "Breakdown Repair",
@@ -170,7 +181,7 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
       source: r.source_file || "Breakdown Management"
     } as TimelineItem));
     return [...dailyItems, ...legacyBreakdownItems].sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-  }, [selected, maintenance, breakdownHistory, sites]);
+  }, [selected, maintenance, breakdownHistory, sites, assets]);
 
   const dateFilteredTimeline = useMemo(() => timeline.filter(r => {
     const d = r.date ? String(r.date).slice(0, 10) : "";
