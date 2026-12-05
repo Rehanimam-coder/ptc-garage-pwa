@@ -221,8 +221,8 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     {error && <div className="siteError">{error}</div>}{notice && <div className="siteSuccess">{notice}</div>}
     <div className="vehicleCardsLayout">
       <aside className="vehicleCardsDirectory">
-        <div className="vehicleCardsDirectoryHead"><b>PTC ID Records</b><span>{filteredVehicles.length} PTC IDs</span></div>
-        <div className="vehicleCardsSearch"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search PTC ID..."/></div>
+        <div className="vehicleCardsDirectoryHead"><b>Vehicle Records</b><span>{filteredVehicles.length} Vehicles</span></div>
+        <div className="vehicleCardsSearch"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search vehicle ID..."/></div>
         <select className="vehicleCardsSiteFilter" value={siteFilter} onChange={e=>setSiteFilter(e.target.value)}><option value="all">All sites</option>{sites.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select>
         <div className="vehicleCardsList">{filteredVehicles.map(v=><button type="button" key={norm(v.ptc)} className={selected===norm(v.ptc)?"vehicleFileCard active":"vehicleFileCard"} onClick={()=>{setSelected(norm(v.ptc));setFrom("");setTo("");setHistoryType("all");setNotice("");}}><span className="vehicleFileIcon"><CarFront size={18}/></span><span className="vehicleFileText"><b>{v.ptc}</b><small><span className="vehicleCategoryMiniIcon"><VehicleCategoryIcon type={v.type}/></span>{v.name || v.type || "Vehicle / Equipment"} · {[...v.sites].join(", ") || "Site not assigned in asset master"}</small></span></button>)}{!loading&&filteredVehicles.length===0&&<div className="siteEmpty">No vehicle files found. Try another search or refresh the records.</div>}</div>
       </aside>
