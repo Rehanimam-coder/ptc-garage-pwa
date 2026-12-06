@@ -148,7 +148,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     let error: { message: string } | null = null;
     if (isBreakdown) {
       const { data: linkedJob, error: lookupError } = await supabase
-        .from("breakdown_jobs").select("id").eq("source_vehicle_visit_id", vehicle.id).maybeSingle();
+        .from("breakdown_jobs").select("id").or(`source_vehicle_visit_id.eq.${vehicle.id},vehicle_visit_id.eq.${vehicle.id}`).maybeSingle();
       if (lookupError) error = lookupError;
       else if (linkedJob?.id) {
         const result = await supabase.from("breakdown_jobs").update({ status }).eq("id", linkedJob.id);
