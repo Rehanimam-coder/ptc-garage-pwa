@@ -42,8 +42,8 @@ const configs: Record<string, Config> = {
 const empty = (fields: Field[]) => Object.fromEntries(fields.map(f => [f.key, f.type === "select" ? (f.options?.[0] || "") : ""])) as Record<string,string>;
 
 
-function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onDelete,isAdmin,statusSaving}:{
-  rows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;
+function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onDelete,isAdmin,statusSaving,hasMore,loadingMore,onLoadMore}:{
+  rows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;hasMore:boolean;loadingMore:boolean;onLoadMore:()=>void;
   statusFilter:string;setStatusFilter:(v:string)=>void;canManage:boolean;
   siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;onDelete:(row:any)=>void;isAdmin:boolean;statusSaving:boolean;
 }) {
@@ -154,6 +154,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
           {canManage?<div className="breakdownAdminActions"><label className="breakdownStatusControl"><span>Vehicle Status</span><select className={"breakdownStatusSelect "+statusTone(pendingStatuses[row.id]??label(row))} aria-label={"Vehicle status for "+(row.ptc_id||"breakdown job")} value={pendingStatuses[row.id]??label(row)} onChange={e=>setPendingStatuses(p=>({...p,[row.id]:e.target.value}))}>{statusOptions.map(v=><option className={statusTone(v)} key={v}>{v}</option>)}</select></label><button type="button" className="breakdownUpdateBtn" disabled={statusSaving||((pendingStatuses[row.id]??label(row))===label(row))} onClick={()=>onStatusUpdate(row,pendingStatuses[row.id]??label(row))}>{statusSaving?"Saving...":"Save vehicle status"}</button><button type="button" className="breakdownUpdateBtn secondary" title="Enter a custom vehicle status" aria-label="Edit custom vehicle status" onClick={()=>{setCustomStatusOpen(p=>({...p,[row.id]:!p[row.id]}));setCustomStatusDraft(p=>({...p,[row.id]:p[row.id]??label(row)}));}}>✏️</button>{customStatusOpen[row.id]&&<label className="breakdownStatusControl"><span>Custom status</span><input aria-label="Custom vehicle status" value={customStatusDraft[row.id]??""} onChange={e=>setCustomStatusDraft(p=>({...p,[row.id]:e.target.value}))} placeholder="Enter another status"/></label>}{customStatusOpen[row.id]&&<button type="button" className="breakdownUpdateBtn" disabled={statusSaving||!(customStatusDraft[row.id]||"").trim()} onClick={()=>{const value=(customStatusDraft[row.id]||"").trim();onStatusUpdate(row,value);setPendingStatuses(p=>({...p,[row.id]:value}));setCustomStatusOpen(p=>({...p,[row.id]:false}));}}>Save custom status</button>}<button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onEdit(row)}>Edit details</button>{isAdmin&&<button type="button" className="breakdownUpdateBtn secondary" onClick={()=>onDelete(row)}>Delete record</button>}</div>:<span className="breakdownReadOnly">Update from WhatsApp information</span>}
         </div>
       </article>})}</div>}
+    {hasMore&&<div className="breakdownLoadMore"><button type="button" onClick={onLoadMore} disabled={loadingMore}>{loadingMore?"Loading...":"Load more records"}</button><span>Showing {rows.length} records. Older records load when requested.</span></div>}
     <div className="breakdownWorkflowNote"><b>Simple workflow</b><span>Update the breakdown here using the existing process. When Vehicle Status is set to Completed, the record automatically moves from Active Breakdowns to Breakdown History. The history keeps the reported date, Entry Time, Completed Time and remarks. Vehicle OUT remains a separate step; related repair jobs can also be recorded individually in Daily Maintenance.</span></div>
   </div>;
 }
@@ -163,6 +164,8 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   const [rows,setRows] = useState<any[]>([]);
   const [legacyRows,setLegacyRows] = useState<any[]>([]);
   const [loading,setLoading] = useState(false);
+  const [hasMoreBreakdowns,setHasMoreBreakdowns] = useState(false);
+  const [loadingMoreBreakdowns,setLoadingMoreBreakdowns] = useState(false);
   const [saving,setSaving] = useState(false);
   const [message,setMessage] = useState("");
   const [formOpen,setFormOpen] = useState(false);
@@ -202,22 +205,31 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   async function load() {
     if (!supabase || !config) return;
     setLoading(true); setMessage("");
-    let allData:any[] = [];
-    let offset = 0;
-    const pageSize = 1000;
-    let loadError:any = null;
-    while (true) {
-      let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
-      if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects" && config.table !== "breakdown_jobs") q = q.eq("site_id",siteId);
-      const {data,error} = await q;
-      if (error) { loadError = error; break; }
-      allData = allData.concat(data || []);
-      if (!data || data.length < pageSize) break;
-      offset += pageSize;
+    const pageSize = section === "breakdowns" ? 100 : 1000;
+    let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(0,pageSize-1);
+    if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects" && config.table !== "breakdown_jobs") q = q.eq("site_id",siteId);
+    const {data,error} = await q;
+    if (error) setMessage("Unable to load records: " + error.message);
+    else {
+      const loaded = data || [];
+      setRows(loaded);
+      if (section === "breakdowns") setHasMoreBreakdowns(loaded.length === pageSize);
     }
-    if (loadError) setMessage("Unable to load records: " + loadError.message);
-    else setRows(allData);
     setLoading(false);
+  }
+  async function loadMoreBreakdowns() {
+    if (!supabase || !config || section !== "breakdowns" || loadingMoreBreakdowns) return;
+    setLoadingMoreBreakdowns(true);
+    const pageSize = 100;
+    let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(rows.length,rows.length+pageSize-1);
+    const {data,error} = await q;
+    if (error) setMessage("Unable to load older breakdowns: " + error.message);
+    else {
+      const next = data || [];
+      setRows(current => [...current,...next]);
+      setHasMoreBreakdowns(next.length === pageSize);
+    }
+    setLoadingMoreBreakdowns(false);
   }
   async function logAction(action:string, module:string, id:string|null, details:any={}) {
     if (!supabase) return;
@@ -365,7 +377,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
           <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primaryBtn siteSave" disabled={saving}>{saving?"Saving...":editing?"Save changes":"Save record"}</button></div>
         </form>
       </div>}
-      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} canManage={isAdmin||profile.role==="supervisor"} isAdmin={isAdmin} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} onDelete={remove} statusSaving={saving}/>:<>
+      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} canManage={isAdmin||profile.role==="supervisor"} isAdmin={isAdmin} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} onDelete={remove} statusSaving={saving} hasMore={hasMoreBreakdowns} loadingMore={loadingMoreBreakdowns} onLoadMore={loadMoreBreakdowns}/>:<>
       <div className="moduleToolbar moduleToolbarAdvanced">
         <input aria-label="Search records" placeholder="Search by PTC ID, name, description or summary" value={search} onChange={e=>setSearch(e.target.value)}/>
         <select aria-label="Filter records" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
