@@ -16,8 +16,13 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const callerId = ctx.userClaims?.sub;
-    if (!callerId) return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
+    // Resolve the authenticated user through the request-scoped Supabase client.
+    // Do not rely on ctx.userClaims: it may be absent even when the request JWT is valid.
+    const { data: { user: authenticatedUser }, error: userError } = await ctx.supabase.auth.getUser();
+    const callerId = authenticatedUser?.id;
+    if (userError || !callerId) {
+      return Response.json({ error: "Unauthorized: please sign in again.", code: userError?.code ?? "AUTH_REQUIRED" }, { status: 401, headers: corsHeaders });
+    }
 
     const { data: caller, error: callerError } = await ctx.supabase
       .from("profiles").select("role,is_active").eq("user_id", callerId).single();
