@@ -433,10 +433,10 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       "<p>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + esc(totalCost) + "</p>" +
       filteredExportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</div>";
     const style = document.createElement("style");
-    style.textContent = "@page{size:A4 landscape;margin:8mm}#ptc-pdf-content{width:1050px!important;max-width:1050px!important}#ptc-pdf-content h1{font-size:26px;line-height:1.25;margin:0 0 12px}#ptc-pdf-content h2{font-size:18px;line-height:1.3;margin:26px 0 10px;padding:8px 10px;background:#eef4fa;border-left:4px solid #2563eb;page-break-after:avoid}#ptc-pdf-content p{font-size:13px;line-height:1.5;margin:8px 0 14px}#ptc-pdf-content table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:12px;table-layout:auto}#ptc-pdf-content th,#ptc-pdf-content td{border:1px solid #cbd5e1;padding:7px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.35}#ptc-pdf-content th{background:#e8eef5;color:#172554;font-weight:700}#ptc-pdf-content tr:nth-child(even){background:#f8fafc}#ptc-pdf-content tr{page-break-inside:avoid}#ptc-pdf-content{letter-spacing:.05px;-webkit-font-smoothing:antialiased}"
+    style.textContent = "@page{size:A4 landscape;margin:8mm}#ptc-pdf-content{width:1000px!important;max-width:1000px!important;margin:0 auto!important}#ptc-pdf-content h1{font-size:26px;line-height:1.25;margin:0 0 12px}#ptc-pdf-content h2{font-size:18px;line-height:1.3;margin:26px 0 10px;padding:8px 10px;background:#eef4fa;border-left:4px solid #2563eb;page-break-after:avoid}#ptc-pdf-content p{font-size:13px;line-height:1.5;margin:8px 0 14px}#ptc-pdf-content table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:12px;table-layout:auto}#ptc-pdf-content th,#ptc-pdf-content td{border:1px solid #cbd5e1;padding:7px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.35}#ptc-pdf-content th{background:#e8eef5;color:#172554;font-weight:700}#ptc-pdf-content tr:nth-child(even){background:#f8fafc}#ptc-pdf-content tr{page-break-inside:avoid}#ptc-pdf-content{letter-spacing:.05px;-webkit-font-smoothing:antialiased}"
     document.head.appendChild(style);
     const host = document.createElement("div");
-    host.style.cssText = "position:fixed;left:-12000px;top:0;z-index:-1;background:#fff";
+    host.style.cssText = "position:fixed;left:0;top:0;width:1000px;z-index:-1;background:#fff;opacity:0;pointer-events:none";
     host.innerHTML = html;
     document.body.appendChild(host);
     const loadPdfLibrary = () => new Promise<void>((resolve, reject) => {
@@ -460,10 +460,10 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       setError("Preparing PDF download...");
       await loadPdfLibrary();
       await (window as any).html2pdf().set({
-        margin: 10,
+        margin: 5,
         filename: "PTC_" + reportType + "_Report_" + from + "_to_" + to + ".pdf",
         image: { type: "jpeg", quality: 0.95 },
-        html2canvas: { scale: 2, windowWidth: 1100, useCORS: false, backgroundColor: "#ffffff", logging: false },
+        html2canvas: { scale: 2, windowWidth: 1000, windowHeight: Math.max(document.documentElement.scrollHeight, 1200), scrollX: 0, scrollY: 0, useCORS: false, backgroundColor: "#ffffff", logging: false },
         jsPDF: { unit: "mm", format: "a4", orientation: "landscape", compress: true },
         pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "h2"] }
       }).from(host.firstElementChild).save();
