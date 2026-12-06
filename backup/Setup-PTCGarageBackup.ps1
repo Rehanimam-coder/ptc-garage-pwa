@@ -43,12 +43,9 @@ $config = [ordered]@{
 $config | ConvertTo-Json | Set-Content -LiteralPath $SecretFile -Encoding UTF8
 
 $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-$acl = Get-Acl -LiteralPath $SecretFile
-$acl.SetAccessRuleProtection($true, $false)
-$acl.Access | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
-$rule = New-Object System.Security.AccessControl.FileSystemAccessRule($currentUser, "FullControl", "Allow")
-[void]$acl.AddAccessRule($rule)
-Set-Acl -LiteralPath $SecretFile -AclObject $acl
+# Keep the Windows profile's inherited file permissions. The values are
+# encrypted with DPAPI for the current Windows user before being written.
+# Avoid Set-Acl here: standard desktop users may not have SeSecurityPrivilege.
 
 $actionArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $InstalledScript + '" -Quiet'
 $taskCommand = 'powershell.exe ' + $actionArgs
