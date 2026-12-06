@@ -52,6 +52,20 @@ const costSummary = (rows: any[]) => {
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 const durationBetween = (start?: string | null, end?: string | null) => { if (!start) return "—"; const a = new Date(start).getTime(); const b = end ? new Date(end).getTime() : Date.now(); if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return "—"; const total = Math.floor((b - a) / 60000); const days = Math.floor(total / 1440); const hours = Math.floor((total % 1440) / 60); const minutes = total % 60; return [days ? days + "d" : "", hours ? hours + "h" : "", minutes + "m"].filter(Boolean).join(" "); };
 const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-CA") : "";
+const formatImportedDateTime = (value?: string | null) => {
+  if (!value) return "—";
+  const raw = String(value).trim();
+  // Historical Excel imports may store dates as DD-MM-YYYY rather than ISO.
+  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (dmy) {
+    const [, day, month, year, hours, minutes, seconds] = dmy;
+    const iso = year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
+    return hours !== undefined
+      ? formatDateTime(iso + "T" + hours.padStart(2, "0") + ":" + minutes + ":" + (seconds || "00"))
+      : formatDate(iso);
+  }
+  return formatDateTime(raw);
+};
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
 type BreakdownDonutProps = { title: string; completed: number; pending: number; total: number; subtitle?: string };
@@ -338,7 +352,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     "Site": r.source_site || siteName(sites, r.site_id),
     "Problem / Open Reason": r.complaint || r.remarks || r.problem_category || "—",
     "Status": r.status || (r.completed_at ? "Completed" : "Open"),
-    "Completed Time": r.completed_at ? formatDateTime(r.completed_at) : "—",
+    "Completed Time": formatImportedDateTime(r.completed_time_text || r.completed_at),
     "Reported Date": r.reported_date ? formatDate(r.reported_date) : "—",
     "Category": r.problem_category || "—",
     "Priority": r.priority || "—",
