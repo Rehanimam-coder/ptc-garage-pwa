@@ -108,6 +108,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const [to, setTo] = useState(localToday);
   const [toDateManuallyEdited, setToDateManuallyEdited] = useState(false);
   const [siteId, setSiteId] = useState("all");
+  const [reportType, setReportType] = useState<"all" | "breakdown" | "maintenance">("all");
   const [sites, setSites] = useState<Site[]>([]);
   const [data, setData] = useState<ReportData>(emptyData);
   const [loading, setLoading] = useState(true);
@@ -393,8 +394,14 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
     ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows],
+    ["Daily Maintenance Records", historyRows], ["Preventive Maintenance", scheduleRows], ["Overdue Preventive Maintenance", overduePmRows],
     ["General Stores", storeRows], ["Tasks & Projects", taskRows], ["General Stores Change History", data.storeHistory], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
+
+  const filteredExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
+    ? exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
+    : exportSheets.filter(([name]) => ["Daily Maintenance Records", "Preventive Maintenance", "Overdue Preventive Maintenance"].includes(name));
+  const reportTypeLabel = reportType === "all" ? "All Reports" : reportType === "breakdown" ? "Breakdown Only" : "Maintenance Only";
 
   function downloadExcel() {
     const wb = XLSX.utils.book_new();
@@ -405,7 +412,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       ["Pending Parts Requests", openOrders], ["Parts Received Entries", data.receipts.length], ["Purchase Cost by Currency", totalCost]
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
-    for (const [name, rows] of exportSheets) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ "No records": "No records in selected period" }]), name.slice(0, 31));
+    for (const [name, rows] of filteredExportSheets) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ "No records": "No records in selected period" }]), name.slice(0, 31));
     XLSX.writeFile(wb, "PTC_Manager_Report_" + from + "_to_" + to + ".xlsx");
   }
 
@@ -418,9 +425,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       return "<h2>" + esc(title) + "</h2><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
     };
-    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}th{background:#eef2f7}tr{page-break-inside:avoid}.pdf-toolbar{position:sticky;top:0;display:flex;gap:10px;padding:12px;background:#fff;border-bottom:1px solid #cbd5e1;margin:-24px -24px 20px;z-index:5}.pdf-toolbar button{border:0;border-radius:8px;padding:10px 16px;background:#173b5e;color:#fff;font-weight:700;cursor:pointer}.pdf-toolbar button:disabled{opacity:.6;cursor:wait}.pdf-toolbar .close{background:#e2e8f0;color:#17324d}#report-content{background:#fff}</style><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js' onload=\"document.getElementById('download-pdf').disabled=false\"></script></head><body><div class='pdf-toolbar'><button id='download-pdf' disabled onclick=\"const btn=this;btn.disabled=true;btn.textContent='Generating PDF…';html2pdf().set({margin:10,filename:'PTC_Manager_Report.pdf',image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(document.getElementById('report-content')).save().then(()=>{btn.disabled=false;btn.textContent='Download PDF'}).catch(()=>{btn.disabled=false;btn.textContent='Try Download Again';alert('PDF could not be generated. Please check your internet connection and try again.')})\">Download PDF</button><button class='close' onclick='window.close()'>Close Preview</button></div><div id='report-content'><h1>PTC Garage - Maintenance Manager</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
+    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC " + esc(reportTypeLabel) + " Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}th{background:#eef2f7}tr{page-break-inside:avoid}.pdf-toolbar{position:sticky;top:0;display:flex;gap:10px;padding:12px;background:#fff;border-bottom:1px solid #cbd5e1;margin:-24px -24px 20px;z-index:5}.pdf-toolbar button{border:0;border-radius:8px;padding:10px 16px;background:#173b5e;color:#fff;font-weight:700;cursor:pointer}.pdf-toolbar button:disabled{opacity:.6;cursor:wait}.pdf-toolbar .close{background:#e2e8f0;color:#17324d}#report-content{background:#fff}</style><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js' onload=\"document.getElementById('download-pdf').disabled=false\"></script></head><body><div class='pdf-toolbar'><button id='download-pdf' disabled onclick=\"const btn=this;btn.disabled=true;btn.textContent='Generating PDF…';html2pdf().set({margin:10,filename:'PTC_Manager_Report.pdf',image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(document.getElementById('report-content')).save().then(()=>{btn.disabled=false;btn.textContent='Download PDF'}).catch(()=>{btn.disabled=false;btn.textContent='Try Download Again';alert('PDF could not be generated. Please check your internet connection and try again.')})\">Download PDF</button><button class='close' onclick='window.close()'>Close Preview</button></div><div id='report-content'><h1>PTC Garage - " + esc(reportTypeLabel) + "</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
       "<p>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
-      exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</div></body></html>";
+      filteredExportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</div></body></html>";
     popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus();
   }
 
@@ -485,6 +492,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         <label><span style={label}>From Date</span><DateInput style={field} value={from} max={to} onChange={setFrom}/></label>
         <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={value => { setTo(value); setToDateManuallyEdited(true); }}/></label>
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        {showExports && <label><span style={label}>Report Type</span><select style={field} value={reportType} onChange={e => setReportType(e.target.value as "all" | "breakdown" | "maintenance")}><option value="all">All Reports</option><option value="breakdown">Breakdown Only</option><option value="maintenance">Maintenance Only</option></select></label>}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button></>}
         </div>
