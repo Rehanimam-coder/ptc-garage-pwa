@@ -7,8 +7,9 @@ $ErrorActionPreference = "Stop"
 
 $AppRoot = Join-Path $env:LOCALAPPDATA "PTCGarageBackup"
 $SecretFile = Join-Path $AppRoot "secrets.json"
-$BackupRoot = Join-Path $env:SystemDrive "PTC Garage Backups"
-$LogFile = Join-Path $AppRoot "backup.log"
+$Desktop = [Environment]::GetFolderPath("Desktop")
+$BackupRoot = Join-Path $Desktop "PTC Garage Backups"
+$LogFile = Join-Path $BackupRoot "backup.log"
 
 function Write-Log([string]$Message) {
   $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $Message"
