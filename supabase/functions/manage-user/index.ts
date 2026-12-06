@@ -43,6 +43,17 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true, isActive }, { status: 200, headers: corsHeaders });
     }
 
+    if (body.action === "reset_password") {
+      const targetId = String(body.userId ?? "").trim();
+      const password = String(body.password ?? "");
+      if (!targetId || password.length < 12) return Response.json({ error: "A valid user and a password of at least 12 characters are required." }, { status: 400, headers: corsHeaders });
+      const { data: target, error: targetError } = await ctx.supabaseAdmin.from("profiles").select("user_id,role").eq("user_id", targetId).maybeSingle();
+      if (targetError || !target || target.role === "admin" || target.user_id === callerId) return Response.json({ error: "This account cannot be reset." }, { status: 400, headers: corsHeaders });
+      const { error: resetError } = await ctx.supabaseAdmin.auth.admin.updateUserById(targetId, { password });
+      if (resetError) return Response.json({ error: resetError.message }, { status: 400, headers: corsHeaders });
+      return Response.json({ ok: true }, { status: 200, headers: corsHeaders });
+    }
+
     const userId = String(body.userId ?? "").trim().toLowerCase();
     const fullName = String(body.fullName ?? "").trim();
     const password = String(body.password ?? "");
