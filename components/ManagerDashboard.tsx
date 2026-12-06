@@ -273,6 +273,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       "Work Details": workTeam.map((w: any) => w.work_done).filter(Boolean).join(" | "),
       "Mechanic Name": workTeam.map((w: any) => w.name).filter(Boolean).join(", "),
       "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "", "OUT Date/Time": v.out_at ? formatDateTime(v.out_at) : "",
+      "Total Garage Duration": durationBetween(v.in_at, v.out_at),
       "Status": v.status || "",
       "IN Remarks": v.in_remark || "", "OUT Remarks": v.out_remark || ""
     };
@@ -396,14 +397,14 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
     ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows],
-    ["Daily Maintenance Records", historyRows], ["Preventive Maintenance", scheduleRows], ["Overdue Preventive Maintenance", overduePmRows],
+    ["Daily Maintenance Records", historyRows],
     ["General Stores", storeRows], ["Tasks & Projects", taskRows], ["General Stores Change History", data.storeHistory], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
   const filteredExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
     ? exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
         .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => String(row["Purpose"] || "").toLowerCase().includes("breakdown")) : rows] as [string, any[]])
-    : exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Maintenance Records", "Preventive Maintenance", "Overdue Preventive Maintenance"].includes(name))
+    : exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Maintenance Records"].includes(name))
         .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => /maintenance|preventive|\bpm\b/i.test(String(row["Purpose"] || ""))) : rows] as [string, any[]]);
   const reportTypeLabel = reportType === "all" ? "All Reports" : reportType === "breakdown" ? "Breakdown Only" : "Maintenance Only";
 
