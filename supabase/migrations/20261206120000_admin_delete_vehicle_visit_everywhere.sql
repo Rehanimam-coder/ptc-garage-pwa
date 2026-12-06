@@ -70,9 +70,9 @@ begin
   -- deletion event so Admin can still see that a record was removed.
   delete from public.audit_logs
   where (module = 'vehicle_visits' and record_id = p_visit_id::text)
-     or (module = 'parts_orders' and record_id = any(v_order_ids::text[]))
-     or (module = 'parts_receipts' and record_id = any(v_receipt_ids::text[]))
-     or (module = 'breakdown_jobs' and record_id = any(v_breakdown_ids::text[]))
+     or (module = 'parts_orders' and record_id in (select unnest(v_order_ids)::text))
+     or (module = 'parts_receipts' and record_id in (select unnest(v_receipt_ids)::text))
+     or (module = 'breakdown_jobs' and record_id in (select unnest(v_breakdown_ids)::text))
      or (details -> 'record' ->> 'vehicle_visit_id' = p_visit_id::text)
      or (details -> 'record' ->> 'source_vehicle_visit_id' = p_visit_id::text);
 
