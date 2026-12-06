@@ -19,6 +19,7 @@ type Visit = {
 type StatusLog = { id: string; vehicle_visit_id: string; vehicle_status: string; reason: string | null; changed_at: string; changed_by: string | null };
 
 const purposes = ["Breakdown", "Maintenance", "Preventive Maintenance", "General Maintenance", "Inspection", "Tyre Change / Repair", "Battery Issue", "Accident Repair", "Electrical Work", "Washing / Cleaning", "Other"];
+const vehicleStatusOptions = ["Check in Progress", "Work in Progress", "Waiting for Parts", "Parts Received", "Sent service center", "Send outside garage", "Need to send service center", "Under Investigation", "Completed"];
 const localInput = (value?: string | null) => {
   const date = value ? new Date(value) : new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -136,6 +137,36 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       setPtcId(""); setVehicleNumber(""); setProblem(""); setPurpose("Breakdown"); setProblemCategory("Breakdown"); setOtherPurpose(""); setVehicleStatus("Check in Progress"); setInRemarks("");
       await load();
     }
+    setSaving(false);
+  }
+
+  async function updateVehicleStatus(vehicle: Visit, status: string) {
+    if (!(isAdmin || profile.role === "supervisor") || !supabase || vehicle.status !== "IN") return;
+    if (previewMode) { setMessage("Preview is read-only. Open the live PTC Garage address to update vehicle status."); return; }
+    setSaving(true); setMessage("");
+    const isBreakdown = String(vehicle.purpose_of_visit || "").toLowerCase().includes("breakdown");
+    let error: { message: string } | null = null;
+    if (isBreakdown) {
+      const { data: linkedJob, error: lookupError } = await supabase
+        .from("breakdown_jobs").select("id").eq("source_vehicle_visit_id", vehicle.id).maybeSingle();
+      if (lookupError) error = lookupError;
+      else if (linkedJob?.id) {
+        const result = await supabase.from("breakdown_jobs").update({ status }).eq("id", linkedJob.id);
+        error = result.error;
+      } else {
+        const result = await supabase.from("vehicle_visits").update({
+          vehicle_status: status, vehicle_status_updated_at: new Date().toISOString()
+        }).eq("id", vehicle.id).eq("status", "IN");
+        error = result.error;
+      }
+    } else {
+      const result = await supabase.from("vehicle_visits").update({
+        vehicle_status: status, vehicle_status_updated_at: new Date().toISOString()
+      }).eq("id", vehicle.id).eq("status", "IN");
+      error = result.error;
+    }
+    if (error) setMessage("Could not update vehicle status: " + error.message);
+    else { setMessage("Vehicle status updated successfully."); await load(); }
     setSaving(false);
   }
 
@@ -287,8 +318,8 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     </div>}
 
     {(section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="moduleToolbar moduleToolbarAdvanced vehicleHistoryToolbar"><input aria-label="Search vehicle history" placeholder="Search PTC ID, site, vehicle type, problem..." value={historySearch} onChange={e=>setHistorySearch(e.target.value)}/><select aria-label="Filter vehicle status" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="all">All statuses</option>{Array.from(new Set(visibleVehicles.map(v=>statusFor(v)))).filter(Boolean).sort().map(s=><option key={s} value={s}>{s}</option>)}</select><button type="button" className="toolbarIconButton" aria-pressed={historyView==="cards"} title="Card view" onClick={()=>setHistoryView("cards")}>▦</button><button type="button" className="toolbarIconButton" aria-pressed={historyView==="table"} title="Excel table view" onClick={()=>setHistoryView("table")}>▤</button><span>{historyRows.length} records</span></div>}
-    {historyView==="table"&&(section === "vehicle-in-history" || section === "vehicle-out-history") ? <div className="moduleExcelTableWrap"><table className="moduleExcelTable"><thead><tr>{[{key:"ptc_id",label:"PTC ID"},{key:"site",label:"Site"},{key:"vehicle_type",label:"Vehicle Type"},{key:"purpose_of_visit",label:"Purpose"},{key:"status",label:"Status"},{key:"in_at",label:"Vehicle IN"},{key:"out_at",label:"Vehicle OUT"},{key:"complaint",label:"Problem"},{key:"duration",label:"Garage Duration"}].map(col=><th key={col.key}><button type="button" onClick={()=>{const key=col.key==="site"?"site":col.key==="status"?"status":col.key==="duration"?"in_at":col.key as any;setHistorySortDirection(historySort===key&&historySortDirection==="asc"?"desc":"asc");setHistorySort(key);}}>{col.label} {historySort===(col.key==="duration"?"in_at":col.key) ? (historySortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>Details</th>{isAdmin&&<th>Admin</th>}</tr></thead><tbody>{historyRows.map(v=><tr key={v.id}><td>{v.ptc_id||"—"}</td><td>{siteName(v.site_id)}</td><td>{v.vehicle_type||"—"}</td><td>{v.purpose_of_visit||"—"}</td><td>{statusFor(v)}</td><td>{v.in_at?formatDateTime(v.in_at):"—"}</td><td>{v.out_at?formatDateTime(v.out_at):"—"}</td><td title={v.complaint||""}>{v.complaint||"—"}</td><td>{formatElapsedDuration(v.in_at,v.out_at)}</td><td><details><summary>View</summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN Remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT Remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Final Work</small><b>{v.final_work_description||v.work_description||"—"}</b></div></div></details></td>{isAdmin&&<td><button type="button" className="breakdownUpdateBtn secondary" disabled={saving||previewMode} onClick={()=>void deleteVisit(v)}>Delete visit</button></td>}</tr>)}</tbody></table></div> : (historyView==="cards" || !(section === "vehicle-in-history" || section === "vehicle-out-history")) && historyRows.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
-      <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{vehicle.ptc_id || "No PTC ID"} - {vehicle.vehicle_type || "Vehicle"} - {siteName(vehicle.site_id)}</span><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
+    {historyView==="table"&&(section === "vehicle-in-history" || section === "vehicle-out-history") ? <div className="moduleExcelTableWrap"><table className="moduleExcelTable"><thead><tr>{[{key:"ptc_id",label:"PTC ID"},{key:"site",label:"Site"},{key:"vehicle_type",label:"Vehicle Type"},{key:"purpose_of_visit",label:"Purpose"},{key:"status",label:"Status"},{key:"in_at",label:"Vehicle IN"},{key:"out_at",label:"Vehicle OUT"},{key:"complaint",label:"Problem"},{key:"duration",label:"Garage Duration"}].map(col=><th key={col.key}><button type="button" onClick={()=>{const key=col.key==="site"?"site":col.key==="status"?"status":col.key==="duration"?"in_at":col.key as any;setHistorySortDirection(historySort===key&&historySortDirection==="asc"?"desc":"asc");setHistorySort(key);}}>{col.label} {historySort===(col.key==="duration"?"in_at":col.key) ? (historySortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>Details</th>{isAdmin&&<th>Admin</th>}</tr></thead><tbody>{historyRows.map(v=><tr key={v.id}><td>{v.ptc_id||"—"}</td><td>{siteName(v.site_id)}</td><td>{v.vehicle_type||"—"}</td><td>{v.purpose_of_visit||"—"}</td><td>{section === "vehicle-in-history" && (isAdmin || profile.role === "supervisor") ? <select aria-label={"Change status for " + (v.ptc_id || "vehicle")} value={statusFor(v)} disabled={saving || previewMode} onChange={e => void updateVehicleStatus(v, e.target.value)}>{Array.from(new Set([statusFor(v), ...vehicleStatusOptions])).map(s => <option key={s} value={s}>{s}</option>)}</select> : statusFor(v)}</td><td>{v.in_at?formatDateTime(v.in_at):"—"}</td><td>{v.out_at?formatDateTime(v.out_at):"—"}</td><td title={v.complaint||""}>{v.complaint||"—"}</td><td>{formatElapsedDuration(v.in_at,v.out_at)}</td><td><details><summary>View</summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN Remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT Remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Final Work</small><b>{v.final_work_description||v.work_description||"—"}</b></div></div></details></td>{isAdmin&&<td><button type="button" className="breakdownUpdateBtn secondary" disabled={saving||previewMode} onClick={()=>void deleteVisit(v)}>Delete visit</button></td>}</tr>)}</tbody></table></div> : (historyView==="cards" || !(section === "vehicle-in-history" || section === "vehicle-out-history")) && historyRows.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
+      <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{vehicle.ptc_id || "No PTC ID"} - {vehicle.vehicle_type || "Vehicle"} - {siteName(vehicle.site_id)}</span><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div>{section === "vehicle-in-history" && (isAdmin || profile.role === "supervisor") ? <select aria-label={"Change status for " + (vehicle.ptc_id || "vehicle")} value={statusFor(vehicle)} disabled={saving || previewMode} onChange={e => void updateVehicleStatus(vehicle, e.target.value)}>{Array.from(new Set([statusFor(vehicle), ...vehicleStatusOptions])).map(s => <option key={s} value={s}>{s}</option>)}</select> : <span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span>}</div>
       <div className="recordCardFields">
         <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div>
         <div className="recordCardField"><small>Vehicle IN Time</small><b>{formatDateTime(vehicle.in_at)}</b></div>
