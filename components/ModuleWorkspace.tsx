@@ -83,7 +83,7 @@ function breakdownRepairDuration(row:any):string {
 function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onDelete,isAdmin,statusSaving,hasMore,loadingMore,onLoadMore,onTimelineUpdated,profileUserId}:{
   rows:any[];summaryRows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;hasMore:boolean;loadingMore:boolean;onLoadMore:()=>void;
   statusFilter:string;setStatusFilter:(v:string)=>void;canManage:boolean;
-  siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;onDelete:(row:any)=>void;isAdmin:boolean;statusSaving:boolean;
+  siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;onDelete:(row:any)=>void;isAdmin:boolean;statusSaving:boolean;onTimelineUpdated:()=>Promise<void>;profileUserId:string;
 }) {
   const [pendingStatuses,setPendingStatuses]=useState<Record<string,string>>({});
   const [clockNow,setClockNow]=useState(()=>Date.now());
