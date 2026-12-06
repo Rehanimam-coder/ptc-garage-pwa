@@ -80,8 +80,8 @@ function breakdownRepairDuration(row:any):string {
   return row.repair_time||"—";
 }
 
-function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onDelete,isAdmin,statusSaving,hasMore,loadingMore,onLoadMore}:{
-  rows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;hasMore:boolean;loadingMore:boolean;onLoadMore:()=>void;
+function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onDelete,isAdmin,statusSaving,hasMore,loadingMore,onLoadMore}:{
+  rows:any[];summaryRows:any[];filtered:any[];loading:boolean;search:string;setSearch:(v:string)=>void;hasMore:boolean;loadingMore:boolean;onLoadMore:()=>void;
   statusFilter:string;setStatusFilter:(v:string)=>void;canManage:boolean;
   siteName:(id:string|null)=>string;onEdit:(row:any)=>void;onStatusUpdate:(row:any,status:string)=>void;onDelete:(row:any)=>void;isAdmin:boolean;statusSaving:boolean;
 }) {
@@ -108,7 +108,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
     })();
     return ()=>{cancelled=true;};
   },[rows]);
-  const count=(test:(r:any)=>boolean)=>rows.filter(test).length;
+  const count=(test:(r:any)=>boolean)=>summaryRows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").trim().toLowerCase();
   const isCompleted=(r:any)=>!!r.completed_at||/^(completed|complete|done|closed)$/i.test(normalized(r));
   const active=count(r=>!isCompleted(r));
@@ -143,15 +143,15 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
   };
   const statusOptions=["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"];
   const summaryCards=[
-    {key:"total",label:"TOTAL RECORDS",icon:ClipboardList,rows:rows},
-    {key:"breakdowns",label:"ACTIVE BREAKDOWNS",icon:Wrench,rows:rows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown")&&!isCompleted(r))},
-    {key:"completed",label:"COMPLETED",icon:CheckCircle2,rows:rows.filter(isCompleted)},
-    {key:"open",label:"OPEN CASES",icon:AlertCircle,rows:rows.filter(r=>!isCompleted(r))},
-    {key:"waiting",label:"WAITING FOR PARTS",icon:Package,rows:rows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
-    {key:"work",label:"WORK IN PROGRESS",icon:Cog,rows:rows.filter(r=>/work in progress/.test(normalized(r)))},
-    {key:"check",label:"CHECK IN PROGRESS",icon:Search,rows:rows.filter(r=>/check in progress|detecting the issue|under investigation/.test(normalized(r)))},
-    {key:"parts",label:"PARTS RECEIVED",icon:PackageCheck,rows:rows.filter(r=>/parts received/.test(normalized(r)))},
-    {key:"service",label:"SENT SERVICE CENTER",icon:Building2,rows:rows.filter(r=>/service center|outside garage/.test(normalized(r)))}
+    {key:"total",label:"TOTAL RECORDS",icon:ClipboardList,rows:summaryRows},
+    {key:"breakdowns",label:"ACTIVE BREAKDOWNS",icon:Wrench,rows:summaryRows.filter(r=>String(r.problem_category||"").toLowerCase().includes("breakdown")&&!isCompleted(r))},
+    {key:"completed",label:"COMPLETED",icon:CheckCircle2,rows:summaryRows.filter(isCompleted)},
+    {key:"open",label:"OPEN CASES",icon:AlertCircle,rows:summaryRows.filter(r=>!isCompleted(r))},
+    {key:"waiting",label:"WAITING FOR PARTS",icon:Package,rows:summaryRows.filter(r=>/waiting for parts|waiting/.test(normalized(r)))},
+    {key:"work",label:"WORK IN PROGRESS",icon:Cog,rows:summaryRows.filter(r=>/work in progress/.test(normalized(r)))},
+    {key:"check",label:"CHECK IN PROGRESS",icon:Search,rows:summaryRows.filter(r=>/check in progress|detecting the issue|under investigation/.test(normalized(r)))},
+    {key:"parts",label:"PARTS RECEIVED",icon:PackageCheck,rows:summaryRows.filter(r=>/parts received/.test(normalized(r)))},
+    {key:"service",label:"SENT SERVICE CENTER",icon:Building2,rows:summaryRows.filter(r=>/service center|outside garage/.test(normalized(r)))}
   ];
   const selectedSummaryCard=summaryCards.find(card=>card.key===selectedSummary);
   return <div className="breakdownBoard">
@@ -202,6 +202,7 @@ function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,set
 export default function ModuleWorkspace({ section, profile, sites, onNavigate }: { section: string; profile: Profile; sites: Site[]; onNavigate: (section:string)=>void }) {
   const config = configs[section];
   const [rows,setRows] = useState<any[]>([]);
+  const [breakdownSummaryRows,setBreakdownSummaryRows] = useState<any[]>([]);
   const [legacyRows,setLegacyRows] = useState<any[]>([]);
   const [loading,setLoading] = useState(false);
   const [hasMoreBreakdowns,setHasMoreBreakdowns] = useState(false);
@@ -253,7 +254,19 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     else {
       const loaded = data || [];
       setRows(loaded);
-      if (section === "breakdowns") setHasMoreBreakdowns(loaded.length === pageSize);
+      if (section === "breakdowns") {
+        setHasMoreBreakdowns(loaded.length === pageSize);
+        const allRows:any[]=[];
+        let from=0;
+        while(true){
+          const {data:batch,error:batchError}=await supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(from,from+999);
+          if(batchError){setMessage("Breakdown records loaded, but dashboard totals could not refresh: "+batchError.message);break;}
+          allRows.push(...(batch||[]));
+          if(!batch||batch.length<1000)break;
+          from+=1000;
+        }
+        setBreakdownSummaryRows(allRows);
+      }
     }
     setLoading(false);
   }
@@ -395,6 +408,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
               <button type="button" className={breakdownMode==="easy"?"active":""} onClick={()=>setBreakdownMode("easy")}>Quick entry <small>Basic details</small></button>
               <button type="button" className={breakdownMode==="advanced"?"active":""} onClick={()=>setBreakdownMode("advanced")}>Detailed entry <small>Additional job details</small></button>
             </div>
+            <div className="siteFields"><label>Vehicle Status<select value={form.status||"Check in Progress"} onChange={e=>setForm(p=>({...p,status:e.target.value}))}>{Array.from(new Set([...(config.fields.find(f=>f.key==="status")?.options||[]),...(editing?.status?[editing.status]:[]),...rows.map(r=>String(r.status||"").trim()).filter(Boolean)] )).map(v=><option key={v}>{v}</option>)}</select></label></div>
             <div className="breakdownFormGrid">
               <section className="breakdownFormPanel">
                 <div className="breakdownPanelHeading"><span className="breakdownStep">01</span><div><h4>Select vehicle or equipment</h4><p>Choose the vehicle or equipment requiring attention.</p></div></div>
@@ -412,12 +426,12 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
                 </div>
               </section>
             </div>
-            {breakdownMode==="advanced"&&<section className="breakdownFormPanel breakdownAdvancedPanel"><div className="breakdownPanelHeading"><span className="breakdownStep">03</span><div><h4>Job details</h4><p>Set the priority, assignee and repair tracking details.</p></div></div><div className="siteFields moduleFields">{config.fields.filter(f=>!["ptc_id","vehicle_type","complaint"].includes(f.key)).map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<>{/* Custom breakdown statuses can be added while editing a job. */}<select value={f.key==="status"&&section==="breakdowns"&&form.status==="__add_new_status__"?"__add_new_status__":form[f.key]||""} required={f.required} onChange={e=>{if(f.key==="status"&&section==="breakdowns"){setBreakdownNewStatus("");setForm(p=>({...p,status:e.target.value}));}else setForm(p=>({...p,[f.key]:e.target.value}));}}>{Array.from(new Set([...(f.options||[]),...(f.key==="status"&&section==="breakdowns"?rows.map(r=>String(r.status||"").trim()).filter(Boolean):[])] )).map(o=><option key={o}>{o}</option>)}{f.key==="status"&&section==="breakdowns"&&<><option value="__add_new_status__">＋ Add new status…</option>{form.status&&!f.options?.includes(form.status)&&form.status!=="__add_new_status__"&&<option value={form.status}>{form.status}</option>}</>}</select>{f.key==="status"&&section==="breakdowns"&&form.status==="__add_new_status__"&&<input type="text" value={breakdownNewStatus} placeholder="Enter new vehicle status" required onChange={e=>setBreakdownNewStatus(e.target.value)}/>}</>:<>{f.type==="date"?<DateInput value={form[f.key]||""} required={f.required} onChange={value=>setForm(p=>({...p,[f.key]:value}))}/>:<input type={f.type==="number"?"number":f.type==="datetime-local"?"datetime-local":"text"} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</>}</label>)}</div></section>}
+            {breakdownMode==="advanced"&&<section className="breakdownFormPanel breakdownAdvancedPanel"><div className="breakdownPanelHeading"><span className="breakdownStep">03</span><div><h4>Job details</h4><p>Set the priority, assignee and repair tracking details.</p></div></div><div className="siteFields moduleFields">{config.fields.filter(f=>!["ptc_id","vehicle_type","complaint","status"].includes(f.key)).map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<>{/* Custom breakdown statuses can be added while editing a job. */}<select value={f.key==="status"&&section==="breakdowns"&&form.status==="__add_new_status__"?"__add_new_status__":form[f.key]||""} required={f.required} onChange={e=>{if(f.key==="status"&&section==="breakdowns"){setBreakdownNewStatus("");setForm(p=>({...p,status:e.target.value}));}else setForm(p=>({...p,[f.key]:e.target.value}));}}>{Array.from(new Set([...(f.options||[]),...(f.key==="status"&&section==="breakdowns"?rows.map(r=>String(r.status||"").trim()).filter(Boolean):[])] )).map(o=><option key={o}>{o}</option>)}{f.key==="status"&&section==="breakdowns"&&<><option value="__add_new_status__">＋ Add new status…</option>{form.status&&!f.options?.includes(form.status)&&form.status!=="__add_new_status__"&&<option value={form.status}>{form.status}</option>}</>}</select>{f.key==="status"&&section==="breakdowns"&&form.status==="__add_new_status__"&&<input type="text" value={breakdownNewStatus} placeholder="Enter new vehicle status" required onChange={e=>setBreakdownNewStatus(e.target.value)}/>}</>:<>{f.type==="date"?<DateInput value={form[f.key]||""} required={f.required} onChange={value=>setForm(p=>({...p,[f.key]:value}))}/>:<input type={f.type==="number"?"number":f.type==="datetime-local"?"datetime-local":"text"} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</>}</label>)}</div></section>}
           </div>:<><div className="siteFields moduleFields">{config.fields.map(f=><label key={f.key}>{f.label}{f.type==="textarea"?<textarea value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>:f.type==="select"?<select value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<>{f.type==="date"?<DateInput value={form[f.key]||""} required={f.required} onChange={value=>setForm(p=>({...p,[f.key]:value}))}/>:<input type={f.type==="number"?"number":"text"} min={f.type==="number"?(f.key==="repeat_interval"?"0.01":"0"):undefined} placeholder={/category/i.test(f.key)?"Enter existing or new category":undefined} value={form[f.key]||""} required={f.required} onChange={e=>setForm(p=>({...p,[f.key]:e.target.value}))}/>}</>}</label>)}</div>{section==="ptc-assets"&&<div className="siteFields moduleFields"><label>Vehicle / Equipment Image (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setAssetImageFile(e.target.files?.[0]||null)}/><small>Upload JPG, PNG or WEBP image (max 5 MB). This image will be used on the asset card and hover preview. {editing?.image_url&&!assetImageFile?"Current custom image is saved; choose a new file to replace it.":""}</small></label>{assetImageFile&&<p>Selected image: {assetImageFile.name}</p>}</div>}</>}
           <div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primaryBtn siteSave" disabled={saving}>{saving?"Saving...":editing?"Save changes":"Save record"}</button></div>
         </form>
       </div>}
-      {section==="breakdowns"?<BreakdownBoard rows={rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} canManage={isAdmin||profile.role==="supervisor"} isAdmin={isAdmin} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} onDelete={remove} statusSaving={saving} hasMore={hasMoreBreakdowns} loadingMore={loadingMoreBreakdowns} onLoadMore={loadMoreBreakdowns}/>:<>
+      {section==="breakdowns"?<BreakdownBoard rows={rows} summaryRows={breakdownSummaryRows.length?breakdownSummaryRows:rows} filtered={filtered} loading={loading} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} canManage={isAdmin||profile.role==="supervisor"} isAdmin={isAdmin} siteName={siteName} onEdit={startEdit} onStatusUpdate={updateBreakdownStatus} onDelete={remove} statusSaving={saving} hasMore={hasMoreBreakdowns} loadingMore={loadingMoreBreakdowns} onLoadMore={loadMoreBreakdowns}/>:<>
       <div className="moduleToolbar moduleToolbarAdvanced">
         <input aria-label="Search records" placeholder="Search by PTC ID, name, description or summary" value={search} onChange={e=>setSearch(e.target.value)}/>
         <select aria-label="Filter records" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
