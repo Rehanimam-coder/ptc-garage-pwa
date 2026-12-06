@@ -986,3 +986,8 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .breakdownMetricEditor button{border:0;border-radius:6px;padding:6px 10px;background:#087a46;color:#fff;font-size:11px;font-weight:700;cursor:pointer}
 .breakdownMetricEditor button.secondary{background:#eef2f5;color:#334155}
 .breakdownMetricEditor button:disabled{opacity:.6;cursor:wait}
+
+.breakdownJobMeta>.breakdownMetricValue{display:grid;grid-template-columns:auto auto;align-items:start;justify-content:start;gap:3px;position:relative}
+.breakdownMetricValue>div:first-child{display:grid;gap:3px}
+.breakdownMetricEditor{position:relative;grid-column:1/-1;top:auto;left:auto;min-width:min(260px,80vw)}
+.breakdownMetricEdit{font-size:10px}
