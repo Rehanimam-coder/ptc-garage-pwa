@@ -139,6 +139,26 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     setSaving(false);
   }
 
+  async function deleteVisit(vehicle: Visit) {
+    if (!isAdmin || previewMode || !supabase) return;
+    const identity = [vehicle.ptc_id || "No PTC ID", vehicle.vehicle_type, siteName(vehicle.site_id)].join(" · ");
+    const confirmed = window.confirm(
+      "PERMANENTLY DELETE this vehicle visit?\n\n" + identity +
+      "\nIN: " + formatDateTime(vehicle.in_at) +
+      "\n\nThis will also delete this visit's OUT details, status history, linked parts orders and receipts, breakdown job, and generated maintenance-history entries. Other visits for the same PTC ID will remain. This cannot be undone."
+    );
+    if (!confirmed) return;
+    setSaving(true); setMessage("");
+    const { error } = await supabase.rpc("admin_delete_vehicle_visit", { p_visit_id: vehicle.id });
+    if (error) setMessage("Could not delete vehicle visit: " + error.message);
+    else {
+      setMessage("Vehicle visit and its linked records were permanently deleted.");
+      if (selectedId === vehicle.id) setSelectedId("");
+      await load();
+    }
+    setSaving(false);
+  }
+
   function selectForRelease(vehicle: Visit) {
     setSelectedId(vehicle.id);
     setPartsUsed(vehicle.parts_used || "");
@@ -267,7 +287,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     </div>}
 
     {(section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="moduleToolbar moduleToolbarAdvanced vehicleHistoryToolbar"><input aria-label="Search vehicle history" placeholder="Search PTC ID, site, vehicle type, problem..." value={historySearch} onChange={e=>setHistorySearch(e.target.value)}/><select aria-label="Filter vehicle status" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="all">All statuses</option>{Array.from(new Set(visibleVehicles.map(v=>statusFor(v)))).filter(Boolean).sort().map(s=><option key={s} value={s}>{s}</option>)}</select><button type="button" className="toolbarIconButton" aria-pressed={historyView==="cards"} title="Card view" onClick={()=>setHistoryView("cards")}>▦</button><button type="button" className="toolbarIconButton" aria-pressed={historyView==="table"} title="Excel table view" onClick={()=>setHistoryView("table")}>▤</button><span>{historyRows.length} records</span></div>}
-    {historyView==="table"&&(section === "vehicle-in-history" || section === "vehicle-out-history") ? <div className="moduleExcelTableWrap"><table className="moduleExcelTable"><thead><tr>{[{key:"ptc_id",label:"PTC ID"},{key:"site",label:"Site"},{key:"vehicle_type",label:"Vehicle Type"},{key:"purpose_of_visit",label:"Purpose"},{key:"status",label:"Status"},{key:"in_at",label:"Vehicle IN"},{key:"out_at",label:"Vehicle OUT"},{key:"complaint",label:"Problem"},{key:"duration",label:"Garage Duration"}].map(col=><th key={col.key}><button type="button" onClick={()=>{const key=col.key==="site"?"site":col.key==="status"?"status":col.key==="duration"?"in_at":col.key as any;setHistorySortDirection(historySort===key&&historySortDirection==="asc"?"desc":"asc");setHistorySort(key);}}>{col.label} {historySort===(col.key==="duration"?"in_at":col.key) ? (historySortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>Details</th></tr></thead><tbody>{historyRows.map(v=><tr key={v.id}><td>{v.ptc_id||"—"}</td><td>{siteName(v.site_id)}</td><td>{v.vehicle_type||"—"}</td><td>{v.purpose_of_visit||"—"}</td><td>{statusFor(v)}</td><td>{v.in_at?formatDateTime(v.in_at):"—"}</td><td>{v.out_at?formatDateTime(v.out_at):"—"}</td><td title={v.complaint||""}>{v.complaint||"—"}</td><td>{formatElapsedDuration(v.in_at,v.out_at)}</td><td><details><summary>View</summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN Remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT Remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Final Work</small><b>{v.final_work_description||v.work_description||"—"}</b></div></div></details></td></tr>)}</tbody></table></div> : (historyView==="cards" || !(section === "vehicle-in-history" || section === "vehicle-out-history")) && historyRows.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
+    {historyView==="table"&&(section === "vehicle-in-history" || section === "vehicle-out-history") ? <div className="moduleExcelTableWrap"><table className="moduleExcelTable"><thead><tr>{[{key:"ptc_id",label:"PTC ID"},{key:"site",label:"Site"},{key:"vehicle_type",label:"Vehicle Type"},{key:"purpose_of_visit",label:"Purpose"},{key:"status",label:"Status"},{key:"in_at",label:"Vehicle IN"},{key:"out_at",label:"Vehicle OUT"},{key:"complaint",label:"Problem"},{key:"duration",label:"Garage Duration"}].map(col=><th key={col.key}><button type="button" onClick={()=>{const key=col.key==="site"?"site":col.key==="status"?"status":col.key==="duration"?"in_at":col.key as any;setHistorySortDirection(historySort===key&&historySortDirection==="asc"?"desc":"asc");setHistorySort(key);}}>{col.label} {historySort===(col.key==="duration"?"in_at":col.key) ? (historySortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>Details</th>{isAdmin&&<th>Admin</th>}</tr></thead><tbody>{historyRows.map(v=><tr key={v.id}><td>{v.ptc_id||"—"}</td><td>{siteName(v.site_id)}</td><td>{v.vehicle_type||"—"}</td><td>{v.purpose_of_visit||"—"}</td><td>{statusFor(v)}</td><td>{v.in_at?formatDateTime(v.in_at):"—"}</td><td>{v.out_at?formatDateTime(v.out_at):"—"}</td><td title={v.complaint||""}>{v.complaint||"—"}</td><td>{formatElapsedDuration(v.in_at,v.out_at)}</td><td><details><summary>View</summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN Remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT Remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Final Work</small><b>{v.final_work_description||v.work_description||"—"}</b></div></div></details></td>{isAdmin&&<td><button type="button" className="breakdownUpdateBtn secondary" disabled={saving||previewMode} onClick={()=>void deleteVisit(v)}>Delete visit</button></td>}</tr>)}</tbody></table></div> : (historyView==="cards" || !(section === "vehicle-in-history" || section === "vehicle-out-history")) && historyRows.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
       <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{vehicle.ptc_id || "No PTC ID"} - {vehicle.vehicle_type || "Vehicle"} - {siteName(vehicle.site_id)}</span><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
       <div className="recordCardFields">
         <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div>
@@ -287,6 +307,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         </div>
         <div className="recordCardFields expanded">{logsFor(vehicle.id).map(log => <div className="recordCardField" key={log.id}><small>{formatDateTime(log.changed_at)}</small><b>{log.vehicle_status}{log.reason ? " · " + log.reason : ""}</b></div>)}</div>
       </details>
+      {isAdmin&&<div className="siteFormActions" style={{justifyContent:"flex-end",marginTop:12}}><button type="button" className="breakdownUpdateBtn secondary" disabled={saving||previewMode} onClick={()=>void deleteVisit(vehicle)}>{saving?"Please wait...":"Delete this visit permanently"}</button></div>}
     </article>)}
     {!loading && historyRows.length === 0 && (section === "vehicle-in-history" || section === "vehicle-out-history") && <div className="siteEmpty">No vehicle history records match this search or filter.</div>}
     {loading && <div className="siteEmpty">Loading vehicle records...</div>}
