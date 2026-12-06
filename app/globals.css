@@ -950,3 +950,26 @@ html[dir="rtl"] .appShell .vehicleFileCard:hover{transform:translateX(-2px)}
 html[dir="rtl"] .appShell .breakdownDonutHeading:before{order:0}
 html[dir="rtl"] .appShell .languageToggle{direction:ltr}
 html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important}
+
+
+/* Breakdown table: readable status labels and balanced column widths. */
+.breakdownRecordsTable{min-width:1720px;table-layout:auto}
+.breakdownRecordsTable th:nth-child(1),.breakdownRecordsTable td:nth-child(1){min-width:88px}
+.breakdownRecordsTable th:nth-child(2),.breakdownRecordsTable td:nth-child(2){min-width:105px}
+.breakdownRecordsTable th:nth-child(3),.breakdownRecordsTable td:nth-child(3){min-width:145px}
+.breakdownRecordsTable th:nth-child(4),.breakdownRecordsTable td:nth-child(4){min-width:105px}
+.breakdownRecordsTable th:nth-child(5),.breakdownRecordsTable td:nth-child(5){width:220px;min-width:220px;white-space:normal}
+.breakdownRecordsTable td:nth-child(5){line-height:1.45;overflow-wrap:anywhere}
+.breakdownRecordsTable th:nth-child(6),.breakdownRecordsTable td:nth-child(6){min-width:80px}
+.breakdownRecordsTable th:nth-child(7),.breakdownRecordsTable td:nth-child(7){width:215px;min-width:215px;white-space:nowrap}
+.breakdownRecordsTable td:nth-child(7) .breakdownStatus{display:inline-flex;max-width:none;white-space:nowrap;overflow:visible}
+.breakdownRecordsTable th:nth-child(8),.breakdownRecordsTable td:nth-child(8),
+.breakdownRecordsTable th:nth-child(9),.breakdownRecordsTable td:nth-child(9),
+.breakdownRecordsTable th:nth-child(10),.breakdownRecordsTable td:nth-child(10),
+.breakdownRecordsTable th:nth-child(11),.breakdownRecordsTable td:nth-child(11),
+.breakdownRecordsTable th:nth-child(12),.breakdownRecordsTable td:nth-child(12),
+.breakdownRecordsTable th:nth-child(13),.breakdownRecordsTable td:nth-child(13){min-width:118px;white-space:nowrap}
+.breakdownRecordsTable th:nth-child(14),.breakdownRecordsTable td:nth-child(14){min-width:125px;white-space:nowrap}
+.breakdownRecordsTable th:nth-child(15),.breakdownRecordsTable td:nth-child(15){min-width:120px}
+.breakdownRecordsTable th:nth-child(16),.breakdownRecordsTable td:nth-child(16){min-width:180px}
+.breakdownRecordsTable th:nth-child(17),.breakdownRecordsTable td:nth-child(17){min-width:275px}
