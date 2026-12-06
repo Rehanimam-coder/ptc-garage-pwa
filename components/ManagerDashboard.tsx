@@ -328,7 +328,41 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const records = calculableDurations.filter(value => value >= band.min && value < band.max).length;
     return { "Duration band": band.label, "Records": records, ["Share of " + calculableDurations.length + " calculable records"]: calculableDurations.length ? (records / calculableDurations.length * 100).toFixed(1) + "%" : "0.0%" };
   });
-  const breakdownDetailRows = allBreakdownVisits.map(v => ({ "Entry Time": v.in_at ? formatDateTime(v.in_at) : "—", "PTC ID": v.ptc_id || "—", "Vehicle": v.vehicle_type || "—", "Site": siteName(sites, v.site_id), "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—", "Status": v.status === "OUT" || v.out_at ? "Closed" : (v.vehicle_status || "Check in Progress"), "Completed Time": v.out_at ? formatDateTime(v.out_at) : "—" }));
+  // Breakdown Details combines both operational sources: Breakdown Management register
+  // (breakdown_jobs) and vehicle IN/OUT visits marked for a breakdown (vehicle_visits).
+  const breakdownManagementDetailRows = data.breakdowns.map((r: any) => ({
+    "Record Source": "Breakdown Management",
+    "Entry Time": r.created_at ? formatDateTime(r.created_at) : (r.reported_date ? formatDate(r.reported_date) : "—"),
+    "PTC ID": r.ptc_id || "—",
+    "Vehicle": r.vehicle_type || r.asset_type || "—",
+    "Site": r.source_site || siteName(sites, r.site_id),
+    "Problem / Open Reason": r.complaint || r.remarks || r.problem_category || "—",
+    "Status": r.status || (r.completed_at ? "Completed" : "Open"),
+    "Completed Time": r.completed_at ? formatDateTime(r.completed_at) : "—",
+    "Reported Date": r.reported_date ? formatDate(r.reported_date) : "—",
+    "Category": r.problem_category || "—",
+    "Priority": r.priority || "—",
+    "Assigned To": r.assigned_to || "—",
+    "Repair Duration": r.repair_time || "—",
+    "Remarks": r.remarks || "—"
+  }));
+  const breakdownVehicleVisitDetailRows = allBreakdownVisits.map((v: any) => ({
+    "Record Source": "Vehicle IN/OUT",
+    "Entry Time": v.in_at ? formatDateTime(v.in_at) : "—",
+    "PTC ID": v.ptc_id || "—",
+    "Vehicle": v.vehicle_type || "—",
+    "Site": siteName(sites, v.site_id),
+    "Problem / Open Reason": v.complaint || v.in_remark || v.work_description || "—",
+    "Status": v.status === "OUT" || v.out_at ? "Closed" : (v.vehicle_status || "Check in Progress"),
+    "Completed Time": v.out_at ? formatDateTime(v.out_at) : "—",
+    "Reported Date": v.in_at ? formatDate(v.in_at) : "—",
+    "Category": v.purpose_of_visit || "Breakdown",
+    "Priority": "—",
+    "Assigned To": Array.isArray(v.work_details) ? v.work_details.map((w: any) => w.name).filter(Boolean).join(", ") || "—" : "—",
+    "Repair Duration": v.repair_time || "—",
+    "Remarks": v.in_remark || v.out_remark || "—"
+  }));
+  const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
   const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
