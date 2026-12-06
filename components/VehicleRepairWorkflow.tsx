@@ -153,6 +153,12 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       else if (linkedJob?.id) {
         const result = await supabase.from("breakdown_jobs").update({ status }).eq("id", linkedJob.id);
         error = result.error;
+        if (!error) {
+          const visitResult = await supabase.from("vehicle_visits").update({
+            vehicle_status: status, vehicle_status_updated_at: new Date().toISOString()
+          }).eq("id", vehicle.id).eq("status", "IN");
+          error = visitResult.error;
+        }
       } else {
         const result = await supabase.from("vehicle_visits").update({
           vehicle_status: status, vehicle_status_updated_at: new Date().toISOString()
