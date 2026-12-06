@@ -347,7 +347,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const breakdownProblemText = (value: unknown) => {
     const raw = String(value || "").trim();
     if (!raw) return "";
-    const summary = raw.match(/(?:^|\\n)\\s*Summary\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(?:Fault\\s*type|Fault\\s*category|Category|Priority)\\s*:|$)/i);
+    const summary = raw.match(/(?:^|\n)\s*Summary\s*:\s*([\s\S]*?)(?=\n\s*(?:Fault\s*type|Fault\s*category|Category|Priority)\s*:|$)/i);
     return summary ? summary[1].trim() : raw;
   };
   // Breakdown Details combines both operational sources: Breakdown Management register
