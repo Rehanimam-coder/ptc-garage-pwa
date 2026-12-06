@@ -27,11 +27,17 @@ const isoValue = (value: string) => value ? new Date(value).toISOString() : null
 const formatElapsedDuration = (startAt: string, endAt: string | null) => {
   const start = new Date(startAt).getTime();
   const end = endAt ? new Date(endAt).getTime() : Date.now();
-  if (!Number.isFinite(start) || end < start) return "—";
-  const totalHours = Math.floor((end - start) / 3600000);
-  const days = Math.floor(totalHours / 24);
-  const hours = totalHours % 24;
-  return [days ? `${days} day${days === 1 ? "" : "s"}` : "", hours ? `${hours} hour${hours === 1 ? "" : "s"}` : ""] .filter(Boolean).join(" ") || "Less than 1 hour";
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return "—";
+  const totalMinutes = Math.floor((end - start) / 60000);
+  if (totalMinutes < 1) return "Less than 1 minute";
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  return [
+    days ? days + " day" + (days === 1 ? "" : "s") : "",
+    hours ? hours + " hour" + (hours === 1 ? "" : "s") : "",
+    minutes ? minutes + " minute" + (minutes === 1 ? "" : "s") : ""
+  ].filter(Boolean).join(" ");
 };
 
 export default function VehicleRepairWorkflow({ section, profile, sites }: { section: string; profile: Profile; sites: Site[] }) {
@@ -264,8 +270,10 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     {historyView==="table"&&(section === "vehicle-in-history" || section === "vehicle-out-history") ? <div className="moduleExcelTableWrap"><table className="moduleExcelTable"><thead><tr>{[{key:"ptc_id",label:"PTC ID"},{key:"site",label:"Site"},{key:"vehicle_type",label:"Vehicle Type"},{key:"purpose_of_visit",label:"Purpose"},{key:"status",label:"Status"},{key:"in_at",label:"Vehicle IN"},{key:"out_at",label:"Vehicle OUT"},{key:"complaint",label:"Problem"},{key:"duration",label:"Garage Duration"}].map(col=><th key={col.key}><button type="button" onClick={()=>{const key=col.key==="site"?"site":col.key==="status"?"status":col.key==="duration"?"in_at":col.key as any;setHistorySortDirection(historySort===key&&historySortDirection==="asc"?"desc":"asc");setHistorySort(key);}}>{col.label} {historySort===(col.key==="duration"?"in_at":col.key) ? (historySortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>Details</th></tr></thead><tbody>{historyRows.map(v=><tr key={v.id}><td>{v.ptc_id||"—"}</td><td>{siteName(v.site_id)}</td><td>{v.vehicle_type||"—"}</td><td>{v.purpose_of_visit||"—"}</td><td>{statusFor(v)}</td><td>{v.in_at?formatDateTime(v.in_at):"—"}</td><td>{v.out_at?formatDateTime(v.out_at):"—"}</td><td title={v.complaint||""}>{v.complaint||"—"}</td><td>{formatElapsedDuration(v.in_at,v.out_at)}</td><td><details><summary>View</summary><div className="recordCardFields expanded"><div className="recordCardField"><small>IN Remarks</small><b>{v.in_remark||"—"}</b></div><div className="recordCardField"><small>OUT Remarks</small><b>{v.out_remark||"—"}</b></div><div className="recordCardField"><small>Final Work</small><b>{v.final_work_description||v.work_description||"—"}</b></div></div></details></td></tr>)}</tbody></table></div> : (historyView==="cards" || !(section === "vehicle-in-history" || section === "vehicle-out-history")) && historyRows.map(vehicle => <article className="recordCard vehicleMovementCard" key={vehicle.id}>
       <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{vehicle.ptc_id || "No PTC ID"} · {siteName(vehicle.site_id)}</span><h3>{vehicle.vehicle_type}</h3><small>{vehicle.purpose_of_visit || "Garage visit"}</small></div><span className={vehicle.status === "IN" ? "statusActive" : "statusInactive"}>{statusFor(vehicle)}</span></div>
       <div className="recordCardFields">
-        <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div><div className="recordCardField"><small>Garage IN</small><b>{formatDateTime(vehicle.in_at)}</b></div>
-        <div className="recordCardField"><small>Repair Time / Garage Duration</small><b>{formatElapsedDuration(vehicle.in_at, vehicle.out_at)}</b></div>
+        <div className="recordCardField"><small>Problem</small><b>{vehicle.complaint}</b></div>
+        <div className="recordCardField"><small>Vehicle IN Time</small><b>{formatDateTime(vehicle.in_at)}</b></div>
+        <div className="recordCardField"><small>Vehicle OUT Time</small><b>{vehicle.out_at ? formatDateTime(vehicle.out_at) : "Not released yet"}</b></div>
+        <div className="recordCardField"><small>Total Garage Duration</small><b>{formatElapsedDuration(vehicle.in_at, vehicle.out_at)}</b></div>
         <div className="recordCardField"><small>Open reason</small><b>{vehicle.open_reason || (vehicle.status === "IN" ? vehicle.complaint : "—")}</b></div>
       </div>
       <details className="recordCardDetails"><summary>View complete details & status history <span>→</span></summary>
