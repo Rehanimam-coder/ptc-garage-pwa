@@ -397,14 +397,13 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const exportSheets = [
     ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
     ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows],
-    ["Daily Maintenance Records", historyRows],
     ["General Stores", storeRows], ["Tasks & Projects", taskRows], ["General Stores Change History", data.storeHistory], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
   const filteredExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
     ? exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
         .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => String(row["Purpose"] || "").toLowerCase().includes("breakdown")) : rows] as [string, any[]])
-    : exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Maintenance Records"].includes(name))
+    : exportSheets.filter(([name]) => ["Vehicle Visits"].includes(name))
         .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => /maintenance|preventive|\bpm\b/i.test(String(row["Purpose"] || ""))) : rows] as [string, any[]]);
   const reportTypeLabel = reportType === "all" ? "All Reports" : reportType === "breakdown" ? "Breakdown Only" : "Maintenance Only";
 
@@ -566,7 +565,6 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     {!showExports && sectionTable("Overdue Preventive Maintenance", overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": formatDate(m.expected_due_date), "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) })), "No overdue preventive maintenance.")}
     {sectionTable("Parts Requests & Purchasing", orderRows, "No parts requests found for this period.")}
     {sectionTable("Parts Received", receiptRows, "No parts receipts found for this period.")}
-    {!showExports && sectionTable("Daily Maintenance Records", historyRows, "No daily maintenance records found for this period.")}
     {!showExports && sectionTable("Breakdown Status Change History", data.breakdownStatusHistory.map((r:any)=>({ "Breakdown ID":r.breakdown_job_id,"Status":r.status,"Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })), "No breakdown status changes found for this period.")}
     {!showExports && sectionTable("Vehicle Status Change History", data.vehicleStatusHistory.map((r:any)=>({ "Vehicle Visit ID":r.vehicle_visit_id,"Site":siteName(sites,r.site_id),"Status":r.vehicle_status,"Reason":r.reason||"—","Changed At":r.changed_at?formatDateTime(r.changed_at):"—" })), "No vehicle status changes found for this period.")}
     {sectionTable("Tasks & Projects", taskRows, "No tasks or projects found.")}
