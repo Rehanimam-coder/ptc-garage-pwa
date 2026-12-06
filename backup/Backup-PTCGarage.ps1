@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $AppRoot = Join-Path $env:LOCALAPPDATA "PTCGarageBackup"
 $SecretFile = Join-Path $AppRoot "secrets.json"
-$BackupRoot = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PTC Garage Backups"
+$BackupRoot = Join-Path $env:SystemDrive "PTC Garage Backups"
 $LogFile = Join-Path $AppRoot "backup.log"
 
 function Write-Log([string]$Message) {
