@@ -8,7 +8,7 @@ if (-not (Test-Path -LiteralPath $SourceScript)) {
 $AppRoot = Join-Path $env:LOCALAPPDATA "PTCGarageBackup"
 $InstalledScript = Join-Path $AppRoot "Backup-PTCGarage.ps1"
 $SecretFile = Join-Path $AppRoot "secrets.json"
-$BackupRoot = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PTC Garage Backups"
+$BackupRoot = Join-Path $env:SystemDrive "PTC Garage Backups"
 $TaskName = "PTC Garage Monthly Local Backup"
 
 New-Item -ItemType Directory -Force -Path $AppRoot, $BackupRoot | Out-Null
