@@ -68,8 +68,8 @@ function breakdownPartsWaitingDuration(row:any,now=Date.now()):string {
 }
 
 function breakdownRepairDuration(row:any):string {
-  const entry=parseBreakdownDate(row.source_file?row.entry_time_text:(row.started_at||row.created_at));
-  const completed=parseBreakdownDate(row.source_file?row.completed_time_text:row.completed_at);
+  const entry=parseBreakdownDate(row.started_at||row.entry_time_text||row.created_at);
+  const completed=parseBreakdownDate(row.completed_at||row.completed_time_text);
   if(entry&&completed&&completed.getTime()>=entry.getTime()){
     const totalMinutes=Math.floor((completed.getTime()-entry.getTime())/60000);
     const days=Math.floor(totalMinutes/1440);
