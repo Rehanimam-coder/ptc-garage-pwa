@@ -400,7 +400,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   const filteredExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
     ? exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
-    : exportSheets.filter(([name]) => ["Daily Maintenance Records", "Preventive Maintenance", "Overdue Preventive Maintenance"].includes(name));
+        .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => String(row["Purpose"] || "").toLowerCase().includes("breakdown")) : rows] as [string, any[]])
+    : exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Maintenance Records", "Preventive Maintenance", "Overdue Preventive Maintenance"].includes(name))
+        .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => /maintenance|preventive|\bpm\b/i.test(String(row["Purpose"] || ""))) : rows] as [string, any[]]);
   const reportTypeLabel = reportType === "all" ? "All Reports" : reportType === "breakdown" ? "Breakdown Only" : "Maintenance Only";
 
   function downloadExcel() {
