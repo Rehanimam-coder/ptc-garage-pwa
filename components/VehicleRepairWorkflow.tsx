@@ -75,9 +75,9 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const visibleVehicles = useMemo(() => {
     const rows = siteFilter ? vehicles.filter(v => v.site_id === siteFilter) : vehicles;
     // Operational pages show only their IN / OUT forms.
-    // Every saved IN movement is listed in IN History; released vehicles appear in OUT History.
+    // IN History contains only vehicles still inside the garage; released vehicles move to OUT History.
     if (section === "vehicle-in" || section === "vehicle-out") return [];
-    if (section === "vehicle-in-history") return rows;
+    if (section === "vehicle-in-history") return rows.filter(v => v.status === "IN");
     return rows.filter(v => v.status === "OUT");
   }, [vehicles, siteFilter, section]);
 
