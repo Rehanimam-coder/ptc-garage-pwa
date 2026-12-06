@@ -63,7 +63,7 @@ function breakdownRepairDuration(row:any):string {
     const minutes=totalMinutes%60;
     return [days?days+"d":"",hours?hours+"h":"",minutes?minutes+"m":""].filter(Boolean).join(" ")||"0m";
   }
-  return breakdownRepairDuration(row);
+  return row.repair_time||"—";
 }
 
 function BreakdownBoard({rows,filtered,loading,search,setSearch,statusFilter,setStatusFilter,canManage,siteName,onEdit,onStatusUpdate,onDelete,isAdmin,statusSaving,hasMore,loadingMore,onLoadMore}:{
