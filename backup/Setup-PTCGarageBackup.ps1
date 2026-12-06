@@ -51,11 +51,9 @@ $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($currentUs
 Set-Acl -LiteralPath $SecretFile -AclObject $acl
 
 $actionArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $InstalledScript + '" -Quiet'
-$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $actionArgs
-$trigger = New-ScheduledTaskTrigger -Monthly -DaysOfMonth 1 -At 9:00AM
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 3) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-$principal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description "Creates a verified PTC Garage database and Storage backup in this PC's Documents folder. Does not modify source data." -Force | Out-Null
+$taskCommand = 'powershell.exe ' + $actionArgs
+& schtasks.exe /Create /TN $TaskName /SC MONTHLY /D 1 /ST 09:00 /TR $taskCommand /RU $currentUser /IT /RL LIMITED /F
+if ($LASTEXITCODE -ne 0) { throw "Windows could not create the monthly scheduled task. Exit code: $LASTEXITCODE" }
 
 $desktop = [Environment]::GetFolderPath("Desktop")
 $shortcutPath = Join-Path $desktop "Run PTC Garage Backup.lnk"
@@ -70,7 +68,7 @@ $shortcut.Save()
 Write-Host ""
 Write-Host "Setup completed." -ForegroundColor Green
 Write-Host "Automatic backup: monthly on day 1 at 9:00 AM (UAE local PC time)."
-Write-Host "If the PC is off, the task starts when the PC is next available and you are signed in."
+Write-Host "The scheduled task runs monthly when this Windows user is signed in."
 Write-Host "Manual backup: double-click 'Run PTC Garage Backup' on your Desktop."
 Write-Host "Backup folder: $BackupRoot"
 Write-Host ""
