@@ -124,6 +124,8 @@ export default function Home() {
   const [newUserId,setNewUserId]=useState("");
   const [newUserName,setNewUserName]=useState("");
   const [newUserPassword,setNewUserPassword]=useState("");
+  const [showNewUserPassword,setShowNewUserPassword]=useState(false);
+  const [createdCredentials,setCreatedCredentials]=useState<{userId:string;password:string;fullName:string}|null>(null);
   const [newUserRole,setNewUserRole]=useState<"supervisor"|"storekeeper"|"manager">("supervisor");
   const [newUserSiteId,setNewUserSiteId]=useState("");
   const todayISO = new Date().toISOString().slice(0,10);
@@ -242,25 +244,37 @@ export default function Home() {
     e.preventDefault();
     if (!supabase) return;
     if (newUserRole === "supervisor" && !newUserSiteId) { setUserMessage("Please assign a site to this Supervisor."); return; }
-    setUserSaving(true); setUserMessage("");
+    setUserSaving(true); setUserMessage(""); setCreatedCredentials(null);
+    const credentials = { userId: newUserId.trim().toLowerCase(), password: newUserPassword, fullName: newUserName.trim() };
     const { data, error } = await supabase.functions.invoke("manage-user", { body: {
-      action: "create", userId: newUserId.trim(), fullName: newUserName.trim(), password: newUserPassword,
+      action: "create", userId: credentials.userId, fullName: credentials.fullName, password: credentials.password,
       role: newUserRole, siteId: newUserRole === "supervisor" ? newUserSiteId : null
     }});
     let detail = data?.error || error?.message || "Unknown error";
     if (error && "context" in error && error.context instanceof Response) {
-      try {
-        const body = await error.context.clone().json();
-        if (body?.error) detail = body.error;
-      } catch { /* Keep the SDK error message if the response is not JSON. */ }
+      try { const body = await error.context.clone().json(); if (body?.error) detail = body.error; } catch { /* Keep SDK error. */ }
     }
     if (error || data?.error) setUserMessage("Could not create account: " + detail);
     else {
-      setUserMessage("User account created successfully. Share the User ID and password securely with the employee.");
-      setNewUserId(""); setNewUserName(""); setNewUserPassword(""); setNewUserRole("supervisor"); setNewUserSiteId("");
+      setCreatedCredentials(credentials);
+      setUserMessage("Account created. Copy and securely share these credentials now; the password will not be shown again after you leave this page.");
+      setNewUserId(""); setNewUserName(""); setNewUserPassword(""); setShowNewUserPassword(false); setNewUserRole("supervisor"); setNewUserSiteId("");
       await loadTeamUsers(); await loadCounts(profile!);
     }
     setUserSaving(false);
+  }
+
+  async function resetTeamUserPassword(user: Profile) {
+    if (!supabase || user.role === "admin") return;
+    const nextPassword = window.prompt("Set a new temporary password for " + (user.username || user.full_name) + " (minimum 12 characters):");
+    if (nextPassword === null) return;
+    if (nextPassword.length < 12) { setUserMessage("Password must contain at least 12 characters."); return; }
+    const confirmation = window.prompt("Re-enter the new password to confirm:");
+    if (confirmation !== nextPassword) { setUserMessage("Password reset cancelled: passwords did not match."); return; }
+    setUserMessage("");
+    const { data, error } = await supabase.functions.invoke("manage-user", { body: { action: "reset_password", userId: user.user_id, password: nextPassword } });
+    if (error || data?.error) setUserMessage("Could not reset password: " + (data?.error || error?.message || "Unknown error"));
+    else setUserMessage("Password reset successfully for " + (user.username || user.full_name) + ". Share the new password securely. The employee can sign in with it; use a separate browser/incognito window to test this account while keeping Admin signed in.");
   }
 
   async function toggleUserActive(user: Profile) {
@@ -706,17 +720,18 @@ export default function Home() {
               <div className="siteFields">
                 <label>User ID<input value={newUserId} onChange={e=>setNewUserId(e.target.value)} placeholder="e.g. SUP001" minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" required/></label>
                 <label>Full name<input value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="Employee full name" minLength={2} maxLength={100} required/></label>
-                <label>Password<input type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="At least 12 characters" minLength={12} required autoComplete="new-password"/></label>
+                <label>Password<div className="passwordInputWrap"><input type={showNewUserPassword?"text":"password"} value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="At least 12 characters" minLength={12} required autoComplete="new-password"/><button type="button" className="iconAction" onClick={()=>setShowNewUserPassword(v=>!v)}>{showNewUserPassword?"Hide":"Show"}</button></div></label>
                 <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"storekeeper"|"manager")}><option value="supervisor">Supervisor</option><option value="storekeeper">Store Keeper</option><option value="manager">Manager (Read only)</option></select></label>
                 {newUserRole==="supervisor" && <label>Assigned site<select value={newUserSiteId} onChange={e=>setNewUserSiteId(e.target.value)} required><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
               </div>
-              {userMessage && <div className={userMessage.includes("successfully")?"siteSuccess":"siteError"}>{userMessage}</div>}
+              {userMessage && <div className={userMessage.includes("successfully")||userMessage.includes("created")?"siteSuccess":"siteError"}>{userMessage}</div>}
+              {createdCredentials && <div className="siteFormCard credentialReveal"><div className="siteFormTitle"><div className="siteIcon"><LockKeyhole size={20}/></div><div><h3>New account credentials — shown once</h3><p>Save these details now. For security, the app will not store or retrieve this password later.</p></div></div><div className="siteFields"><label>User ID<input readOnly value={createdCredentials.userId}/></label><label>Password<input readOnly type="text" value={createdCredentials.password}/></label></div><div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>void navigator.clipboard.writeText("User ID: "+createdCredentials.userId+"\\nPassword: "+createdCredentials.password)}>Copy credentials</button><button type="button" className="secondaryBtn" onClick={()=>setCreatedCredentials(null)}>Hide credentials</button></div></div>}
               <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={userSaving}>{userSaving?"Creating account...":"Create account"} <Plus size={17}/></button></div>
             </form>
           </div>
           <div className="siteListHeader"><div><h3>Team accounts</h3><p>{teamUsers.filter(u=>u.is_active).length} active · {teamUsers.length} total accounts</p></div><span className="siteCount">{teamUsers.length} Users</span></div>
-          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="manager"?"Manager (Read only)":"Store Keeper"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="manager"?"All sites (reports only)":"All sites (parts only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div><div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
-          <div className="siteFootnote"><LockKeyhole size={15}/> Passwords are not displayed after creation. Deactivated users are blocked at sign-in; existing records remain unchanged.</div>
+          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="manager"?"Manager (Read only)":"Store Keeper"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="manager"?"All sites (reports only)":"All sites (parts only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div><div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
+          <div className="siteFootnote"><LockKeyhole size={15}/> New passwords are shown once at account creation. Use Reset password to set a new password; existing passwords cannot be viewed. To test a team account, sign in from a separate browser or Incognito window so your Admin session stays open.</div>
         </section>}
         {section==="sites" && profile.role==="admin" && <section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Manage your garage locations</h1><p>Add new sites, update details and control which locations are active.</p></div><button className="refreshBtn" onClick={loadSites}><RefreshCw size={16}/> Refresh</button></div>
