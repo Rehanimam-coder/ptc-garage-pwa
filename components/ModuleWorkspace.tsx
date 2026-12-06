@@ -166,7 +166,6 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   const saveMetricEdit=async()=>{
     if(!metricEditor||!supabase||metricSaving)return;
     const {row,key}=metricEditor;
-    if(isPreview)return;
     setMetricSaving(true);
     const iso=(v:string)=>v?new Date(v).toISOString():null;
     const update:any={};
@@ -190,7 +189,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   const metric=(row:any,key:string,title:string,value:any)=> <div className="breakdownMetricValue">
     <div><small>{title}</small><b>{value||"—"}</b></div>
     {canManage&&<button type="button" className="breakdownMetricEdit" title={"Edit "+title} aria-label={"Edit "+title} onClick={()=>openMetricEditor(row,key)}>✏️</button>}
-    {metricEditor?.row.id===row.id&&metricEditor.key===key&&<div className="breakdownMetricEditor">
+    {metricEditor&&metricEditor.row.id===row.id&&metricEditor.key===key&&<div className="breakdownMetricEditor">
       {key==="repair_time"||key==="waiting_duration"?<><label>Start date &amp; time<input type="datetime-local" value={metricDraft.start||""} onChange={e=>setMetricDraft(p=>({...p,start:e.target.value}))}/></label><label>End date &amp; time<input type="datetime-local" value={metricDraft.end||""} onChange={e=>setMetricDraft(p=>({...p,end:e.target.value}))}/></label></>:key==="assigned_to"?<label>Assigned to<input value={metricDraft.value||""} onChange={e=>setMetricDraft(p=>({...p,value:e.target.value}))}/></label>:<label>{title}<input type="datetime-local" value={metricDraft.value||""} onChange={e=>setMetricDraft(p=>({...p,value:e.target.value}))}/></label>}
       <div><button type="button" disabled={metricSaving} onClick={()=>void saveMetricEdit()}>{metricSaving?"Saving...":"Save"}</button><button type="button" className="secondary" onClick={()=>setMetricEditor(null)}>Cancel</button></div>
     </div>}
