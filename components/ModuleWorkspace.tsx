@@ -16,7 +16,7 @@ const configs: Record<string, Config> = {
   breakdowns: { table: "breakdown_jobs", title: "Breakdown Management", description: "Track each breakdown incident, its status, parts timeline and completion details.", fields: [
     {key:"ptc_id",label:"PTC ID"},{key:"vehicle_type",label:"Vehicle or equipment"},{key:"reported_date",label:"Date reported",type:"date"},{key:"source_site",label:"Source site"},{key:"problem_category",label:"Problem category",type:"select",options:["Breakdown","Minor Fault","Completed"],required:true},{key:"complaint",label:"Problem description",type:"textarea",required:true},
     {key:"priority",label:"Priority",type:"select",options:["Low","Normal","High","Urgent"],required:true},{key:"status",label:"Vehicle status",type:"select",options:["Detecting the issue","Check in Progress","Work in Progress","Waiting for Parts","Parts Received","Sent service center","Send outside garage","Need to send service center","Under Investigation","Completed"],required:true},
-    {key:"assigned_to",label:"Assigned to"},{key:"entry_time_text",label:"Entry time"},{key:"completed_time_text",label:"Completed time"},{key:"repair_time",label:"Repair time"},{key:"parts_order_date_text",label:"Waiting since"},{key:"parts_received_date_text",label:"Parts received at"},{key:"waiting_days_for_parts",label:"Waiting days for parts"},{key:"remarks",label:"Remarks",type:"textarea"}
+    {key:"assigned_to",label:"Assigned to"},{key:"remarks",label:"Remarks",type:"textarea"}
   ]},
   maintenance: { table: "preventive_maintenance", title: "Preventive Maintenance", description: "Set up recurring maintenance schedules and monitor due dates by time, distance or operating hours.", fields: [
     {key:"ptc_id",label:"PTC ID",required:true},{key:"vehicle_type",label:"Vehicle or equipment"},{key:"maintenance_work",label:"Maintenance work",type:"textarea",required:true},
@@ -333,9 +333,13 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
       if(eligible.length===1)visitId=eligible[0].id;
     }
     const now=new Date().toISOString();
+    const previousStatus=String(row.status||"").trim().toLowerCase();
+    const nextStatus=String(status||"").trim().toLowerCase();
     const jobUpdate:any={status};
-    if(isComplete)jobUpdate.completed_at=now;
+    if(isComplete)jobUpdate.completed_at=row.completed_at||now;
     else jobUpdate.completed_at=null;
+    if(nextStatus==="waiting for parts"&&previousStatus!=="waiting for parts")jobUpdate.parts_ordered_at=now;
+    if(nextStatus==="parts received"&&previousStatus!=="parts received")jobUpdate.parts_received_at=now;
     if(visitId){jobUpdate.vehicle_visit_id=visitId;jobUpdate.source_vehicle_visit_id=visitId;}
     const {error:jobError}=await supabase.from("breakdown_jobs").update(jobUpdate).eq("id",row.id);
     if(jobError){setMessage("Could not update breakdown status: "+jobError.message);setSaving(false);return;}
@@ -367,7 +371,15 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     config.fields.forEach(f=>{const v=form[f.key]?.trim()||null;payload[f.key]=f.type==="number"?(v===null?null:Number(v)):f.type==="datetime-local"?(v===null?null:new Date(v).toISOString()):v;});
     if(section==="breakdowns"){
        if(form.status==="__add_new_status__"){if(!breakdownNewStatus.trim()){setMessage("Enter the new vehicle status before saving.");return;}payload.status=breakdownNewStatus.trim();}
-       payload.vehicle_type=payload.vehicle_type||"Vehicle";
+       const now=new Date().toISOString();
+        const nextStatus=String(payload.status||"").trim().toLowerCase();
+        const previousStatus=String(editing?.status||"").trim().toLowerCase();
+        if(!editing)payload.started_at=now;
+        if(["completed","complete","done","closed"].includes(nextStatus))payload.completed_at=editing?.completed_at||now;
+        else if(editing)payload.completed_at=null;
+        if(nextStatus==="waiting for parts"&&previousStatus!=="waiting for parts")payload.parts_ordered_at=now;
+        if(nextStatus==="parts received"&&previousStatus!=="parts received")payload.parts_received_at=now;
+        payload.vehicle_type=payload.vehicle_type||"Vehicle";
       const description=form.complaint?.trim()||"";
       payload.complaint=[breakdownSummary.trim()?`Summary: ${breakdownSummary.trim()}`:"",breakdownFaultType!=="Mechanical"?`Fault type: ${breakdownFaultType}`:"",description].filter(Boolean).join("\n\n");
     }
