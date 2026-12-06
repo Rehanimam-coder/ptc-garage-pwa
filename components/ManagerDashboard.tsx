@@ -342,18 +342,26 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const records = calculableDurations.filter(value => value >= band.min && value < band.max).length;
     return { "Duration band": band.label, "Records": records, ["Share of " + calculableDurations.length + " calculable records"]: calculableDurations.length ? (records / calculableDurations.length * 100).toFixed(1) + "%" : "0.0%" };
   });
+  // Imported/new Breakdown Management rows may store a structured form summary in complaint.
+  // Show only the actual Summary value as the problem; keep fault type/category in its own column.
+  const breakdownProblemText = (value: unknown) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const summary = raw.match(/(?:^|\\n)\\s*Summary\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(?:Fault\\s*type|Fault\\s*category|Category|Priority)\\s*:|$)/i);
+    return summary ? summary[1].trim() : raw;
+  };
   // Breakdown Details combines both operational sources: Breakdown Management register
   // (breakdown_jobs) and vehicle IN/OUT visits marked for a breakdown (vehicle_visits).
   const breakdownManagementDetailRows = data.breakdowns.map((r: any) => ({
     "Record Source": "Breakdown Management",
-    "Entry Time": r.created_at ? formatDateTime(r.created_at) : (r.reported_date ? formatDate(r.reported_date) : "—"),
+    "Entry Time": formatImportedDateTime(r.entry_time_text || r.created_at || r.reported_date),
     "PTC ID": r.ptc_id || "—",
     "Vehicle": r.vehicle_type || r.asset_type || "—",
     "Site": r.source_site || siteName(sites, r.site_id),
-    "Problem / Open Reason": r.complaint || r.remarks || r.problem_category || "—",
+    "Problem / Open Reason": breakdownProblemText(r.complaint) || breakdownProblemText(r.remarks) || "—",
     "Status": r.status || (r.completed_at ? "Completed" : "Open"),
     "Completed Time": formatImportedDateTime(r.completed_time_text || r.completed_at),
-    "Reported Date": r.reported_date ? formatDate(r.reported_date) : "—",
+    "Reported Date": r.reported_date ? formatDate(r.reported_date) : r.created_at ? formatDate(r.created_at) : "—",
     "Category": r.problem_category || "—",
     "Priority": r.priority || "—",
     "Assigned To": r.assigned_to || "—",
@@ -410,10 +418,10 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       return "<h2>" + esc(title) + "</h2><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") : "<tr><td>No records in selected period</td></tr>") + "</tbody></table>";
     };
-    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}th{background:#eef2f7}tr{page-break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>PTC Garage - Maintenance Manager</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
+    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC Manager Report</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:22px}h2{font-size:16px;margin:24px 0 8px;page-break-after:avoid}p{color:#475569}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}th{background:#eef2f7}tr{page-break-inside:avoid}.pdf-toolbar{position:sticky;top:0;display:flex;gap:10px;padding:12px;background:#fff;border-bottom:1px solid #cbd5e1;margin:-24px -24px 20px;z-index:5}.pdf-toolbar button{border:0;border-radius:8px;padding:10px 16px;background:#173b5e;color:#fff;font-weight:700;cursor:pointer}.pdf-toolbar .close{background:#e2e8f0;color:#17324d}@media print{body{padding:0}.pdf-toolbar{display:none!important}@page{size:landscape;margin:12mm}}</style></head><body><div class='pdf-toolbar'><button onclick='window.print()'>Save / Download PDF</button><button class='close' onclick='window.close()'>Close Preview</button></div><h1>PTC Garage - Maintenance Manager</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
       "<p>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + totalCost + "</p>" +
       exportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</body></html>";
-    popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus(); popup.print();
+    popup.document.open(); popup.document.write(html); popup.document.close(); popup.focus();
   }
 
   const uniqueVehicleRows = visitRows.filter((row, index, all) => row["PTC ID"] && all.findIndex(other => other["PTC ID"] === row["PTC ID"]) === index);
