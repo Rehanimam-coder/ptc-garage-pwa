@@ -128,6 +128,7 @@ export default function Home() {
   const [createdCredentials,setCreatedCredentials]=useState<{userId:string;password:string;fullName:string}|null>(null);
   const [newUserRole,setNewUserRole]=useState<"supervisor"|"storekeeper"|"manager">("supervisor");
   const [newUserSiteId,setNewUserSiteId]=useState("");
+  const [supervisorSiteSelections,setSupervisorSiteSelections]=useState<Record<string,string>>({});
   const todayISO = new Date().toISOString().slice(0,10);
   const [reportFrom,setReportFrom]=useState(todayISO);
   const [reportTo,setReportTo]=useState(todayISO);
@@ -285,6 +286,26 @@ export default function Home() {
     const { data, error } = await supabase.functions.invoke("manage-user", { body: { action: "set_active", userId: user.user_id, isActive: next } });
     if (error || data?.error) setUserMessage("Could not update user: " + (data?.error || error?.message || "Unknown error"));
     else { setUserMessage("User " + (next ? "activated" : "deactivated") + " successfully."); await loadTeamUsers(); }
+  }
+
+  async function transferSupervisorSite(user: Profile) {
+    if (!supabase || user.role !== "supervisor") return;
+    const nextSiteId = supervisorSiteSelections[user.user_id] || "";
+    const currentSite = sites.find(site => site.id === user.site_id)?.name || "Unassigned";
+    const nextSite = sites.find(site => site.id === nextSiteId)?.name || "";
+    if (!nextSiteId) { setUserMessage("Please select a destination site."); return; }
+    if (nextSiteId === user.site_id) { setUserMessage("This supervisor is already assigned to " + nextSite + "."); return; }
+    if (!window.confirm("Transfer " + (user.username || user.full_name) + " from " + currentSite + " to " + nextSite + "? The login ID/password will remain unchanged and previous site records will stay with the original site.")) return;
+    setUserSaving(true); setUserMessage("");
+    const { error } = await supabase.from("profiles").update({ site_id: nextSiteId }).eq("user_id", user.user_id).eq("role", "supervisor");
+    if (error) {
+      setUserMessage("Could not transfer supervisor: " + error.message);
+    } else {
+      setUserMessage((user.username || user.full_name) + " transferred from " + currentSite + " to " + nextSite + ". Login credentials are unchanged. Ask the supervisor to sign out and sign in again to refresh site access.");
+      setSupervisorSiteSelections(current => ({ ...current, [user.user_id]: nextSiteId }));
+      await loadTeamUsers();
+    }
+    setUserSaving(false);
   }
 
   async function loadSites() {
@@ -730,7 +751,7 @@ export default function Home() {
             </form>
           </div>
           <div className="siteListHeader"><div><h3>Team accounts</h3><p>{teamUsers.filter(u=>u.is_active).length} active · {teamUsers.length} total accounts</p></div><span className="siteCount">{teamUsers.length} Users</span></div>
-          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="manager"?"Manager (Read only)":"Store Keeper"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="manager"?"All sites (reports only)":"All sites (parts only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div><div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<><button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button></>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
+          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="manager"?"Manager (Read only)":"Store Keeper"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="manager"?"All sites (reports only)":"All sites (parts only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div>{user.role==="supervisor" && <div className="siteFormCard" style={{marginTop:14,padding:16}}><label>Change supervisor site<select style={{display:"block",width:"100%",marginTop:8}} value={supervisorSiteSelections[user.user_id] ?? user.site_id ?? ""} onChange={e=>setSupervisorSiteSelections(current=>({...current,[user.user_id]:e.target.value}))}><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}{site.id===user.site_id?" (Current)":""}</option>)}</select></label><button type="button" className="secondaryBtn" style={{marginTop:10}} disabled={userSaving || !(supervisorSiteSelections[user.user_id] ?? user.site_id) || (supervisorSiteSelections[user.user_id] ?? user.site_id)===user.site_id} onClick={()=>void transferSupervisorSite(user)}><MapPin size={15}/> {userSaving?"Updating...":"Transfer site"}</button></div>}<div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<><button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button></>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> New passwords are shown once at account creation. Use Reset password to set a new password; existing passwords cannot be viewed. To test a team account, sign in from a separate browser or Incognito window so your Admin session stays open.</div>
         </section>}
         {section==="sites" && profile.role==="admin" && <section className="sitePage">
