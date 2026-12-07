@@ -301,7 +301,14 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     setLoading(true); setMessage("");
     const pageSize = section === "breakdowns" ? 100 : 1000;
     let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(0,pageSize-1);
-    if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects" && config.table !== "breakdown_jobs") q = q.eq("site_id",siteId);
+    if (section === "breakdowns" && siteId) {
+      const selectedSiteName = sites.find(site => site.id === siteId)?.name;
+      q = selectedSiteName
+        ? q.or(`site_id.eq.${siteId},source_site.eq."${selectedSiteName.replace(/"/g, '\\"')}"`)
+        : q.eq("site_id",siteId);
+    } else if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects") {
+      q = q.eq("site_id",siteId);
+    }
     const {data,error} = await q;
     if (error) setMessage("Unable to load records: " + error.message);
     else {
@@ -312,7 +319,14 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         const allRows:any[]=[];
         let from=0;
         while(true){
-          const {data:batch,error:batchError}=await supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(from,from+999);
+          let summaryQuery=supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(from,from+999);
+          if(siteId){
+            const selectedSiteName=sites.find(site=>site.id===siteId)?.name;
+            summaryQuery=selectedSiteName
+              ? summaryQuery.or(`site_id.eq.${siteId},source_site.eq."${selectedSiteName.replace(/"/g, '\\"')}"`)
+              : summaryQuery.eq("site_id",siteId);
+          }
+          const {data:batch,error:batchError}=await summaryQuery;
           if(batchError){setMessage("Breakdown records loaded, but dashboard totals could not refresh: "+batchError.message);break;}
           allRows.push(...(batch||[]));
           if(!batch||batch.length<1000)break;
@@ -328,6 +342,12 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     setLoadingMoreBreakdowns(true);
     const pageSize = 100;
     let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(rows.length,rows.length+pageSize-1);
+    if(siteId){
+      const selectedSiteName=sites.find(site=>site.id===siteId)?.name;
+      q=selectedSiteName
+        ? q.or(`site_id.eq.${siteId},source_site.eq."${selectedSiteName.replace(/"/g, '\\"')}"`)
+        : q.eq("site_id",siteId);
+    }
     const {data,error} = await q;
     if (error) setMessage("Unable to load older breakdowns: " + error.message);
     else {
