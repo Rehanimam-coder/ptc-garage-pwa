@@ -656,10 +656,48 @@ function AuditHistory({profile}:{profile:Profile}){
  useEffect(()=>{void(async()=>{const [{data,error},{data:profiles}]=await Promise.all([supabase!.from("audit_logs").select("*").order("created_at",{ascending:false}).limit(500),supabase!.from("profiles").select("user_id,full_name,username")]);if(error)setError(error.message);else setRows(data||[]);setPeople(Object.fromEntries((profiles||[]).map((p:any)=>[p.user_id,p.full_name||p.username||"Team member"])));})();},[]);
  return <section className="sitePage"><div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Audit history</h1><p>System-recorded changes across operational modules.</p></div></div>{error&&<div className="siteError">{error}</div>}<div className="recordCardGrid">{rows.map(r=><article className="recordCard" key={r.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{formatDateTime(r.created_at)}</span><h3>{r.action} · {String(r.module||"").replace(/_/g," ")}</h3><small>{people[r.user_id]||"System / service account"}</small></div><span className="recordStatus">Audit</span></div><div className="recordCardFields"><div className="recordCardField"><small>Module</small><b>{String(r.module||"").replace(/_/g," ")}</b></div><div className="recordCardField"><small>Changed fields</small><b>{Array.isArray(r.details?.changed_fields)?r.details.changed_fields.join(", "):Object.keys(r.details||{}).filter(k=>!["site_id","record_id"].includes(k)).join(", ")||"Record activity"}</b></div></div></article>)}{rows.length===0&&<div className="siteEmpty">No audit records found.</div>}</div></section>;
 }
+function formatStorageSize(value:number){
+ const bytes=Math.max(0,Number(value)||0);
+ if(bytes<1024)return bytes+" B";
+ const units=["KB","MB","GB","TB"];let size=bytes/1024;let unit=0;
+ while(size>=1024&&unit<units.length-1){size/=1024;unit++;}
+ return size.toFixed(2)+" "+units[unit];
+}
 function SystemHealth({sites}:{sites:Site[]}){
- const [health,setHealth]=useState<any[]>([]);const [checked,setChecked]=useState(false);
- useEffect(()=>{void(async()=>{const tables=["sites","profiles","vehicle_visits","parts_orders","parts_receipts","breakdown_jobs","preventive_maintenance","maintenance_history","maintenance_import_batches","maintenance_import_staging","ptc_assets","general_store_items","tasks_projects"];const out=await Promise.all(tables.map(async t=>{const {count,error}=await supabase!.from(t).select("*",{count:"exact",head:true});return {table:t,ok:!error,count:count||0,error:error?.message};}));setHealth(out);setChecked(true);})();},[]);
- return <section className="sitePage"><div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>System health</h1><p>Live database connectivity and key table checks.</p></div><span className="statusActive">{sites.length} sites loaded</span></div><div className="recordCardGrid">{health.map(h=><article className="recordCard" key={h.table}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">DATABASE COMPONENT</span><h3>{h.table.replace(/_/g," ")}</h3><small>{h.error||"Query successful"}</small></div><span className={h.ok?"statusActive":"statusInactive"}>{h.ok?"Connected":"Error"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Visible records</small><b>{h.count}</b></div><div className="recordCardField"><small>Check status</small><b>{h.ok?"Passed":"Failed"}</b></div></div><details className="recordCardDetails"><summary>View record details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Component</small><b>{h.table.replace(/_/g," ")}</b></div><div className="recordCardField"><small>Diagnostic</small><b>{h.error||"Query successful"}</b></div></div></details></article>)}</div>{checked&&<p className="siteFootnote">Checks completed. Counts are subject to the signed-in role's Row Level Security visibility.</p>}</section>;
+ const [health,setHealth]=useState<any[]>([]);
+ const [usage,setUsage]=useState<any|null>(null);
+ const [checked,setChecked]=useState(false);
+ const [refreshing,setRefreshing]=useState(false);
+ const [storageError,setStorageError]=useState("");
+ async function refresh(){
+  setRefreshing(true);setStorageError("");
+  const tables=["sites","profiles","vehicle_visits","parts_orders","parts_receipts","breakdown_jobs","preventive_maintenance","maintenance_history","maintenance_import_batches","maintenance_import_staging","ptc_assets","general_store_items","tasks_projects"];
+  const [checks,storage]=await Promise.all([
+   Promise.all(tables.map(async t=>{const {count,error}=await supabase!.from(t).select("*",{count:"exact",head:true});return {table:t,ok:!error,count:count||0,error:error?.message};})),
+   supabase!.rpc("get_system_storage_usage")
+  ]);
+  setHealth(checks);
+  if(storage.error){setStorageError(storage.error.message);setUsage(null);}
+  else setUsage(storage.data);
+  setChecked(true);setRefreshing(false);
+ }
+ useEffect(()=>{void refresh();},[]);
+ const buckets=Array.isArray(usage?.buckets)?usage.buckets:[];
+ return <section className="sitePage">
+  <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>System health</h1><p>Database connectivity, database size and Supabase file storage usage.</p></div><div style={{display:"flex",alignItems:"center",gap:12}}><span className="statusActive">{sites.length} sites loaded</span><button className="primaryBtn" type="button" onClick={()=>void refresh()} disabled={refreshing}>{refreshing?"Checking…":"Refresh usage"}</button></div></div>
+  <div className="recordCardGrid">
+   <article className="recordCard"><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">DATABASE STORAGE</span><h3>Postgres database</h3><small>Actual database size reported by PostgreSQL</small></div><span className={usage?"statusActive":"statusInactive"}>{usage?"Available":"Unavailable"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Used storage</small><b>{usage?formatStorageSize(usage.database_bytes):"—"}</b></div><div className="recordCardField"><small>Raw size</small><b>{usage?Number(usage.database_bytes||0).toLocaleString()+" bytes":"—"}</b></div></div></article>
+   <article className="recordCard"><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">FILE STORAGE</span><h3>Supabase Storage</h3><small>Total size of stored objects across buckets</small></div><span className={usage?"statusActive":"statusInactive"}>{usage?"Available":"Unavailable"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Used storage</small><b>{usage?formatStorageSize(usage.storage_bytes):"—"}</b></div><div className="recordCardField"><small>Active buckets</small><b>{buckets.length}</b></div></div></article>
+  </div>
+  {storageError&&<div className="siteError">Storage usage could not be loaded: {storageError}</div>}
+  <div className="siteSectionHeading"><div><h2>Storage by bucket</h2><p>Usage is calculated from the stored file objects in each bucket.</p></div></div>
+  <div className="recordCardGrid">{buckets.map((b:any)=><article className="recordCard" key={b.bucket_id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">STORAGE BUCKET</span><h3>{b.bucket_id}</h3><small>{b.public?"Public bucket":"Private bucket"}</small></div><span className="recordStatus">{formatStorageSize(b.used_bytes)}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Used storage</small><b>{formatStorageSize(b.used_bytes)}</b></div><div className="recordCardField"><small>Per-file upload limit</small><b>{b.file_size_limit?formatStorageSize(b.file_size_limit):"Not set"}</b></div></div></article>)}</div>
+  {usage?.checked_at&&<p className="siteFootnote">Last checked: {new Date(usage.checked_at).toLocaleString()} · Refresh to fetch the latest figures.</p>}
+  <p className="siteFootnote">Note: database and file usage are shown separately. Supabase plan quota and remaining allowance are not exposed by this database check, so no estimated remaining space is displayed. The per-file upload limit is not the bucket quota.</p>
+  <div className="siteSectionHeading"><div><h2>Database connectivity checks</h2><p>Record counts and query status for key application tables.</p></div></div>
+  <div className="recordCardGrid">{health.map(h=><article className="recordCard" key={h.table}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">DATABASE COMPONENT</span><h3>{h.table.replace(/_/g," ")}</h3><small>{h.error||"Query successful"}</small></div><span className={h.ok?"statusActive":"statusInactive"}>{h.ok?"Connected":"Error"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Visible records</small><b>{h.count}</b></div><div className="recordCardField"><small>Check status</small><b>{h.ok?"Passed":"Failed"}</b></div></div><details className="recordCardDetails"><summary>View record details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Component</small><b>{h.table.replace(/_/g," ")}</b></div><div className="recordCardField"><small>Diagnostic</small><b>{h.error||"Query successful"}</b></div></div></details></article>)}</div>
+  {checked&&<p className="siteFootnote">Checks completed. Table counts are subject to Row Level Security visibility; storage totals are returned only to Admin accounts.</p>}
+ </section>;
 }
 function MasterData({profile}:{profile:Profile}){
  const [rows,setRows]=useState<any[]>([]);const [category,setCategory]=useState("Vehicle Type");const [code,setCode]=useState("");const [label,setLabel]=useState("");const [notice,setNotice]=useState("");
