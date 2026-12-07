@@ -12,14 +12,14 @@ const blankLine = (): WorkLine => ({ work: "", mechanic: "", unit: "Pcs", quanti
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
 
 function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteName: string) {
-  const lines = message.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+  const lines = message.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (!lines.length) throw new Error("Paste a WhatsApp maintenance message first.");
   let ptcId = "";
   let site: Site | undefined;
   let mechanics: string[] = [];
   const workLines: WorkLine[] = [];
-  const idPattern = /^(?:PTC\\s*ID\\s*[:#-]?\\s*)?([A-Z]{1,5})[\\s-]*(\\d{2,})(?:\\b.*)?$/i;
-  const numericIdPattern = /^(\\d{2,})(?:[.\\s].*)?$/;
+  const idPattern = /^(?:PTC\s*ID\s*[:#-]?\s*)?([A-Z]{1,5})[\s-]*(\d{2,})(?:\b.*)?$/i;
+  const numericIdPattern = /^(\d{2,})(?:[.\s].*)?$/;
   for (const line of lines) {
     const idMatch = line.match(idPattern);
     const numericMatch = line.match(numericIdPattern);
@@ -28,21 +28,21 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
     const siteMatch = sites.find(s => s.is_active && s.name.toLowerCase() === line.toLowerCase());
     if (!site && siteMatch) { site = siteMatch; continue; }
     if (assignedSiteName && assignedSiteName.toLowerCase() === line.toLowerCase()) continue;
-    if (/^(?:al\\s*aweer|al\\s*awir|latifa|hatta)$/i.test(line)) continue;
-    if (/^(?:site|location)\\s*[:：]/i.test(line)) {
-      const value = line.replace(/^(?:site|location)\\s*[:：]\\s*/i, "").trim();
+    if (/^(?:al\s*aweer|al\s*awir|latifa|hatta)$/i.test(line)) continue;
+    if (/^(?:site|location)\s*[:：]/i.test(line)) {
+      const value = line.replace(/^(?:site|location)\s*[:：]\s*/i, "").trim();
       site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
       continue;
     }
-    const workerMatch = line.match(/^work\\s*done\\s*by\\s*[:：-]?\\s*(.+)$/i);
-    if (workerMatch) { mechanics = workerMatch[1].split(/\\s*(?:&|,|\\band\\b)\\s*/i).map(x => x.trim()).filter(Boolean); continue; }
-    if (/^mechanics?\\s*[:：]/i.test(line)) {
-      mechanics = line.replace(/^mechanics?\\s*[:：]\\s*/i, "").split(/\\s*(?:&|,|\\band\\b)\\s*/i).map(x => x.trim()).filter(Boolean);
+    const workerMatch = line.match(/^work\s*done\s*by\s*[:：-]?\s*(.+)$/i);
+    if (workerMatch) { mechanics = workerMatch[1].split(/\s*(?:&|,|\band\b)\s*/i).map(x => x.trim()).filter(Boolean); continue; }
+    if (/^mechanics?\s*[:：]/i.test(line)) {
+      mechanics = line.replace(/^mechanics?\s*[:：]\s*/i, "").split(/\s*(?:&|,|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
       continue;
     }
-    const cleaned = line.replace(/^[-•*]\\s*/, "").trim();
+    const cleaned = line.replace(/^[-•*]\s*/, "").trim();
     if (!cleaned) continue;
-    const quantityMatch = cleaned.match(/[（(]?\\s*(\\d+(?:\\.\\d+)?)\\s*(nos?|pcs?|pieces?|lit(?:er|re)s?|ltrs?|ltr|kg|sets?|boxes?|rolls?|drums?|bundles?|meters?|mtrs?)\\s*[）)]?\\s*(?:added)?$/i);
+    const quantityMatch = cleaned.match(/[（(]?\s*(\d+(?:\.\d+)?)\s*(nos?|pcs?|pieces?|lit(?:er|re)s?|ltrs?|ltr|kg|sets?|boxes?|rolls?|drums?|bundles?|meters?|mtrs?)\s*[）)]?\s*(?:added)?$/i);
     let work = cleaned, quantity = "", unit = "Pcs";
     if (quantityMatch) {
       quantity = quantityMatch[1];
