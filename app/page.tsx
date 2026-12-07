@@ -8,7 +8,7 @@ import ModuleWorkspace from "@/components/ModuleWorkspace";
 import GeneralMaintenance from "@/components/GeneralMaintenance";
 import MaintenanceHistory from "@/components/MaintenanceHistory";
 import ManagerDashboard from "@/components/ManagerDashboard";
-import ProcurementManagement from "@/components/ProcurementManagement";
+import ProcurementWorkspace from "@/components/ProcurementWorkspace";
 import AdminReportCreation from "@/components/AdminReportCreation";
 import VehicleCards from "@/components/VehicleCards";
 import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
@@ -636,7 +636,7 @@ export default function Home() {
     </aside>
     <section className="mainArea"><header className="topbar"><div><span className="eyebrow dark">PTC MAINTENANCE</span><h2>{pageTitle}</h2></div><div className="topRight"><button type="button" className="languageToggle" onClick={()=>setLanguage(language==="en"?"ar":"en")} aria-label="Switch language">{language==="en"?"عربي":"EN"}</button><button type="button" className="mobileLogoutBtn" onClick={logout}><LogOut size={16}/><span>{tr("Sign out")}</span></button><span className="liveDot"/> <span>{tr("System online")}</span><ProfileAvatar path={profile.avatar_url} name={profile.full_name} size={34} className="topAvatar"/></div></header>
       <div className="content">
-        {section==="procurement-management"&&(profile.role==="admin"||profile.role==="storekeeper")&&<ProcurementManagement profile={profile}/>}
+        {section==="procurement-management"&&(profile.role==="admin"||profile.role==="storekeeper")&&<ProcurementWorkspace profile={profile}/>}
         {section==="overview"&&profile.role==="admin" ? <ManagerDashboard profile={profile}/> : ["overview","home","my-actions","my-profile"].includes(section) && <ReferencePages section={section} profile={profile!} sites={sites} onNavigate={setSection} language={language} onLanguageChange={setLanguage} onAvatarChange={(path)=>setProfile(current=>current?{...current,avatar_url:path}:current)}/> }
         {["parts-order","orders","new-requests","parts-purchasing"].includes(section)&&<section className="sitePage partsPage">
           <div className="siteIntro"><div><span className="eyebrow dark">PARTS MANAGEMENT</span><h1>{section==="parts-order"?"New Parts Request":section==="orders"?(profile.role==="storekeeper"?"Parts Order History":"Parts Order"):section==="new-requests"?"New Request":"Parts and purchasing"}</h1><p>{section==="parts-order"?"Create a new parts request with multiple part lines.":section==="orders"?(profile.role==="storekeeper"?"Review the complete parts order history.":"Each part is listed separately. Record every delivery against that part; partial quantities stay open and can be received again on later dates."):section==="new-requests"?"Register the official Request Number and Request Date for new orders received from Supervisors.":"Confirm registered orders as Purchased, then update supplier and invoice details. Completed purchasing records become read-only for Store Keeper."}</p></div><button className="refreshBtn" onClick={loadPartsOrders}><RefreshCw size={16}/> Refresh</button></div>
