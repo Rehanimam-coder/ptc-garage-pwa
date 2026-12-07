@@ -115,7 +115,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     setVehicleType("");
     setVehicleLookup("Verifying PTC ID…");
     const timer = window.setTimeout(async () => {
-      const { data, error } = await supabase.from("ptc_assets").select("ptc_id,vehicle_category,fleet_category,asset_name").eq("ptc_id", id).maybeSingle();
+      const { data, error } = await supabase!.from("ptc_assets").select("ptc_id,vehicle_category,fleet_category,asset_name").eq("ptc_id", id).maybeSingle();
       if (!active) return;
       if (error) { setVehicleLookup("Could not verify PTC ID. Please check and try again."); return; }
       if (!data) { setVehicleLookup("PTC ID not found in Vehicle Master. Please verify the ID."); return; }
