@@ -32,7 +32,8 @@ function parseRequestPaper(text:string){
 function download(rows:any[][]){const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv"}));const a=document.createElement("a");a.href=u;a.download="PTC_Procurement_Report.csv";a.click();URL.revokeObjectURL(u);}
 export default function ProcurementWorkspace({profile}:{profile:P}){
  const admin=profile.role==="admin";const [tab,setTab]=useState<T>("Dashboard"),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
- const [raw,setRaw]=useState(""),[preview,setPreview]=useState(false),[site,setSite]=useState("");\n const [paperFile,setPaperFile]=useState<File|null>(null),[paperText,setPaperText]=useState(""),[paperParts,setPaperParts]=useState<PaperPart[]>([]),[paperFields,setPaperFields]=useState({requestNo:"",ptc:"",date:"",site:"",vehicle:""}),[ocrBusy,setOcrBusy]=useState(false);
+ const [raw,setRaw]=useState(""),[preview,setPreview]=useState(false),[site,setSite]=useState("");
+ const [paperFile,setPaperFile]=useState<File|null>(null),[paperText,setPaperText]=useState(""),[paperParts,setPaperParts]=useState<PaperPart[]>([]),[paperFields,setPaperFields]=useState({requestNo:"",ptc:"",date:"",site:"",vehicle:""}),[ocrBusy,setOcrBusy]=useState(false);
  const [sites,setSites]=useState<any[]>([]),[suppliers,setSuppliers]=useState<any[]>([]),[requests,setRequests]=useState<any[]>([]);
  const [supplier,setSupplier]=useState({company_name:"",contact_person:"",phone:"",email:"",trn:"",address:"",payment_terms:""});
  const [refs,setRefs]=useState<Record<string,{no:string;date:string}>>({});
