@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {supabase} from "@/lib/supabase";
 import {RefreshCw,Save,Plus,Check,Download,Printer,ClipboardPaste} from "lucide-react";
-type P={user_id:string;role:"admin"|"storekeeper";full_name:string};
+type P={user_id:string;role:"admin"|"storekeeper"|"supervisor"|"manager";full_name:string};
 type T="Dashboard"|"WhatsApp Import"|"Requests"|"Approvals"|"Suppliers"|"Purchases"|"Pending"|"History & Reports";
 const tabs:T[]=["Dashboard","WhatsApp Import","Requests","Approvals","Suppliers","Purchases","Pending","History & Reports"];
 const style:Record<string,React.CSSProperties>={card:{background:"#fff",border:"1px solid #e4ebef",borderRadius:12,padding:15,marginBottom:12},input:{width:"100%",padding:10,border:"1px solid #d8e0e6",borderRadius:8,boxSizing:"border-box",fontSize:13},btn:{padding:"9px 12px",border:0,borderRadius:8,background:"#087a46",color:"#fff",fontWeight:700,cursor:"pointer",display:"inline-flex",gap:6,alignItems:"center"},alt:{padding:"8px 11px",border:"1px solid #d8e0e6",borderRadius:8,background:"#fff",cursor:"pointer"},grid:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10},table:{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:700},cell:{padding:9,borderBottom:"1px solid #edf1f4",textAlign:"left" as const}};
