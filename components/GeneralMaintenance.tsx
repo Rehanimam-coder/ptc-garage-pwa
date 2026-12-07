@@ -70,6 +70,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [siteId, setSiteId] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
   const [vehicleType, setVehicleType] = useState("");
+  const [vehicleLookup, setVehicleLookup] = useState("");
   const [overallWork, setOverallWork] = useState("");
   const [remark, setRemark] = useState("");
   const [lines, setLines] = useState<WorkLine[]>([blankLine()]);
@@ -106,6 +107,24 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   }
   useEffect(() => { void loadBreakdownHistory(); }, [profile.role, profile.site_id]);
   useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
+  useEffect(() => {
+    const id = ptcId.trim();
+    if (!id) { setVehicleLookup(""); setVehicleType(""); return; }
+    if (!supabase) { setVehicleLookup("Vehicle master verification is unavailable."); return; }
+    let active = true;
+    setVehicleType("");
+    setVehicleLookup("Verifying PTC ID…");
+    const timer = window.setTimeout(async () => {
+      const { data, error } = await supabase.from("ptc_assets").select("ptc_id,vehicle_category,fleet_category,asset_name").eq("ptc_id", id).maybeSingle();
+      if (!active) return;
+      if (error) { setVehicleLookup("Could not verify PTC ID. Please check and try again."); return; }
+      if (!data) { setVehicleLookup("PTC ID not found in Vehicle Master. Please verify the ID."); return; }
+      const type = String(data.vehicle_category || data.fleet_category || data.asset_name || "").trim();
+      if (type) { setVehicleType(type); setVehicleLookup("Verified · " + (data.ptc_id || id)); }
+      else { setVehicleLookup("PTC ID verified, but Vehicle Type is missing in Vehicle Master."); }
+    }, 350);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [ptcId]);
   const updateLine = (index: number, patch: Partial<WorkLine>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   function convertWhatsAppMessage() {
     setError(""); setNotice(""); setConvertMessage("");
@@ -118,7 +137,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       setLines(parsed.lines);
       setVehicleType(""); setOverallWork(""); setRemark("");
       setConvertMessage("Message converted. Review every work line, quantity, site and worker before saving.");
-      if (supabase) void supabase.from("ptc_assets").select("asset_name").eq("ptc_id", parsed.ptcId).maybeSingle().then(({data}) => { if (data?.asset_name) setVehicleType(data.asset_name); });
+      setVehicleLookup("Verifying PTC ID…");
     } catch (e: any) { setError(e?.message || "Could not convert the WhatsApp message."); }
   }
   async function save(e: FormEvent) {
@@ -182,7 +201,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
           <label>Work Type<select value={workType} onChange={e=>{setWorkType(e.target.value as "Maintenance" | "Breakdown");setCompletedDate("");}}><option value="Maintenance">Daily Maintenance</option><option value="Breakdown">Breakdown Repair</option></select></label>
           {workType === "Breakdown" && <label>Work Completed Date (optional)<DateInput value={completedDate} onChange={setCompletedDate}/></label>}
           {isAdmin ? <label>Site<select value={siteId} onChange={e=>setSiteId(e.target.value)} required><option value="">Select site</option>{activeSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label> : <label>Assigned Site<input value={selectedSite?.name || assignedSiteName || "Assigned site"} readOnly/></label>}
-          <label>PTC ID<input value={ptcId} onChange={e=>setPtcId(e.target.value)} placeholder="Enter PTC ID" required/></label>
+          <label>PTC ID<input value={ptcId} onChange={e=>setPtcId(e.target.value)} placeholder="Enter PTC ID" required/>{vehicleLookup && <small style={{display:"block",marginTop:5,color:vehicleLookup.startsWith("Verified")?"#15803d":vehicleLookup.includes("not found")||vehicleLookup.startsWith("Could not")?"#b91c1c":"#64748b"}}>{vehicleLookup}</small>}</label>
           <label>Vehicle / Equipment Type<input value={vehicleType} onChange={e=>setVehicleType(e.target.value)} placeholder="e.g. Truck, Trailer, Excavator" required/></label>
           <label className="siteAddress">Overall Work Description<input value={overallWork} onChange={e=>setOverallWork(e.target.value)} placeholder="Optional summary of this maintenance visit"/></label>
           <label className="siteAddress">General Remarks<input value={remark} onChange={e=>setRemark(e.target.value)} placeholder="Optional remarks"/></label>
