@@ -28,6 +28,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
     const siteMatch = sites.find(s => s.is_active && s.name.toLowerCase() === line.toLowerCase());
     if (!site && siteMatch) { site = siteMatch; continue; }
     if (assignedSiteName && assignedSiteName.toLowerCase() === line.toLowerCase()) continue;
+    if (/^(?:al\\s*aweer|al\\s*awir|latifa|hatta)$/i.test(line)) continue;
     if (/^(?:site|location)\\s*[:：]/i.test(line)) {
       const value = line.replace(/^(?:site|location)\\s*[:：]\\s*/i, "").trim();
       site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
