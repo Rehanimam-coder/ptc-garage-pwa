@@ -108,19 +108,30 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   useEffect(() => { void loadBreakdownHistory(); }, [profile.role, profile.site_id]);
   useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
   useEffect(() => {
-    const id = ptcId.trim();
-    if (!id) { setVehicleLookup(""); setVehicleType(""); return; }
+    const entered = ptcId.trim();
+    if (!entered) { setVehicleLookup(""); setVehicleType(""); return; }
     if (!supabase) { setVehicleLookup("Vehicle master verification is unavailable."); return; }
+    // Users may enter only the numeric PTC ID (e.g. 122) or the full fleet code.
+    // Match the numeric suffix against the Vehicle Master, then display its official code.
+    const numericId = entered.match(/(\\d+)\\s*$/)?.[1] || "";
+    if (!numericId) { setVehicleType(""); setVehicleLookup("Enter a valid numeric PTC ID."); return; }
     let active = true;
     setVehicleType("");
     setVehicleLookup("Verifying PTC ID…");
     const timer = window.setTimeout(async () => {
-      const { data, error } = await supabase!.from("ptc_assets").select("ptc_id,vehicle_category,fleet_category,asset_name").eq("ptc_id", id).maybeSingle();
+      const { data, error } = await supabase!.from("ptc_assets")
+        .select("ptc_id,vehicle_category,fleet_category,asset_name")
+        .ilike("ptc_id", "%-" + numericId)
+        .limit(1)
+        .maybeSingle();
       if (!active) return;
       if (error) { setVehicleLookup("Could not verify PTC ID. Please check and try again."); return; }
-      if (!data) { setVehicleLookup("PTC ID not found in Vehicle Master. Please verify the ID."); return; }
-      const type = String(data.vehicle_category || data.fleet_category || data.asset_name || "").trim();
-      if (type) { setVehicleType(type); setVehicleLookup("Verified · " + (data.ptc_id || id)); }
+      if (!data) { setVehicleLookup("PTC ID " + numericId + " not found in Vehicle Master. Please verify the ID."); return; }
+      const officialPtcId = String(data.ptc_id || entered).trim().toUpperCase();
+      const type = String(data.vehicle_category || data.asset_name || data.fleet_category || "").trim();
+      // Keep the official fleet prefix (TR-/TP-/GR-) in the form and saved history.
+      if (officialPtcId && officialPtcId !== entered) setPtcId(officialPtcId);
+      if (type) { setVehicleType(type); setVehicleLookup("Verified · " + officialPtcId); }
       else { setVehicleLookup("PTC ID verified, but Vehicle Type is missing in Vehicle Master."); }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
