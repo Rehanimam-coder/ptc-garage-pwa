@@ -387,7 +387,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     "Remarks": v.in_remark || v.out_remark || "—"
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
-  const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "PTC ID": m.ptc_id || "", "Vehicle Number": m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Price": m.price ?? "", "Mechanic": m.mechanic_name || "", "Reference": m.ref_number || "", "Remarks": m.remark || "" }));
+  const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "", "Reference": m.work_reference || m.ref_number || "", "Remarks": m.remark || "" }));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
@@ -395,16 +395,16 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const overduePmRows = overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "—", "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) }));
 
   const exportSheets = [
-    ["Vehicle Visits", visitRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
+    ["Vehicle Visits", visitRows], ["Daily Maintenance History", historyRows], ["Parts Orders & Purchases", orderRows], ["Parts Receipts", receiptRows],
     ["Daily Breakdown Summary", breakdownDailyRows], ["Repair Duration Bands", repairDurationRows], ["Breakdown Details", breakdownDetailRows], ["Breakdown Status", breakdownStatusRows], ["Pending Parts Ageing", pendingAgeRows],
     ["General Stores", storeRows], ["Tasks & Projects", taskRows], ["General Stores Change History", data.storeHistory], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
   const filteredExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
-    ? exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
-        .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => String(row["Purpose"] || "").toLowerCase().includes("breakdown")) : rows] as [string, any[]])
-    : exportSheets.filter(([name]) => ["Vehicle Visits"].includes(name))
-        .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => /maintenance|preventive|\bpm\b/i.test(String(row["Purpose"] || ""))) : rows] as [string, any[]]);
+    ? exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Maintenance History", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
+        .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => String(row["Purpose"] || "").toLowerCase().includes("breakdown")) : name === "Daily Maintenance History" ? rows.filter((row:any) => /breakdown/i.test(String(row["Work Type"] || ""))) : rows] as [string, any[]])
+    : exportSheets.filter(([name]) => ["Vehicle Visits", "Daily Maintenance History"].includes(name))
+        .map(([name, rows]) => [name, name === "Vehicle Visits" ? rows.filter((row:any) => /maintenance|preventive|\bpm\b/i.test(String(row["Purpose"] || ""))) : rows.filter((row:any) => /maintenance/i.test(String(row["Work Type"] || "")))] as [string, any[]]);
   const reportTypeLabel = reportType === "all" ? "All Reports" : reportType === "breakdown" ? "Breakdown Only" : "Maintenance Only";
 
   function downloadExcel() {
@@ -557,6 +557,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     </section>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
     {sectionTable("Vehicle Performance", visitRows, "No vehicle visits found for this period.")}
+    {sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Repair Duration Bands", repairDurationRows, "No calculable repair durations found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
