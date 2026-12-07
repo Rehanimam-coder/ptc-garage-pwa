@@ -11,6 +11,53 @@ type WorkLine = { work: string; mechanic: string; unit: string; quantity: string
 const blankLine = (): WorkLine => ({ work: "", mechanic: "", unit: "Pcs", quantity: "", reference: "", remarks: "" });
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
 
+function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteName: string) {
+  const lines = message.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) throw new Error("Paste a WhatsApp maintenance message first.");
+  let ptcId = "";
+  let site: Site | undefined;
+  let mechanics: string[] = [];
+  const workLines: WorkLine[] = [];
+  const idPattern = /^(?:PTC\\s*ID\\s*[:#-]?\\s*)?([A-Z]{1,5})[\\s-]*(\\d{2,})(?:\\b.*)?$/i;
+  const numericIdPattern = /^(\\d{2,})(?:[.\\s].*)?$/;
+  for (const line of lines) {
+    const idMatch = line.match(idPattern);
+    const numericMatch = line.match(numericIdPattern);
+    if (!ptcId && idMatch) { ptcId = (idMatch[1] + "-" + idMatch[2]).toUpperCase(); continue; }
+    if (!ptcId && numericMatch) { ptcId = numericMatch[1]; continue; }
+    const siteMatch = sites.find(s => s.is_active && s.name.toLowerCase() === line.toLowerCase());
+    if (!site && siteMatch) { site = siteMatch; continue; }
+    if (assignedSiteName && assignedSiteName.toLowerCase() === line.toLowerCase()) continue;
+    if (/^(?:site|location)\\s*[:：]/i.test(line)) {
+      const value = line.replace(/^(?:site|location)\\s*[:：]\\s*/i, "").trim();
+      site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
+      continue;
+    }
+    const workerMatch = line.match(/^work\\s*done\\s*by\\s*[:：-]?\\s*(.+)$/i);
+    if (workerMatch) { mechanics = workerMatch[1].split(/\\s*(?:&|,|\\band\\b)\\s*/i).map(x => x.trim()).filter(Boolean); continue; }
+    if (/^mechanics?\\s*[:：]/i.test(line)) {
+      mechanics = line.replace(/^mechanics?\\s*[:：]\\s*/i, "").split(/\\s*(?:&|,|\\band\\b)\\s*/i).map(x => x.trim()).filter(Boolean);
+      continue;
+    }
+    const cleaned = line.replace(/^[-•*]\\s*/, "").trim();
+    if (!cleaned) continue;
+    const quantityMatch = cleaned.match(/[（(]?\\s*(\\d+(?:\\.\\d+)?)\\s*(nos?|pcs?|pieces?|lit(?:er|re)s?|ltrs?|ltr|kg|sets?|boxes?|rolls?|drums?|bundles?|meters?|mtrs?)\\s*[）)]?\\s*(?:added)?$/i);
+    let work = cleaned, quantity = "", unit = "Pcs";
+    if (quantityMatch) {
+      quantity = quantityMatch[1];
+      const rawUnit = quantityMatch[2].toLowerCase();
+      unit = /^(?:no|nos)$/.test(rawUnit) ? "Nos" : /^(?:pc|pcs|piece|pieces)$/.test(rawUnit) ? "Pcs" : /^(?:lit|liter|liters|litre|litres|ltrs|ltr)$/.test(rawUnit) ? "Litre" : /^sets?$/.test(rawUnit) ? "Set" : /^boxes?$/.test(rawUnit) ? "Box" : /^rolls?$/.test(rawUnit) ? "Roll" : /^drums?$/.test(rawUnit) ? "Drum" : /^bundles?$/.test(rawUnit) ? "Bundle" : /^(?:meters?|mtrs?)$/.test(rawUnit) ? "Mtr" : "Kg";
+      work = cleaned.slice(0, quantityMatch.index).trim().replace(/[,( -]+$/, "");
+    }
+    if (work) workLines.push({ work, mechanic: "", unit, quantity, reference: "", remarks: "" });
+  }
+  if (!ptcId) throw new Error("Could not identify the PTC ID. Put the vehicle ID on the first line.");
+  if (!workLines.length) throw new Error("Could not identify any work descriptions. Add each work item on a separate line.");
+  const workerText = mechanics.join(", ");
+  return { ptcId, siteId: site?.id || "", lines: workLines.map(line => ({ ...line, mechanic: workerText })) };
+}
+
+
 export default function GeneralMaintenance({ profile, sites, onNavigate }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void }) {
   const [assignedSiteName, setAssignedSiteName] = useState("");
   const [date, setDate] = useState(today());
@@ -25,6 +72,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [overallWork, setOverallWork] = useState("");
   const [remark, setRemark] = useState("");
   const [lines, setLines] = useState<WorkLine[]>([blankLine()]);
+  const [whatsAppText, setWhatsAppText] = useState("");
+  const [convertMessage, setConvertMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -57,6 +106,20 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   useEffect(() => { void loadBreakdownHistory(); }, [profile.role, profile.site_id]);
   useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
   const updateLine = (index: number, patch: Partial<WorkLine>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+  function convertWhatsAppMessage() {
+    setError(""); setNotice(""); setConvertMessage("");
+    try {
+      const parsed = parseWhatsAppMaintenance(whatsAppText, sites, assignedSiteName);
+      if (!isAdmin && profile.site_id && parsed.siteId && parsed.siteId !== profile.site_id) throw new Error("The pasted message site does not match your assigned site.");
+      setPtcId(parsed.ptcId);
+      if (parsed.siteId) setSiteId(parsed.siteId);
+      else if (!isAdmin && profile.site_id) setSiteId(profile.site_id);
+      setLines(parsed.lines);
+      setVehicleType(""); setOverallWork(""); setRemark("");
+      setConvertMessage("Message converted. Review every work line, quantity, site and worker before saving.");
+      if (supabase) void supabase.from("ptc_assets").select("asset_name").eq("ptc_id", parsed.ptcId).maybeSingle().then(({data}) => { if (data?.asset_name) setVehicleType(data.asset_name); });
+    } catch (e: any) { setError(e?.message || "Could not convert the WhatsApp message."); }
+  }
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!supabase || !["admin", "supervisor"].includes(profile.role)) return;
@@ -92,7 +155,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       const { error: insertError } = await supabase.from("maintenance_history").insert(payload);
       if (insertError) throw insertError;
       setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
-      setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]);
+      setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]); setWhatsAppText(""); setConvertMessage("");
       await loadBreakdownHistory();
     } catch (e: any) {
       setError(e?.message || "Could not save Daily Maintenance records.");
@@ -102,6 +165,14 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Save each maintenance or breakdown repair work entry here. This module keeps the complete PTC-wise breakdown and completion history.</p></div><div className="siteActions"><button className="secondaryBtn" type="button" onClick={() => onNavigate("maintenance-history")}><History size={16}/> Maintenance History</button></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
+    <div className="siteFormCard">
+      <div className="siteFormTitle"><div className="siteIcon"><Save size={20}/></div><div><h3>Paste WhatsApp Update</h3><p>Paste one vehicle's maintenance message. The app converts it into editable work entries; the original message is not saved.</p></div></div>
+      <div className="siteForm">
+        <label className="siteAddress">WhatsApp message<textarea value={whatsAppText} onChange={e=>setWhatsAppText(e.target.value)} rows={7} placeholder={"323\nSteering box oil seal fixing new (1 nos)\nLower swing step hanger fixing (2 nos)\nRight side foot step repair\nAl Aweer\nWork done by Parkash & Sadik & Suthan"}/></label>
+        <div className="siteFormActions"><button type="button" className="primaryBtn siteSave" onClick={convertWhatsAppMessage} disabled={!whatsAppText.trim()}>Convert to Work Entries <Save size={16}/></button></div>
+        {convertMessage && <div className="siteSuccess">{convertMessage}</div>}
+      </div>
+    </div>
     <div className="siteFormCard">
       <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Work Entry</h3><p>Every work line is saved individually in Daily Maintenance history.</p></div></div>
       <form className="siteForm" onSubmit={save}>
