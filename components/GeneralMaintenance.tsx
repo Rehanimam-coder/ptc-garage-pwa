@@ -113,7 +113,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     if (!supabase) { setVehicleLookup("Vehicle master verification is unavailable."); return; }
     // Users may enter only the numeric PTC ID (e.g. 122) or the full fleet code.
     // Match the numeric suffix against the Vehicle Master, then display its official code.
-    const numericId = entered.match(/(\\d+)\\s*$/)?.[1] || "";
+    const numericId = entered.match(/(\d+)\s*$/)?.[1] || "";
     if (!numericId) { setVehicleType(""); setVehicleLookup("Enter a valid numeric PTC ID."); return; }
     let active = true;
     setVehicleType("");
