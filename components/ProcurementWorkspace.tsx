@@ -54,7 +54,8 @@ export default function ProcurementWorkspace({profile}:{profile:P}){
  const load=async()=>{if(!supabase)return;setBusy(true);const [a,b,c]=await Promise.all([supabase.from("sites").select("id,name").eq("is_active",true).order("name"),supabase.from("procurement_suppliers").select("*").order("company_name"),supabase.from("procurement_requests").select("*,procurement_request_items(*,procurement_purchases(*))").order("created_at",{ascending:false})]);setSites(a.data||[]);setSuppliers(b.data||[]);setRequests(c.data||[]);if(a.error||b.error||c.error)setMsg([a.error,b.error,c.error].filter(Boolean).map(x=>x!.message).join(" | "));setRefs(p=>{const n={...p};(c.data||[]).forEach((r:any)=>{if(!n[r.id])n[r.id]={no:r.request_number||"",date:r.request_date||""};});return n;});setBusy(false);};
  useEffect(()=>{void load();},[]);
  const items=requests.flatMap(r=>(r.procurement_request_items||[]).map((i:any)=>({...i,req:r})));
- const bought=(i:any)=>(i.procurement_purchases||[]).reduce((s:number,p:any)=>s+Number(p.purchased_quantity),0);\n const completedRequests=requests.filter((r:any)=>{const lines=r.procurement_request_items||[];return lines.length>0&&lines.every((i:any)=>bought(i)>=Number(i.ordered_quantity));});
+ const bought=(i:any)=>(i.procurement_purchases||[]).reduce((s:number,p:any)=>s+Number(p.purchased_quantity),0);
+ const completedRequests=requests.filter((r:any)=>{const lines=r.procurement_request_items||[];return lines.length>0&&lines.every((i:any)=>bought(i)>=Number(i.ordered_quantity));});
  const total=requests.reduce((s,r)=>s+(r.procurement_request_items||[]).reduce((a:number,i:any)=>a+(i.procurement_purchases||[]).reduce((b:number,p:any)=>b+Number(p.purchased_quantity)*Number(p.unit_cost),0),0),0);
  const readPaper=async(file:File)=>{setPaperFile(file);setOcrBusy(true);setMsg("Reading request paper in your browser. No paid AI/API is used.");try{
   let images: any[]=[];
