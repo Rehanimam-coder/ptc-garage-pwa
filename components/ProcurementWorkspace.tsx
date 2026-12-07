@@ -11,7 +11,7 @@ type PaperPart={part_number:string;name:string;qty:string;unit:string};
 function parseRequestPaper(text:string){
  const lines=text.split(/\r?\n/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
  const all=lines.join(" ");
- const requestNo=(all.match(/\b(?:[A-Z]{1,3}[- ]?)?\d[- ]?\d{3,}\b/i)||[])[0]?.replace(/\s+/g,"").toUpperCase()||"";
+ const requestNo=(all.match(/REQ\s*NO\D{0,12}([A-Z]?\s*-?\s*\d{3,})/i)||[])[1]?.replace(/\s+/g,"").toUpperCase()||"";
  const ptcLine=lines.findIndex(x=>/PTC\s*(?:ID|NO|NUMBER)/i.test(x));
  const ptc=ptcLine>=0?((lines[ptcLine].match(/PTC\s*(?:ID|NO|NUMBER)\D{0,12}(\d{2,5})/i)||[])[1]||(lines[ptcLine+1]?.match(/^\d{2,5}$/)||[])[0]||""):"";
  const date=(all.match(/\b(?:DATE\s*)?[:#-]?\s*(\d{1,2}[-/](?:\d{1,2}|[A-Za-z]{3})[-/]\d{2,4})\b/i)||[])[1]||"";
