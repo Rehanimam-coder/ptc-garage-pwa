@@ -9,23 +9,34 @@ const style:Record<string,React.CSSProperties>={card:{background:"#fff",border:"
 const demo="222 - Sandhook\nNeed part\nWheel hub cap - 1 nos\nAir filter - 2 pcs";
 type PaperPart={part_number:string;name:string;qty:string;unit:string};
 function parseRequestPaper(text:string){
- const lines=text.split(/\\r?\\n/).map(x=>x.replace(/\\s+/g," ").trim()).filter(Boolean);
+ const lines=text.split(/\r?\n/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
  const all=lines.join(" ");
- const requestNo=(all.match(/\\b(?:JD|PR|REQ)[- ]?\\d{3,}\\b/i)||[])[0]?.replace(/\\s+/g,"-").toUpperCase()||"";
- const ptc=(all.match(/(?:PTC\\s*ID|VEHICLE\\s*(?:MAKE|NO\\.?|NUMBER))\\s*[:#-]?\\s*(\\d{2,5})/i)||[])[1]||(all.match(/\\b126\\b/)||[])[0]||"";
- const date=(all.match(/(?:REQUEST\\s*DATE|DATE)\\s*[:#-]?\\s*(\\d{1,2}[-/](?:\\d{1,2}|[A-Za-z]{3})[-/]\\d{2,4})/i)||[])[1]||"";
- const site=(all.match(/\\b(Khorfakkan|Latifa|Al\\s*Aweer|Hatta)\\b/i)||[])[0]||"";
- const make=(all.match(/VEHICLE\\s*MAKE\\s*[:#-]?\\s*([A-Z][A-Z-]+)/i)||[])[1]||"";
- const type=(all.match(/TYPE\\s*[:#-]?\\s*([A-Z][A-Z -]{1,18})/i)||[])[1]?.split(/\\b(?:VEHICLE|PLATE|MODEL|ENGINE|CHASSIS)\\b/i)[0]?.trim()||"";
- const model=(all.match(/MODEL\\s*[:#-]?\\s*(\\d{4})/i)||[])[1]||"";
- const vehicle=[model,type,make].filter(Boolean).join(" ");
+ const requestNo=(all.match(/\b(?:[A-Z]{1,3}[- ]?)?\d[- ]?\d{3,}\b/i)||[])[0]?.replace(/\s+/g,"").toUpperCase()||"";
+ const ptcLine=lines.findIndex(x=>/PTC\s*(?:ID|NO|NUMBER)/i.test(x));
+ const ptc=ptcLine>=0?((lines[ptcLine].match(/PTC\s*(?:ID|NO|NUMBER)\D{0,12}(\d{2,5})/i)||[])[1]||(lines[ptcLine+1]?.match(/^\d{2,5}$/)||[])[0]||""):"";
+ const date=(all.match(/\b(?:DATE\s*)?[:#-]?\s*(\d{1,2}[-/](?:\d{1,2}|[A-Za-z]{3})[-/]\d{2,4})\b/i)||[])[1]||"";
+ const site=(all.match(/\b(Khorfakkan|Latifa|Al\s*Aweer|Hatta)\b/i)||[])[0]||"";
+ const make=(all.match(/VEHICLE\s*MAKE\s*[:#-]?\s*([A-Z][A-Z-]+)/i)||[])[1]||"";
+ const model=(all.match(/MODEL\s*(?:NO)?\s*[:#-]?\s*(\d{4})/i)||[])[1]||"";
+ const type=(all.match(/\bTYPE\s*[:#-]?\s*([A-Z][A-Z -]{1,18}?)(?=\s+(?:VEHICLE|PLATE|MODEL|ENGINE|CHASSIS|DATE|REQ)|$)/i)||[])[1]?.trim()||"";
+ const chassis=(all.match(/CHAS(?:S|SI)S\s*NO\s*[:#-]?\s*([A-Z0-9]{10,})/i)||[])[1]||"";
+ const vehicle=[make,model,type,chassis?"Chassis "+chassis:""].filter(Boolean).join(" ");
  const parts:PaperPart[]=[];
  for(const line of lines){
-  if(/^(?:part\\s*(?:no|number)|description|qty|quantity|purchase requisition|request form)/i.test(line)) continue;
-  if(/(?:air coupling|brake|sensor|filter|tyre|tire|hub|booster|joint|bearing|hose|valve|lamp|light|pump|clutch|pad|shoe|bolt|nut|seal|gasket|oil|belt|fan|radiator)/i.test(line)){
-   const m=line.match(/^(?:(\\d{5,14})\\s+)?(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s*(pcs?|nos?|sets?|pairs?|box(?:es)?|rolls?|drums?|meters?|mtrs?)?\\s*$/i);
-   if(m){parts.push({part_number:m[1]||"",name:m[2].replace(/[|]$/,"").trim(),qty:m[3].replace(",", "."),unit:(m[4]||"pcs").replace(/s$/i,"").toLowerCase()});}
-  }
+  if(!/^\d{1,2}\s+/.test(line)) continue;
+  let body=line.replace(/^\d{1,2}\s+/,"").trim();
+  const qtyMatch=body.match(/\s+(\d+(?:[.,]\d+)?)\s*(?:\s*)(pcs?|pes|pos|nos?|sets?|pairs?|box(?:es)?|rolls?|drums?|meters?|mtrs?)\s*$/i);
+  if(!qtyMatch) continue;
+  let before=body.slice(0,qtyMatch.index).trim();
+  const pn=before.match(/^([A-Z0-9-]{7,})\s+(.+)$/i);
+  const partNumber=pn?pn[1]:"";
+  const name=(pn?pn[2]:before).trim();
+  if(!name) continue;
+  let unit=qtyMatch[2].toLowerCase();
+  if(["pes","pos","pc","pcs"].includes(unit)) unit="pcs";
+  else if(unit.startsWith("no")) unit="nos";
+  else unit=unit.replace(/s$/,"");
+  parts.push({part_number:partNumber,name,qty:qtyMatch[1].replace(",", "."),unit});
  }
  return {requestNo,ptc,date,site,vehicle,parts};
 }
