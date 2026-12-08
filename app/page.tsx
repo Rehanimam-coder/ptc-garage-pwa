@@ -298,11 +298,11 @@ export default function Home() {
     if (nextSiteId === user.site_id) { setUserMessage("This supervisor is already assigned to " + nextSite + "."); return; }
     if (!window.confirm("Transfer " + (user.username || user.full_name) + " from " + currentSite + " to " + nextSite + "? The login ID/password will remain unchanged and previous site records will stay with the original site.")) return;
     setUserSaving(true); setUserMessage("");
-    const { error } = await supabase.from("profiles").update({ site_id: nextSiteId }).eq("user_id", user.user_id).eq("role", "supervisor");
-    if (error) {
-      setUserMessage("Could not transfer supervisor: " + error.message);
+    const { data, error } = await supabase.functions.invoke("manage-user", { body: { action: "transfer_site", userId: user.user_id, siteId: nextSiteId } });
+    if (error || data?.error) {
+      setUserMessage("Could not transfer supervisor: " + (data?.error || error?.message || "Unknown error"));
     } else {
-      setUserMessage((user.username || user.full_name) + " transferred from " + currentSite + " to " + nextSite + ". Login credentials are unchanged. Ask the supervisor to sign out and sign in again to refresh site access.");
+      setUserMessage((user.username || user.full_name) + " transferred from " + currentSite + " to " + nextSite + ". Profile and security access are synchronized. The supervisor must sign out and sign in again for the new site access to take effect.");
       setSupervisorSiteSelections(current => ({ ...current, [user.user_id]: nextSiteId }));
       await loadTeamUsers();
     }
