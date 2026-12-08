@@ -15,7 +15,7 @@ import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import ArabicTranslator from "@/components/ArabicTranslator";
-import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History } from "lucide-react";
+import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History, Trash2 } from "lucide-react";
 
 function formatPartsWaitDuration(startAt: string | null | undefined, receipts: any[], orderedQty: number) {
   if (!startAt) return "Start time unavailable";
@@ -112,6 +112,7 @@ export default function Home() {
   const [employees,setEmployees]=useState<EmployeeRecord[]>([]);
   const [employeesLoading,setEmployeesLoading]=useState(false);
   const [employeeSaving,setEmployeeSaving]=useState(false);
+  const [deletingEmployeeId,setDeletingEmployeeId]=useState<string|null>(null);
   const [employeeMessage,setEmployeeMessage]=useState("");
   const [editingEmployee,setEditingEmployee]=useState<EmployeeRecord|null>(null);
   const [employeeFormOpen,setEmployeeFormOpen]=useState(false);
@@ -232,6 +233,27 @@ export default function Home() {
     const { error } = await supabase.from("employee_directory").update({ employment_status: next }).eq("id", employee.id);
     if (error) setEmployeeMessage("Could not update employee status: " + error.message);
     else { setEmployeeMessage(employee.full_name + " is now " + next + "."); await loadEmployeeDirectory(); }
+  }
+
+  async function deleteEmployee(employee: EmployeeRecord) {
+    if (!supabase || deletingEmployeeId) return;
+    const identifier = employee.employee_code ? ` (ID: ${employee.employee_code})` : "";
+    const confirmed = window.confirm(`Permanently delete ${employee.full_name}${identifier} from the Employee Directory? This cannot be undone. Any separate login account will not be deleted.`);
+    if (!confirmed) return;
+    setDeletingEmployeeId(employee.id);
+    setEmployeeMessage("");
+    const { error } = await supabase.from("employee_directory").delete().eq("id", employee.id);
+    if (error) setEmployeeMessage("Could not delete employee: " + error.message);
+    else {
+      setEmployeeMessage(employee.full_name + " was deleted from the Employee Directory.");
+      if (editingEmployee?.id === employee.id) {
+        setEditingEmployee(null);
+        setEmployeeForm(emptyEmployeeForm());
+        setEmployeeFormOpen(false);
+      }
+      await loadEmployeeDirectory();
+    }
+    setDeletingEmployeeId(null);
   }
 
   function exportEmployeeDirectory() {
@@ -734,7 +756,7 @@ export default function Home() {
           </div>
           <div className="siteListHeader"><div><h3>All employees</h3><p>{employees.filter(employee=>employee.employment_status==="Active").length} active · {employees.length} total employee records</p></div><span className="siteCount">{filteredEmployees.length} Showing</span></div>
           {employeeMessage && !employeeFormOpen && <div className={employeeMessage.includes("successfully")||employeeMessage.includes(" is now ")? "siteSuccess":"siteError"} style={{marginBottom:14}}>{employeeMessage}</div>}
-          {employeesLoading?<div className="siteEmpty"><div className="spinner"/> Loading employee directory...</div>:<div className="recordCardGrid">{filteredEmployees.map(employee=><article className="recordCard" key={employee.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{employee.employee_code||"No Employee ID"}</span><h3>{employee.full_name}</h3><small>{employee.designation||employee.department||"Employee"}</small></div><span className={employee.employment_status==="Active"?"statusActive":"statusInactive"}>{employee.employment_status}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Department</small><b>{employee.department||"—"}</b></div><div className="recordCardField"><small>Designation</small><b>{employee.designation||"—"}</b></div><div className="recordCardField"><small>Assigned site</small><b>{sites.find(site=>site.id===employee.site_id)?.name||"—"}</b></div><div className="recordCardField"><small>Reporting manager</small><b>{employee.reporting_manager||"—"}</b></div><div className="recordCardField"><small>Login account</small><b>{employee.linked_user_id?(teamUsers.find(user=>user.user_id===employee.linked_user_id)?.username||"Linked"):"No login"}</b></div></div><div className="recordCardFoot"><div className="siteActions"><button type="button" className="iconAction" onClick={()=>startEditEmployee(employee)}><Pencil size={14}/> Edit</button><button type="button" className={employee.employment_status==="Active"?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleEmployeeStatus(employee)}><Power size={14}/>{employee.employment_status==="Active"?"Deactivate":"Activate"}</button></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded">{Object.entries(employee).filter(([key,v])=>!["id","site_id","linked_user_id","created_at","updated_at"].includes(key)&&v!==null&&v!==undefined&&v!=="").map(([k,v])=><div className="recordCardField" key={k}><small>{k.replace(/_/g," ")}</small><b>{String(v)}</b></div>)}</div></details></article>)}{filteredEmployees.length===0&&<div className="siteEmpty">No employees match your search. Add an employee or change the filters.</div>}</div>}
+          {employeesLoading?<div className="siteEmpty"><div className="spinner"/> Loading employee directory...</div>:<div className="recordCardGrid">{filteredEmployees.map(employee=><article className="recordCard" key={employee.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{employee.employee_code||"No Employee ID"}</span><h3>{employee.full_name}</h3><small>{employee.designation||employee.department||"Employee"}</small></div><span className={employee.employment_status==="Active"?"statusActive":"statusInactive"}>{employee.employment_status}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Department</small><b>{employee.department||"—"}</b></div><div className="recordCardField"><small>Designation</small><b>{employee.designation||"—"}</b></div><div className="recordCardField"><small>Assigned site</small><b>{sites.find(site=>site.id===employee.site_id)?.name||"—"}</b></div><div className="recordCardField"><small>Reporting manager</small><b>{employee.reporting_manager||"—"}</b></div><div className="recordCardField"><small>Login account</small><b>{employee.linked_user_id?(teamUsers.find(user=>user.user_id===employee.linked_user_id)?.username||"Linked"):"No login"}</b></div></div><div className="recordCardFoot"><div className="siteActions"><button type="button" className="iconAction" onClick={()=>startEditEmployee(employee)}><Pencil size={14}/> Edit</button><button type="button" className={employee.employment_status==="Active"?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleEmployeeStatus(employee)}><Power size={14}/>{employee.employment_status==="Active"?"Deactivate":"Activate"}</button><button type="button" className="iconAction deactivate" disabled={deletingEmployeeId===employee.id||deletingEmployeeId!==null} onClick={()=>void deleteEmployee(employee)}><Trash2 size={14}/>{deletingEmployeeId===employee.id?"Deleting...":"Delete"}</button></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded">{Object.entries(employee).filter(([key,v])=>!["id","site_id","linked_user_id","created_at","updated_at"].includes(key)&&v!==null&&v!==undefined&&v!=="").map(([k,v])=><div className="recordCardField" key={k}><small>{k.replace(/_/g," ")}</small><b>{String(v)}</b></div>)}</div></details></article>)}{filteredEmployees.length===0&&<div className="siteEmpty">No employees match your search. Add an employee or change the filters.</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> Employee records are separate from login accounts. Creating, editing or deactivating a directory record does not create or disable a sign-in account.</div>
         </section>}
         {section==="users" && profile.role==="admin" && <section className="sitePage">
