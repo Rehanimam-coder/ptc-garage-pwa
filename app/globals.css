@@ -991,3 +991,39 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .breakdownMetricValue>div:first-child{display:grid;gap:3px}
 .breakdownMetricEditor{position:relative;grid-column:1/-1;top:auto;left:auto;min-width:min(260px,80vw)}
 .breakdownMetricEdit{font-size:10px}
+
+
+/* Samsung/tablet touch navigation fix */
+@media (pointer:coarse) and (min-width:651px) and (max-width:1024px){
+  .appShell{display:flex;flex-direction:column;min-height:100vh}
+  .sidebar{
+    position:relative;
+    top:auto;
+    width:100%;
+    height:auto;
+    min-height:0;
+    max-height:none;
+    overflow:visible;
+    align-self:stretch;
+    z-index:20;
+  }
+  .sidebar .sideNav{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-content:start;
+    max-height:42vh;
+    overflow-x:hidden;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+    touch-action:pan-y;
+    padding-bottom:6px;
+  }
+  .sidebar .navGroupTitle,
+  .sidebar .navItem{
+    min-height:42px;
+    touch-action:manipulation;
+    pointer-events:auto;
+  }
+  .mainArea{width:100%;min-width:0}
+}
