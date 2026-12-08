@@ -200,7 +200,7 @@ export default function Home() {
 
   function startEditEmployee(employee: EmployeeRecord) {
     setEditingEmployee(employee);
-    setEmployeeForm({ employee_code: employee.employee_code, full_name: employee.full_name, department: employee.department || "", designation: employee.designation || "", site_id: employee.site_id || "", reporting_manager: employee.reporting_manager || "", phone: employee.phone || "", email: employee.email || "", date_joined: employee.date_joined ? formatDate(employee.date_joined) : "", employment_status: employee.employment_status, linked_user_id: employee.linked_user_id || "", notes: employee.notes || "" });
+    setEmployeeForm({ employee_code: employee.employee_code || "", full_name: employee.full_name, department: employee.department || "", designation: employee.designation || "", site_id: employee.site_id || "", reporting_manager: employee.reporting_manager || "", phone: employee.phone || "", email: employee.email || "", date_joined: employee.date_joined ? formatDate(employee.date_joined) : "", employment_status: employee.employment_status, linked_user_id: employee.linked_user_id || "", notes: employee.notes || "" });
     setEmployeeMessage(""); setEmployeeFormOpen(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
