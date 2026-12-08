@@ -18,7 +18,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
   let site: Site | undefined;
   let mechanics: string[] = [];
   const workLines: WorkLine[] = [];
-  const idPattern = /^(?:PTC\s*ID\s*[:#-]?\s*)?([A-Z]{1,5})[\s-]*(\d{2,})(?:\b.*)?$/i;
+  const idPattern = /^(?:PTC\s*ID\s*[:#-]?\s*)?([A-Z]{1,5})[\s-]*(\d{1,})(?:\b.*)?$/i;
   const numericIdPattern = /^(\d{2,})(?:[.\s].*)?$/;
   for (const line of lines) {
     const idMatch = line.match(idPattern);
