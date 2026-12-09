@@ -61,7 +61,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const emptyWorker: Worker = { name: "", designation: "Mechanic", work_done: "", unit: "", quantity: "", reference_number: "", remarks: "" };
   const [workers, setWorkers] = useState<Worker[]>([{ ...emptyWorker }]);
   const [partsUsed, setPartsUsed] = useState("");
-  const [finalWork, setFinalWork] = useState("");
   const [completedBy, setCompletedBy] = useState("");
   const [outRemarks, setOutRemarks] = useState("");
   const [historySearch,setHistorySearch] = useState("");
@@ -199,7 +198,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   function selectForRelease(vehicle: Visit) {
     setSelectedId(vehicle.id);
     setPartsUsed(vehicle.parts_used || "");
-    setFinalWork(vehicle.final_work_description || vehicle.work_description || "");
     setCompletedBy(vehicle.work_completed_by || profile.full_name || "");
     setOutRemarks(vehicle.out_remark || "");
     setWorkers(vehicle.work_details?.length ? vehicle.work_details.map(w => ({ ...emptyWorker, ...w })) : [{ ...emptyWorker }]);
@@ -209,7 +207,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     e.preventDefault();
     if (previewMode) { setMessage("Preview is read-only. Connect a separate test database before saving records."); return; }
     if (!supabase || !selectedVehicle) return;
-    if (!finalWork.trim() || !completedBy.trim()) { setMessage("Final Work Description and Work Completed By are required."); return; }
+    if (!completedBy.trim()) { setMessage("Work Completed By is required."); return; }
     if (workers.some(w => !w.name.trim() || !w.designation.trim() || !w.work_done.trim())) {
       setMessage("Complete every mechanic's name, designation and work description, or remove the empty row.");
       return;
@@ -225,7 +223,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       work_details: workers.map(w => ({ name: w.name.trim(), designation: w.designation.trim(), work_done: w.work_done.trim(), unit: w.unit.trim(), quantity: w.quantity.trim(), reference_number: w.reference_number.trim(), remarks: w.remarks.trim() })),
       repair_completed_at: selectedVehicle.repair_completed_at || now,
       parts_used: partsUsed.trim() || null,
-      final_work_description: finalWork.trim(),
+      final_work_description: workers.map(w => w.work_done.trim()).filter(Boolean).join("; "),
       work_completed_by: completedBy.trim(),
       vehicle_status: "Complete",
       vehicle_status_updated_at: now,
@@ -235,7 +233,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
     else {
       setMessage("Vehicle OUT confirmed. Repair details and release remarks saved.");
       setSelectedId(""); setWorkers([{ ...emptyWorker }]);
-      setPartsUsed(""); setFinalWork(""); setCompletedBy("");
+      setPartsUsed(""); setCompletedBy("");
       setOutRemarks("");
       await load();
     }
@@ -297,7 +295,6 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
         </div>
         <div className="siteFields">
           <label className="siteAddress">Parts Used<input value={partsUsed} onChange={e => setPartsUsed(e.target.value)} placeholder="List parts fitted / used" /></label>
-          <label className="siteAddress">Overall Work Description<textarea value={finalWork} onChange={e => setFinalWork(e.target.value)} placeholder="Describe the final repair and checks completed" required /></label>
           <label>Work Completed By<input value={completedBy} onChange={e => setCompletedBy(e.target.value)} placeholder="Technician / responsible person" required /></label>
         </div>
         <div className="siteFormCard" style={{ marginTop: 18 }}>
