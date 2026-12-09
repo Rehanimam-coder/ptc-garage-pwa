@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
 import ProfileAvatar from "@/components/ProfileAvatar";
-import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge, Camera, Package, PackageCheck, Boxes, ClipboardList } from "lucide-react";
+import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge, Camera, Package, PackageCheck, ClipboardList } from "lucide-react";
 
 type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"manager"; site_id:string|null; is_active:boolean; avatar_url?:string|null };
 type Site = { id:string; name:string; is_active:boolean };
@@ -85,7 +85,6 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
    let pmRows:any[]=[],breakdownRows:any[]=[],visitRows:any[]=[],historyRows:any[]=[],assetRows:any[]=[];
    let index=3;
    if(canSeeVehicles){pmRows=results[index++];breakdownRows=results[index++];visitRows=results[index++];historyRows=results[index++];assetRows=results[index++];}
-   if(profile.role==="storekeeper"){stockRows=results[index++];stockHistoryRows=results[index++];}
    const assignedSite=sites.find(s=>s.id===profile.site_id);
    const siteMatch=(row:any)=>profile.role!=="supervisor"||!profile.site_id||row.site_id===profile.site_id||String(row.source_site||"").trim().toLowerCase()===String(assignedSite?.name||"").trim().toLowerCase();
    setTasks((taskRows||[]).filter(siteMatch));
@@ -95,7 +94,6 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
    setPartsReceipts((receiptRows||[]).filter((r:any)=>orderIds.has(r.order_id)));
    setPm((pmRows||[]).filter(siteMatch));setBreakdowns((breakdownRows||[]).filter(siteMatch));setVisits((visitRows||[]).filter(siteMatch));
    setMaintenanceHistory((historyRows||[]).filter(siteMatch));setAssets((assetRows||[]).filter(siteMatch));
-   setStoreItems(stockRows||[]);setStoreHistory(stockHistoryRows||[]);
   }catch(error:any){setLoadError("Some dashboard data could not be loaded: "+(error?.message||"Unknown error"));}
   setLoading(false);
  }
@@ -153,8 +151,6 @@ export default function ReferencePages({section,profile,sites,onNavigate,languag
    {profile.role==="admin"&&metric("Purchasing updates pending",partsOrders.filter(o=>!!o.request_number&&!!o.request_date&&!o.invoice_number).length,<Package size={20}/>,"Registered requests awaiting invoice details","parts-purchasing")}
    {profile.role==="supervisor"&&metric("Awaiting physical receipt",partsOrders.filter(o=>["purchased","partially_received"].includes(String(o.status||"").toLowerCase())).length,<PackageCheck size={20}/>,"Purchased / partially received orders","orders")}
    {profile.role==="supervisor"&&metric("Parts receipt entries",partsReceipts.length,<CheckCircle2 size={20}/>,"Recorded receipt transactions","receipts")}
-   {profile.role==="storekeeper"&&metric("General Store items",storeItems.length,<Boxes size={20}/>,"Current stock records","general-stores")}
-   {profile.role==="storekeeper"&&metric("Low stock items",storeItems.filter(i=>Number(i.quantity_on_hand||0)<=Number(i.reorder_level||0)).length,<AlertTriangle size={20}/>,"At or below reorder level","general-stores")}
    {canSeeVehicles&&<div style={{...panel,background:"#f3fbf7",minHeight:150}}><div style={{...muted}}>Breakdown completion rate</div><div style={{fontSize:32,fontWeight:800}}>{completionRate}%</div><small style={muted}>{breakdowns.filter(x=>x.status==="Completed").length} of {breakdowns.length} loaded breakdown records completed.</small></div>}
   </div></div>
   <div style={{...panel,background:"#fffcf2",borderColor:"#f8df83",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><b>Needs attention</b><p style={muted}>Open work and overdue records are shown below.</p></div><div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{canSeeVehicles&&<button style={button} onClick={()=>onNavigate("maintenance")}><CalendarDays size={16}/> Overdue preventive maintenance <b>{overduePm.length}</b></button>}<button style={button} onClick={()=>onNavigate("my-actions")}><Clock3 size={16}/> Overdue tasks <b>{overdueTasks.length}</b></button>{profile.role==="admin"&&<button style={button} onClick={()=>onNavigate("new-requests")}>New parts requests <b>{partsOrders.filter(o=>!o.request_number||!o.request_date).length}</b></button>}</div></div>
