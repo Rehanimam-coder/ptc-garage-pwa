@@ -299,41 +299,37 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   async function load() {
     if (!supabase || !config) return;
     setLoading(true); setMessage("");
-    const pageSize = section === "breakdowns" ? 100 : 1000;
-    let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(0,pageSize-1);
-    if (section === "breakdowns" && siteId) {
-      const selectedSiteName = sites.find(site => site.id === siteId)?.name;
-      q = selectedSiteName
-        ? q.or(`site_id.eq.${siteId},source_site.eq."${selectedSiteName.replace(/"/g, '\\"')}"`)
-        : q.eq("site_id",siteId);
-    } else if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects") {
-      q = q.eq("site_id",siteId);
-    }
-    const {data,error} = await q;
-    if (error) setMessage("Unable to load records: " + error.message);
-    else {
-      const loaded = data || [];
-      setRows(loaded);
-      if (section === "breakdowns") {
-        setHasMoreBreakdowns(loaded.length === pageSize);
-        const allRows:any[]=[];
-        let from=0;
-        while(true){
-          let summaryQuery=supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(from,from+999);
-          if(siteId){
-            const selectedSiteName=sites.find(site=>site.id===siteId)?.name;
-            summaryQuery=selectedSiteName
-              ? summaryQuery.or(`site_id.eq.${siteId},source_site.eq."${selectedSiteName.replace(/"/g, '\\"')}"`)
-              : summaryQuery.eq("site_id",siteId);
-          }
-          const {data:batch,error:batchError}=await summaryQuery;
-          if(batchError){setMessage("Breakdown records loaded, but dashboard totals could not refresh: "+batchError.message);break;}
-          allRows.push(...(batch||[]));
-          if(!batch||batch.length<1000)break;
-          from+=1000;
-        }
-        setBreakdownSummaryRows(allRows);
+    if (section === "breakdowns") {
+      // Resolve the selected site from the database as well as component state. This avoids a race
+      // when a newly-added site is selected before the parent site list has finished loading.
+      let selectedSite:any = sites.find(site => site.id === siteId) || null;
+      if (siteId && !selectedSite) {
+        const { data:siteRow, error:siteError } = await supabase.from("sites").select("id,name,code").eq("id",siteId).maybeSingle();
+        if (siteError) { setMessage("Could not load selected site: " + siteError.message); setLoading(false); return; }
+        selectedSite = siteRow;
       }
+      const allRows:any[] = [];
+      let offset = 0;
+      while (true) {
+        const { data:batch, error } = await supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(offset,offset+999);
+        if (error) { setMessage("Unable to load breakdown records: " + error.message); setLoading(false); return; }
+        allRows.push(...(batch||[]));
+        if (!batch || batch.length < 1000) break;
+        offset += 1000;
+      }
+      const normalizeSite = (value:any) => String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+      const siteAliases = [selectedSite?.name, selectedSite?.code].map(normalizeSite).filter(Boolean);
+      const matchingRows = allRows.filter((row:any) => !siteId || row.site_id === siteId || siteAliases.includes(normalizeSite(row.source_site)));
+      setBreakdownSummaryRows(matchingRows);
+      setRows(matchingRows.slice(0,100));
+      setHasMoreBreakdowns(matchingRows.length > 100);
+    } else {
+      const pageSize = 1000;
+      let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(0,pageSize-1);
+      if ((profile.role === "admin" || profile.role === "storekeeper") && siteId && config.table !== "tasks_projects") q = q.eq("site_id",siteId);
+      const {data,error} = await q;
+      if (error) setMessage("Unable to load records: " + error.message);
+      else setRows(data||[]);
     }
     setLoading(false);
   }
