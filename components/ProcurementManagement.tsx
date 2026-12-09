@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { LayoutDashboard, ClipboardPaste, ClipboardList, ShieldCheck, Truck, PackageCheck, ReceiptText, History, FileSpreadsheet, Plus, Search, ArrowRight, LockKeyhole } from "lucide-react";
 
-type Profile = { role: "admin" | "supervisor" | "storekeeper" | "manager"; full_name: string };
+type Profile = { role: "admin" | "supervisor" | "manager"; full_name: string };
 type Tab = "dashboard" | "whatsapp-import" | "requests" | "approvals" | "suppliers" | "purchases" | "pending" | "invoices" | "history" | "reports";
 
 const tabs: {id:Tab;label:string;icon:any;description:string}[] = [
@@ -63,7 +63,7 @@ export default function ProcurementManagement({profile}:{profile:Profile}) {
   const metric=(label:string,value:string,sub:string)=> <article style={styles.card}><div style={{fontSize:12,color:"#718096",fontWeight:700}}>{label}</div><div style={styles.stat}>{value}</div><div style={{fontSize:11,color:"#8a98a5",marginTop:4}}>{sub}</div></article>;
   const tablePlaceholder=(headers:string[],message:string)=><div style={styles.card}><div style={{overflowX:"auto"}}><table style={styles.table}><thead><tr>{headers.map(h=><th style={styles.th} key={h}>{h}</th>)}</tr></thead></table></div><div style={{padding:"25px 8px",textAlign:"center",color:"#7b8995",fontSize:13}}>{message}</div></div>;
   return <section style={styles.page}>
-    <div style={styles.intro}><div><span style={styles.eyebrow}>PROCUREMENT WORKSPACE</span><h1 style={styles.title}>Procurement Management</h1><p style={styles.muted}>Manage WhatsApp orders, approvals, suppliers, part-wise purchases and reporting from one workspace.</p></div><span style={{fontSize:12,fontWeight:750,color:"#087a46",background:"#eaf7ef",borderRadius:20,padding:"7px 11px"}}>Role: {profile.role==="admin"?"Administrator":profile.role==="storekeeper"?"Storekeeper":profile.role==="supervisor"?"Supervisor":"Manager"}</span></div>
+    <div style={styles.intro}><div><span style={styles.eyebrow}>PROCUREMENT WORKSPACE</span><h1 style={styles.title}>Procurement Management</h1><p style={styles.muted}>Manage WhatsApp orders, approvals, suppliers, part-wise purchases and reporting from one workspace.</p></div><span style={{fontSize:12,fontWeight:750,color:"#087a46",background:"#eaf7ef",borderRadius:20,padding:"7px 11px"}}>Role: {profile.role==="admin"?"Administrator":profile.role==="supervisor"?"Supervisor":"Manager"}</span></div>
     <nav aria-label="Procurement sections" style={styles.nav}>{visibleTabs.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" onClick={()=>{setTab(item.id);setNotice("");}} style={{...styles.navBtn,...(tab===item.id?{background:"#eaf7ef",borderColor:"#a9d8bc",color:"#087a46"}:{})}}><Icon size={16}/>{item.label}</button>;})}</nav>
     <div style={{marginBottom:17}}><h2 style={{fontSize:20,fontWeight:800,margin:"0 0 4px"}}>{active.label}</h2><p style={styles.muted}>{active.description}</p></div>
     {notice&&<div role="status" style={{padding:12,borderRadius:10,background:"#fff8e8",color:"#805b12",fontSize:13,marginBottom:14}}>{notice}</div>}
