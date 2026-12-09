@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDateTime } from "@/lib/date-format";
 
-type Profile = { user_id: string; role: "admin" | "supervisor" | "storekeeper" | "manager"; site_id: string | null };
+type Profile = { user_id: string; role: "admin" | "supervisor" | "manager"; site_id: string | null };
 type Site = { id: string; name: string };
 
 const fields = [
@@ -105,6 +105,6 @@ export default function GeneralStoreHistory({ profile, sites }: { profile: Profi
           </article>;
         })}
       </div>}
-    <div className="siteFootnote">History is append-only for normal users. Supervisors see their assigned site only; Store Keeper sees General Stores records across sites. Vehicle records are not included.</div>
+    <div className="siteFootnote">History is append-only for normal users. Supervisors manage and review General Stores for their assigned site. Admin can review all sites. Vehicle records are not included.</div>
   </section>;
 }
