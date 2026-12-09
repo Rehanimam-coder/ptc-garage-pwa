@@ -52,19 +52,43 @@ const costSummary = (rows: any[]) => {
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 const durationBetween = (start?: string | null, end?: string | null) => { if (!start) return "—"; const a = new Date(start).getTime(); const b = end ? new Date(end).getTime() : Date.now(); if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return "—"; const total = Math.floor((b - a) / 60000); const days = Math.floor(total / 1440); const hours = Math.floor((total % 1440) / 60); const minutes = total % 60; return [days ? days + "d" : "", hours ? hours + "h" : "", minutes + "m"].filter(Boolean).join(" "); };
 const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-CA") : "";
+const parseImportedDateTime = (value?: string | null): number | null => {
+  if (!value) return null;
+  const raw = String(value).replace(/[\\r\\n]+/g, " ").replace(/\\s+/g, " ").trim();
+  const dmy = raw.match(/^(\\d{1,2})[-/](\\d{1,2})[-/](\\d{2,4})(?:[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?$/);
+  if (dmy) {
+    const [, day, month, yearText, hours, minutes, seconds] = dmy;
+    const year = Number(yearText.length === 2 ? "20" + yearText : yearText);
+    return Date.UTC(year, Number(month) - 1, Number(day), Number(hours || 0), Number(minutes || 0), Number(seconds || 0));
+  }
+  const parsed = new Date(raw).getTime();
+  return Number.isFinite(parsed) ? parsed : null;
+};
 const formatImportedDateTime = (value?: string | null) => {
   if (!value) return "—";
-  const raw = String(value).trim();
-  // Historical Excel imports may store dates as DD-MM-YYYY rather than ISO.
-  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  const raw = String(value).replace(/[\\r\\n]+/g, " ").replace(/\\s+/g, " ").trim();
+  const dmy = raw.match(/^(\\d{1,2})[-/](\\d{1,2})[-/](\\d{2,4})(?:[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?$/);
   if (dmy) {
-    const [, day, month, year, hours, minutes, seconds] = dmy;
+    const [, day, month, yearText, hours, minutes, seconds] = dmy;
+    const year = yearText.length === 2 ? "20" + yearText : yearText;
     const iso = year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
     return hours !== undefined
-      ? formatDateTime(iso + "T" + hours.padStart(2, "0") + ":" + minutes + ":" + (seconds || "00"))
+      ? formatDateTime(iso + "T" + hours.padStart(2, "0") + ":" + minutes + ":" + (seconds || "00") + "+04:00")
       : formatDate(iso);
   }
   return formatDateTime(raw);
+};
+const calculateRepairDuration = (startValue?: string | null, endValue?: string | null, fallback?: string | null) => {
+  const start = parseImportedDateTime(startValue);
+  const end = parseImportedDateTime(endValue);
+  if (start !== null && end !== null && end >= start) {
+    const total = Math.floor((end - start) / 60000);
+    const days = Math.floor(total / 1440);
+    const hours = Math.floor((total % 1440) / 60);
+    const minutes = total % 60;
+    return [days ? days + "d" : "", hours ? hours + "h" : "", minutes ? minutes + "m" : ""].filter(Boolean).join(" ") || "0m";
+  }
+  return fallback || "—";
 };
 const siteName = (sites: Site[], id: string) => sites.find(s => s.id === id)?.name || "—";
 
@@ -367,7 +391,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     "Category": r.problem_category || "—",
     "Priority": r.priority || "—",
     "Assigned To": r.assigned_to || "—",
-    "Repair Duration": r.repair_time || "—",
+    "Repair Duration": calculateRepairDuration(r.entry_time_text || r.started_at || r.created_at, r.completed_time_text || r.completed_at, r.repair_time),
     "Remarks": r.remarks || "—"
   }));
   const breakdownVehicleVisitDetailRows = allBreakdownVisits.map((v: any) => ({
@@ -383,7 +407,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     "Category": v.purpose_of_visit || "Breakdown",
     "Priority": "—",
     "Assigned To": Array.isArray(v.work_details) ? v.work_details.map((w: any) => w.name).filter(Boolean).join(", ") || "—" : "—",
-    "Repair Duration": v.repair_time || "—",
+    "Repair Duration": calculateRepairDuration(v.in_at, v.out_at, v.repair_time),
     "Remarks": v.in_remark || v.out_remark || "—"
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
