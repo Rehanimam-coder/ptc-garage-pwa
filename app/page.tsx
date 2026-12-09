@@ -482,9 +482,9 @@ export default function Home() {
     e.preventDefault();if(!supabase||!profile)return;
     const siteId=profile.role==="admin"?orderSiteId:profile.site_id, lines=partLines.filter(x=>x.part_name.trim());
     if(!siteId){setPartsMessage("Select a site / ask Admin to assign your site.");return;}
-    if(!lines.length||lines.some(x=>!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0)){setPartsMessage("Enter part names and valid quantities greater than zero.");return;}
+    if(!lines.length||lines.some(x=>!x.unit.trim()||!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0)){setPartsMessage("Enter a part name, unit and valid quantity greater than zero for each line.");return;}
     setPartsSaving(true);setPartsMessage("");const {data:{user}}=await supabase.auth.getUser();
-    const payload=lines.map(x=>({site_id:siteId,vehicle_visit_id:orderVehicleId||null,created_by:user?.id,part_name:x.part_name.trim(),part_number:x.part_number.trim()||null,length_mm:x.length_mm.trim()?Number(x.length_mm):null,width_mm:x.width_mm.trim()?Number(x.width_mm):null,quantity:Number(x.quantity),unit:x.unit.trim()||null,priority:x.priority,notes:x.notes.trim()||null,status:"ordered"}));
+    const payload=lines.map(x=>({site_id:siteId,vehicle_visit_id:orderVehicleId||null,created_by:user?.id,part_name:x.part_name.trim(),part_number:x.part_number.trim()||null,length_mm:x.length_mm.trim()?Number(x.length_mm):null,width_mm:x.width_mm.trim()?Number(x.width_mm):null,quantity:Number(x.quantity),unit:x.unit.trim(),priority:x.priority,notes:x.notes.trim()||null,status:"ordered"}));
     const {error}=await supabase.from("parts_orders").insert(payload);
     if(error)setPartsMessage("Could not submit: "+error.message);else{
       let statusNote="";
@@ -666,7 +666,7 @@ export default function Home() {
               <label>Length (mm)<input type="number" min="0" step="0.01" placeholder="e.g. 120" value={x.length_mm} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,length_mm:e.target.value}:z))}/></label>
               <label>Width (mm)<input type="number" min="0" step="0.01" placeholder="e.g. 30" value={x.width_mm} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,width_mm:e.target.value}:z))}/></label>
               <label>Quantity<input type="number" min="0.01" step="0.01" required value={x.quantity} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,quantity:e.target.value}:z))}/></label>
-              <label>Unit (manual)<input placeholder="e.g. MM, Mtr, Nos, Pcs" value={x.unit} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,unit:e.target.value}:z))}/></label>
+              <label>Unit (manual)<input required placeholder="e.g. MM, Mtr, Nos, Pcs" value={x.unit} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,unit:e.target.value}:z))}/></label>
               <label>Priority<select value={x.priority} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,priority:e.target.value}:z))}><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="high">High</option></select></label>
               <label>Remarks<input value={x.notes} onChange={e=>setPartLines(partLines.map((z,j)=>j===i?{...z,notes:e.target.value}:z))}/></label></div></div>)}
             <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={partsSaving}>{partsSaving?"Submitting...":"Submit parts request"} <ArrowUpRight size={17}/></button></div></form></div>}
