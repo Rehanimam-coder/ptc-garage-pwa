@@ -314,7 +314,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const order = data.allOrders.find(o => o.id === r.order_id);
     return { "Received Date/Time": r.received_at ? formatDateTime(r.received_at) : "", "Request Number": order?.request_number || "", "Site": order ? siteName(sites, order.site_id) : "", "Part": order?.part_name || "", "Quantity Received": r.quantity_received || "", "Remarks": r.remarks || "" };
   });
-  const allBreakdownVisits = [...new Map([...data.vehicles, ...data.openVehicles].filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown")).map(v => [v.id, v])).values()];
+  // A vehicle visit linked to Breakdown Management is the same incident, so show only the management record in Breakdown Details. Keep unlinked vehicle breakdown visits.\n  const linkedBreakdownVisitIds = new Set(data.breakdowns.map((row: any) => row.source_vehicle_visit_id).filter(Boolean));\n  const allBreakdownVisits = [...new Map([...data.vehicles, ...data.openVehicles].filter(v => String(v.purpose_of_visit || "").toLowerCase().includes("breakdown") && !linkedBreakdownVisitIds.has(v.id)).map(v => [v.id, v])).values()];
   // Daily Breakdown Summary must use the Breakdown Management register, not vehicle visit / Daily Maintenance rows.
   // Keep the original Daily Breakdown Summary columns; populate them from Breakdown Management records.
   const breakdownsByReportedDate = data.breakdowns.reduce((byDate: Map<string, any[]>, row: any) => {
