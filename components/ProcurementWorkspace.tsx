@@ -25,7 +25,7 @@ function parseRequestPaper(text:string){
  for(const line of lines){
   if(!/^\d{1,2}\s+/.test(line)) continue;
   let body=line.replace(/^\d{1,2}\s+/,"").trim();
-  const qtyMatch=body.match(/\s+(\d+(?:[.,]\d+)?)\s*(?:\s*)(pcs?|pes|pos|nos?|sets?|pairs?|box(?:es)?|rolls?|drums?|meters?|mtrs?)\s*$/i);
+  const qtyMatch=body.match(/\s+(\d+(?:[.,]\d+)?)\s*([a-z]+)?\s*$/i);
   if(!qtyMatch) continue;
   let before=body.slice(0,qtyMatch.index).trim();
   const pn=before.match(/^([A-Z0-9-]{7,})\s+(.+)$/i);
