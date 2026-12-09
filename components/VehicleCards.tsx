@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import { Search, RefreshCw, Download, FileText, CarFront, Truck, BusFront, Container, Tractor, Wrench, AlertTriangle, Package, CalendarDays, X, Printer } from "lucide-react";
 
-type Profile = { user_id: string; role: "admin" | "supervisor" | "storekeeper" | "manager" };
+type Profile = { user_id: string; role: "admin" | "supervisor" | "manager" };
 type Site = { id: string; name: string; is_active: boolean };
 type AnyRow = Record<string, any>;
 type TimelineItem = {
