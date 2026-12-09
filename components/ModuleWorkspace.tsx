@@ -319,7 +319,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
       }
       const normalizeSite = (value:any) => String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
       const siteAliases = [selectedSite?.name, selectedSite?.code].map(normalizeSite).filter(Boolean);
-      const matchingRows = allRows.filter((row:any) => !siteId || row.site_id === siteId || siteAliases.includes(normalizeSite(row.source_site)));
+      const matchingRows = allRows.filter((row:any) => !siteId || (row.site_id ? row.site_id === siteId : siteAliases.includes(normalizeSite(row.source_site))));
       setBreakdownSummaryRows(matchingRows);
       setRows(matchingRows.slice(0,100));
       setHasMoreBreakdowns(matchingRows.length > 100);
@@ -334,23 +334,11 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     setLoading(false);
   }
   async function loadMoreBreakdowns() {
-    if (!supabase || !config || section !== "breakdowns" || loadingMoreBreakdowns) return;
+    if (section !== "breakdowns" || loadingMoreBreakdowns) return;
     setLoadingMoreBreakdowns(true);
-    const pageSize = 100;
-    let q = supabase.from(config.table).select("*").order("created_at",{ascending:false}).range(rows.length,rows.length+pageSize-1);
-    if(siteId){
-      const selectedSiteName=sites.find(site=>site.id===siteId)?.name;
-      q=selectedSiteName
-        ? q.or(`site_id.eq.${siteId},source_site.eq."${selectedSiteName.replace(/"/g, '\\"')}"`)
-        : q.eq("site_id",siteId);
-    }
-    const {data,error} = await q;
-    if (error) setMessage("Unable to load older breakdowns: " + error.message);
-    else {
-      const next = data || [];
-      setRows(current => [...current,...next]);
-      setHasMoreBreakdowns(next.length === pageSize);
-    }
+    const next = breakdownSummaryRows.slice(rows.length, rows.length + 100);
+    setRows(current => [...current, ...next]);
+    setHasMoreBreakdowns(rows.length + next.length < breakdownSummaryRows.length);
     setLoadingMoreBreakdowns(false);
   }
   async function logAction(action:string, module:string, id:string|null, details:any={}) {
@@ -430,8 +418,10 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     e.preventDefault(); if(section==="breakdowns"&&isPreview){setMessage("Preview is read-only. No live records have been changed.");return;} if(!supabase||!config)return;
     const sourceSiteId = sites.find(s=>String(s.name||"").trim().toLowerCase()===String(form.source_site||editing?.source_site||"").trim().toLowerCase())?.id || "";
     // On edits, preserve the record's own site first; only new supervisor records inherit the assigned site.
+    // Admin edits must use the newly selected site, not the record's previous site.
+    // Supervisors remain restricted to their assigned site.
     const actualSite = editing
-      ? (editing.site_id || sourceSiteId || siteId || "")
+      ? (isAdmin ? (siteId || sourceSiteId || editing.site_id || "") : (profile.site_id || editing.site_id || sourceSiteId || ""))
       : (isAdmin ? (siteId || sourceSiteId || "") : (profile.site_id || sourceSiteId || ""));
     // Existing records keep their saved site while editing; site is mandatory only for new records.
     const siteRequired = !editing && config.table !== "tasks_projects" && !(config.table === "ptc_assets" && isAdmin) && !(section==="breakdowns" && Boolean(form.source_site?.trim()));
@@ -461,7 +451,11 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     }
     // Keep an existing site's foreign key when the edit form does not expose a site selector.
     payload.site_id=actualSite || null;
-    if(section==="breakdowns")payload.source_site=String(form.source_site||editing?.source_site||sites.find(s=>s.id===payload.site_id)?.name||"").trim()||null;
+    if(section==="breakdowns") {
+      // Keep the display label and foreign key synchronized so the record cannot appear under two sites.
+      const savedSite = sites.find(s => s.id === payload.site_id);
+      payload.source_site = String((isAdmin ? savedSite?.name : form.source_site) || savedSite?.name || form.source_site || editing?.source_site || "").trim() || null;
+    }
     if(!editing)payload.created_by=profile.user_id;
     setSaving(true);setMessage("");
     const result=editing?await supabase.from(config.table).update(payload).eq("id",editing.id):await supabase.from(config.table).insert(payload).select("id").single();
