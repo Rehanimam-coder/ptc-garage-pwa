@@ -54,8 +54,8 @@ const durationBetween = (start?: string | null, end?: string | null) => { if (!s
 const dayKey = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-CA") : "";
 const parseImportedDateTime = (value?: string | null): number | null => {
   if (!value) return null;
-  const raw = String(value).replace(/[\\r\\n]+/g, " ").replace(/\\s+/g, " ").trim();
-  const dmy = raw.match(/^(\\d{1,2})[-/](\\d{1,2})[-/](\\d{2,4})(?:[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?$/);
+  const raw = String(value).replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (dmy) {
     const [, day, month, yearText, hours, minutes, seconds] = dmy;
     const year = Number(yearText.length === 2 ? "20" + yearText : yearText);
@@ -66,8 +66,8 @@ const parseImportedDateTime = (value?: string | null): number | null => {
 };
 const formatImportedDateTime = (value?: string | null) => {
   if (!value) return "—";
-  const raw = String(value).replace(/[\\r\\n]+/g, " ").replace(/\\s+/g, " ").trim();
-  const dmy = raw.match(/^(\\d{1,2})[-/](\\d{1,2})[-/](\\d{2,4})(?:[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?$/);
+  const raw = String(value).replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (dmy) {
     const [, day, month, yearText, hours, minutes, seconds] = dmy;
     const year = yearText.length === 2 ? "20" + yearText : yearText;
