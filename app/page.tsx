@@ -498,7 +498,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function saveStoreRequest(id:string){
-    if(!supabase)return;const x=storeEdits[id];if(!x)return;
+    if(!supabase||!profile||profile.role!=="admin")return;const x=storeEdits[id];if(!x)return;
     const requestNumber=String(x.request_number||"").trim(),requestDate=String(x.request_date||"");
     if(!requestNumber||!requestDate){setPartsMessage("Enter both Request Number and Request Date before moving this request to Parts & Purchasing.");return;}
     setPartsSaving(true);setPartsMessage("");
@@ -508,7 +508,6 @@ export default function Home() {
   }
   async function saveStoreOrder(id:string){
     if(!supabase||!profile||profile.role!=="admin")return;const x=storeEdits[id];if(!x)return;const cost=String(x.invoice_cost||"").trim();
-    if(profile.role!=="admin"){setPartsMessage("Only Admin can enter invoice details.");return;}
     if(!String(x.supplier_company_name||"").trim()||!String(x.invoice_number||"").trim()||!String(x.invoice_date||"").trim()||!cost){setPartsMessage("Enter Supplier Company, Invoice Number, Invoice Date and Total Cost.");return;}
     if(cost&&(!Number.isFinite(Number(cost))||Number(cost)<0)){setPartsMessage("Enter a valid invoice cost.");return;}
     const payload:any={supplier_company_name:x.supplier_company_name.trim()||null,invoice_number:x.invoice_number.trim()||null,invoice_date:x.invoice_date||null,invoice_cost:cost?Number(cost):null,invoice_currency:x.invoice_currency||"AED"};
@@ -671,7 +670,7 @@ export default function Home() {
             <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={partsSaving}>{partsSaving?"Submitting...":"Submit parts request"} <ArrowUpRight size={17}/></button></div></form></div>}
           <div className="siteListHeader"><div><h3>{section==="new-requests"?"Requests waiting for registration":section==="parts-purchasing"?"Registered requests for purchasing":section==="orders"?"Open and partially received requests":"Parts order history"}</h3><p>{filteredPartOrders.length} order line(s) · existing records retained</p></div></div>
           {section!=="new-requests"&&<div className="vehicleFilters">{orderStatusFilters.map(v=><button key={v} className={partsFilter===v?"filterActive":"filterBtn"} onClick={()=>setPartsFilter(v)}>{v==="all"?"All":v==="partially_received"?"Part received":v==="purchased"?"Purchased":v==="received"?"Completed":"Ordered"}</button>)}</div>}
-          {partsLoading?<div className="siteEmpty">Loading parts orders...</div>:<div className="recordCardGrid">{filteredPartOrders.map(o=>{const locked=!!(o.invoice_number&&o.invoice_cost!==null&&o.invoice_cost!==undefined);const canEditPurchasing=profile.role==="admin";return <article className="recordCard" key={o.id}>
+          {partsLoading?<div className="siteEmpty">Loading parts orders...</div>:<div className="recordCardGrid">{filteredPartOrders.map(o=>{const canEditPurchasing=profile.role==="admin";return <article className="recordCard" key={o.id}>
             <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{o.site_name+" · "+(o.vehicle?.ptc_id||o.vehicle_ptc_id||"General request")}</span><h3>{o.part_name}</h3><small>{o.part_number||"No part number"}{" · "+(o.vehicle?.vehicle_type||o.vehicle_type||"Not linked to vehicle")}</small></div><span className="recordStatus">{o.status}</span></div>
             <div className="recordCardFields"><div className="recordCardField"><small>Quantity ordered</small><b>{o.quantity} {o.unit}</b></div><div className="recordCardField"><small>Received quantity</small><b>{o.receipts.reduce((a:number,r:any)=>a+Number(r.quantity_received),0)} / {o.quantity}</b></div><div className="recordCardField"><small>Parts waiting time</small><b>{formatPartsWaitDuration(o.ordered_at||o.created_at,o.receipts,Number(o.quantity))}</b></div><div className="recordCardField"><small>Request number</small><b>{o.request_number||"Pending"}</b></div><div className="recordCardField"><small>Request date</small><b>{o.request_date?formatDate(o.request_date):"Pending"}</b></div><div className="recordCardField"><small>Supplier company</small><b>{o.supplier_company_name||"—"}</b></div><div className="recordCardField"><small>Invoice number</small><b>{o.invoice_number||"—"}</b></div><div className="recordCardField"><small>Total Cost</small><b>{o.invoice_cost==null?"Cost pending":(o.invoice_currency||"AED")+" "+Number(o.invoice_cost).toFixed(2)}</b></div></div>
             {o.notes&&<p className="recordCardNote">{o.notes}</p>}
