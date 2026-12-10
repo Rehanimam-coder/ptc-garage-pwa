@@ -490,7 +490,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   async function remove(row:any){
      if(section==="breakdowns"&&isPreview){setMessage("Preview is read-only. No live records have been changed.");return;}
-     if(!supabase||!config||!isAdmin)return;
+     if(!supabase||!config||!(isAdmin||(isProjectManager&&section==="tasks-projects")))return;
     if(!window.confirm("Delete this record? This action cannot be undone."))return;
     const {error}=await supabase.from(config.table).delete().eq("id",row.id);
     if(error)setMessage("Could not delete: "+error.message);else{await load();}
@@ -530,7 +530,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
        {message&&<div className={message.includes("successfully")?"siteSuccess":"siteError"}>{message}</div>}
       {formOpen&&<div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon">＋</div><div><h3>{editing?"Update record":"Add new record"}</h3><p>Fields marked required must be completed.</p></div></div>
         <form className="siteForm" onSubmit={save}>
-          {isAdmin&&<div className="siteFields"><label>{config.table==="ptc_assets"?"Site (optional — assign later)":"Site"}<select required={config.table!=="ptc_assets"} value={siteId} onChange={e=>{const next=e.target.value;setSiteId(next);if(section==="breakdowns")setForm(p=>({...p,source_site:sites.find(s=>s.id===next)?.name||""}));}}><option value="">{config.table==="ptc_assets"?"Unassigned":"Select site"}</option>{sites.filter(s=>s.is_active||s.id===siteId).map(s=><option key={s.id} value={s.id}>{s.name}{s.is_active?"":" (Inactive — existing record)"}</option>)}</select></label></div>}
+          {(isAdmin||isProjectManager)&&<div className="siteFields"><label>{config.table==="ptc_assets"?"Site (optional — assign later)":"Site"}<select required={config.table!=="ptc_assets"} value={siteId} onChange={e=>{const next=e.target.value;setSiteId(next);if(section==="breakdowns")setForm(p=>({...p,source_site:sites.find(s=>s.id===next)?.name||""}));}}><option value="">{config.table==="ptc_assets"?"Unassigned":"Select site"}</option>{sites.filter(s=>s.is_active||s.id===siteId).map(s=><option key={s.id} value={s.id}>{s.name}{s.is_active?"":" (Inactive — existing record)"}</option>)}</select></label></div>}
           {section==="breakdowns"?<div className="breakdownReportForm">
             {!isAdmin&&<div className="siteFields"><label>Site / Location<input value={String(editing?.source_site||form.source_site||"").trim()||((siteName(editing?.site_id||profile.site_id)!=="—")?siteName(editing?.site_id||profile.site_id):"Site not assigned")} readOnly/></label></div>}
             <div className="breakdownModeTabs" role="tablist" aria-label="Breakdown form mode">
