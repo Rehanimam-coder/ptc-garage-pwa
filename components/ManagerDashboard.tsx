@@ -147,21 +147,23 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const start = new Date(from + "T00:00:00").toISOString();
     const end = new Date(to + "T23:59:59.999").toISOString();
     const applySite = (query: any) => siteId === "all" ? query : query.eq("site_id", siteId);
+    const emptyResult = Promise.resolve({data:[],error:null});
+    const isProjectManager = profile.role === "project_manager";
     const [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult, breakdownStatusHistoryResult, vehicleStatusHistoryResult, storeHistoryResult, taskResult] = await Promise.all([
       fetchAllRows(supabase.from("sites").select("id,name,code,is_active").order("name")),
-      fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category").order("ptc_id"))),
-      fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
-      fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
-      fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
-      fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category").order("ptc_id"))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
+      isProjectManager ? emptyResult : fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").eq("status", "IN").order("in_at", { ascending: false }))),
       fetchAllRows(supabase.from("breakdown_jobs").select("*").or(`and(reported_date.gte.${from},reported_date.lte.${to}),reported_date.is.null`).order("reported_date", { ascending: false })),
-      fetchAllRows(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false })),
-      fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
-      fetchAllRows(applySite(supabase.from("general_store_items").select("*").order("updated_at", { ascending: false }))),
+      isProjectManager ? emptyResult : fetchAllRows(supabase.from("maintenance_history").select("*").gte("maintenance_date", from).lte("maintenance_date", to).order("maintenance_date", { ascending: false })),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("preventive_maintenance").select("*").order("expected_due_date", { ascending: true }))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("general_store_items").select("*").order("updated_at", { ascending: false }))),
       fetchAllRows(supabase.from("breakdown_status_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false })),
-      fetchAllRows(applySite(supabase.from("vehicle_status_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false }))),
-      fetchAllRows(applySite(supabase.from("general_store_item_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false }))),
-      fetchAllRows(applySite(supabase.from("tasks_projects").select("*").order("due_date", { ascending: true })))
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("vehicle_status_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false }))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("general_store_item_history").select("*").gte("changed_at", start).lte("changed_at", end).order("changed_at", { ascending: false }))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("tasks_projects").select("*").order("due_date", { ascending: true })))
     ]);
     const results = [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult, breakdownStatusHistoryResult, vehicleStatusHistoryResult, storeHistoryResult, taskResult];
     const failed = results.find((r: any) => r.error);
@@ -534,6 +536,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   };
 
   return <main style={{ display: "grid", gap: 10 }}>
+    {profile.role !== "project_manager" && <>
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, padding: "17px 19px", borderRadius: 17, background: "linear-gradient(115deg,#e0f2fe 0%,#ede9fe 52%,#fce7f3 100%)", border: "1px solid #dbeafe", boxShadow: "0 5px 18px rgba(59,130,246,.08)" }}>
       <div><span className="managerNameBadge" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 14px", borderRadius: 10, background: "linear-gradient(110deg,#fffdf5 0%,#fff4d6 100%)", border: "1px solid #e8cf91", color: "#263b52", fontSize: 13, fontWeight: 800, letterSpacing: ".25px", boxShadow: "0 2px 8px rgba(125,95,35,.08)" }}><span style={{ color: "#b68a35", fontSize: 15 }}>✦</span>{showExports ? "ADMIN REPORT CENTRE" : "Nour EL Houda"}<span style={{ color: "#b68a35", fontSize: 15 }}>✦</span></span><h1 style={{ margin: "7px 0 5px", color: "#172554", fontSize: 23 }}>{showExports ? "Report Creation" : "Manager Dashboard"}</h1><p style={{ margin: 0, color: "#475569" }}>{showExports ? "Generate the same detailed operational report format with Excel and PDF exports." : "All-site daily operations, maintenance, parts and purchasing reports. Welcome, Nour EL Houda."}</p></div>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}><ShieldCheck size={15}/> View only</span>
@@ -566,6 +569,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       </div>
       <div style={{ padding:12 }}>{selectedMetric.rows.length ? <div style={{ overflowX:"auto" }}><table style={{ borderCollapse:"collapse", width:"100%", minWidth:720, fontSize:11 }}><thead><tr>{Object.keys(selectedMetric.rows[0]).map(k=><th key={k} style={{ textAlign:"left", padding:"9px 10px", whiteSpace:"nowrap", background:"#f8fafc", borderBottom:"1px solid #e2e8f0" }}>{k}</th>)}</tr></thead><tbody>{selectedMetric.rows.slice(0,100).map((row:any,i:number)=><tr key={i}>{Object.keys(selectedMetric.rows[0]).map(k=><td key={k} style={{ padding:"8px 10px", borderBottom:"1px solid #edf1f5", whiteSpace:"nowrap" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{selectedMetric.rows.length>100&&<p style={{ color:"#64748b", fontSize:11 }}>Showing first 100 records here. Excel/PDF export includes all loaded records.</p>}</div>:<p style={{ color:"#64748b", fontSize:12, margin:0 }}>No matching records for this card in the selected date range and site.</p>}</div>
     </section>}
+    </>}
     <section style={{ ...panel, borderColor: "#fed7aa", background: "linear-gradient(145deg,#fff7ed,#ffffff)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
         <div><h2 style={{ margin: 0, color: "#7c2d12", fontSize: 17 }}>Breakdown Management Dashboard</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Select any card to view its matching records. This dashboard is view-only.</p></div>
@@ -604,6 +608,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         </table></div> : <p style={{ padding:13, margin:0, color:"#64748b", fontSize:12 }}>No records match this card for the selected date range and site.</p>}
       </div>}
     </section>
+    {profile.role !== "project_manager" && <>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
     {sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
@@ -623,5 +628,6 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     {sectionTable("Site-wise Performance", sitesSummary, "No site data found.")}
     {sectionTable("General Stores Snapshot", storeRows, "No general store updates found in this period.")}
     <p style={{ color: "#64748b", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}><MapPin size={13}/> Report access is read-only. Your account cannot create, edit or delete operational records.</p>
+    </>}
   </main>;
 }
