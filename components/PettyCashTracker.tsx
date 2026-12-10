@@ -77,6 +77,10 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
     e.preventDefault();if(!supabase||!editing)return;
     const amount=Number(editDraft.amount);
     if(!editDraft.date||!Number.isFinite(amount)||amount<=0||(editing.kind==="expense"&&!editDraft.description.trim())){setMessage("Complete the required fields and enter a valid amount.");return;}
+    if(editing.kind==="handover"){
+      const oldAmount=handovers.find(x=>x.id===editing.id)?.amount||0;
+      if(amount>balance+Number(oldAmount)){setMessage("Handover amount cannot exceed available cash balance.");return;}
+    }
     setSaving(true);
     const payload=editing.kind==="expense"?{expense_date:editDraft.date,description:editDraft.description.trim(),remark:editDraft.remark.trim()||null,amount}:{received_date:editDraft.date,received_from:editDraft.receivedFrom.trim()||null,remarks:editDraft.remark.trim()||null,amount};
     const {error}=await supabase.from(editing.kind==="expense"?"petty_cash_expenses":"petty_cash_receipts").update(payload).eq("id",editing.id);
