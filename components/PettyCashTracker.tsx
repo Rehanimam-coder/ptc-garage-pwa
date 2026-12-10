@@ -174,6 +174,77 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
         .pettyCashPage .pcPrintArea th:nth-child(5),.pettyCashPage .pcPrintArea td:nth-child(5){width:16%}
         .pettyCashPage .pcNoPrint{display:none!important}
       }
+
+      /* Petty Cash Tracker — focused visual refresh only */
+      .pettyCashPage{max-width:1280px;color:#182b40}
+      .pettyCashPage .siteIntro{align-items:center;margin-bottom:22px;padding:4px 0 18px;border-bottom:1px solid #e8edf2}
+      .pettyCashPage .siteIntro .eyebrow{font-size:10px;letter-spacing:1.7px;font-weight:800;color:#16845b}
+      .pettyCashPage .siteIntro h1{font-size:29px;letter-spacing:-1.1px;margin:7px 0 5px;color:#10243e}
+      .pettyCashPage .siteIntro p{font-size:13px;color:#778697}
+      .pettyCashPage .refreshBtn{border:1px solid #dce5eb;border-radius:10px;padding:10px 14px;font-size:12px;font-weight:700;box-shadow:0 2px 5px #10243e08}
+      .pettyCashPage .pcStats{gap:14px;margin:20px 0}
+      .pettyCashPage .pcStat{position:relative;overflow:hidden;border:1px solid #e5ebf0;border-radius:14px;padding:18px 18px 17px;box-shadow:0 3px 12px #10243e06;min-height:112px}
+      .pettyCashPage .pcStat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#94a3b8}
+      .pettyCashPage .pcStat:nth-child(1):before{background:#159568}
+      .pettyCashPage .pcStat:nth-child(2):before{background:#3478c8}
+      .pettyCashPage .pcStat:nth-child(3):before{background:#d18b36}
+      .pettyCashPage .pcStat:nth-child(4):before{background:#7c68c8}
+      .pettyCashPage .pcStat small{font-size:10px;letter-spacing:.075em;color:#718096}
+      .pettyCashPage .pcStat strong{font:800 24px Manrope,'DM Sans',sans-serif;letter-spacing:-.5px;margin-top:10px;color:#182b40}
+      .pettyCashPage .pcTools{background:#fff;border:1px solid #e6ecf1;border-radius:12px;padding:13px 15px;gap:13px;margin:18px 0}
+      .pettyCashPage .pcTools label{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#667789}
+      .pettyCashPage .pcTools input{height:38px;min-width:145px;background:#fbfcfd;border:1px solid #dce5ec;border-radius:8px;padding:0 10px;color:#24384d;font-size:12px}
+      .pettyCashPage .pcTools .secondaryBtn{height:38px;border-radius:8px;padding:0 13px;font-size:11px}
+      .pettyCashPage .pcTabs{gap:7px;margin:18px 0 14px;padding:5px;background:#eaf0f4;border-radius:12px;width:max-content;max-width:100%}
+      .pettyCashPage .pcTabs button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:9px;padding:11px 17px;background:transparent;color:#637487;font-size:12px;transition:all .18s}
+      .pettyCashPage .pcTabs button:hover{background:#fff;color:#173654}
+      .pettyCashPage .pcTabs button.active{background:#102f4b;color:#fff;border-color:#102f4b;box-shadow:0 3px 8px #10243e20}
+      .pettyCashPage .siteFormCard{border:1px solid #e3eaf0;border-radius:14px;padding:22px;box-shadow:0 5px 18px #10243e07}
+      .pettyCashPage .siteFormTitle{padding-bottom:15px;border-bottom:1px solid #edf1f4;margin-bottom:18px}
+      .pettyCashPage .siteFormTitle h3{font-size:15px;color:#172d43}
+      .pettyCashPage .siteFormTitle p{font-size:11px;color:#7a8998}
+      .pettyCashPage .siteIcon{width:42px;height:42px;border-radius:11px;background:#eaf6ef;color:#16845b}
+      .pettyCashPage .pcFormGrid{gap:15px}
+      .pettyCashPage .pcFormGrid label{font-size:10px;letter-spacing:.035em;color:#536579}
+      .pettyCashPage .pcFormGrid input{height:42px;border:1px solid #dce5ec;border-radius:8px;background:#fbfcfd;padding:0 11px;color:#20364b;font-size:12px;outline:none;transition:border-color .15s,box-shadow .15s}
+      .pettyCashPage .pcFormGrid input:focus{border-color:#36a879;background:#fff;box-shadow:0 0 0 3px #22a06b18}
+      .pettyCashPage .pcSubmit{height:42px;min-width:155px;border-radius:9px;background:#123653;font-size:12px;box-shadow:0 3px 8px #10243e16}
+      .pettyCashPage .pcSubmit:hover{background:#1b496b}
+      .pettyCashPage .siteListHeader{margin:26px 0 11px}
+      .pettyCashPage .siteListHeader h3{font-size:14px;color:#193149}
+      .pettyCashPage .siteListHeader p{font-size:11px;color:#7b8998}
+      .pettyCashPage .pcTableWrap{border:1px solid #e3eaf0;border-radius:12px;box-shadow:0 3px 12px #10243e05}
+      .pettyCashPage table{min-width:760px}
+      .pettyCashPage th{padding:13px 14px;background:#f3f6f9;color:#617286;font-size:9px;letter-spacing:.075em;text-transform:uppercase;white-space:nowrap}
+      .pettyCashPage td{padding:13px 14px;border-bottom:1px solid #edf1f4;color:#42566a;font-size:11px;vertical-align:middle}
+      .pettyCashPage tbody tr:hover{background:#f8fbfd}
+      .pettyCashPage tbody tr:last-child td{border-bottom:0}
+      .pettyCashPage .pcActions button{border-radius:7px;padding:7px 9px;font-size:10px;transition:all .15s}
+      .pettyCashPage .pcActions button:hover{border-color:#9bb9aa;background:#f4faf6;color:#147b52}
+      .pettyCashPage .pcActions button.delete:hover{border-color:#e7aaa5;background:#fff6f5;color:#b42318}
+      .pettyCashPage .siteSuccess,.pettyCashPage .siteError{border-radius:9px;padding:12px 14px;font-size:12px;margin:12px 0}
+      .pettyCashPage .pcPrintArea{box-shadow:none}
+      @media(max-width:850px){
+        .pettyCashPage .siteIntro h1{font-size:25px}
+        .pettyCashPage .pcTools{align-items:flex-end}
+        .pettyCashPage .pcTabs{width:100%}
+        .pettyCashPage .pcTabs button{flex:1;padding:10px 9px}
+      }
+      @media(max-width:520px){
+        .pettyCashPage .siteIntro{align-items:flex-start}
+        .pettyCashPage .siteIntro h1{font-size:22px}
+        .pettyCashPage .pcStat{padding:14px;min-height:100px}
+        .pettyCashPage .pcStat strong{font-size:19px}
+        .pettyCashPage .pcTools{display:grid;grid-template-columns:1fr 1fr;align-items:end}
+        .pettyCashPage .pcTools label{min-width:0}
+        .pettyCashPage .pcTools input{width:100%;min-width:0}
+        .pettyCashPage .pcTools .secondaryBtn{justify-content:center}
+        .pettyCashPage .pcTabs button{font-size:10px;gap:5px;padding:10px 5px}
+        .pettyCashPage .siteFormCard{padding:16px}
+      }
+      @media print{
+        .pettyCashPage .pcPrintArea{border:0!important}
+      }
     `}</style>
     <div className="siteIntro"><div><span className="eyebrow dark">FINANCE &amp; ACCOUNTS</span><h1>Petty Cash Tracker</h1><p>Manage office cash received and petty cash expenses.</p></div><button type="button" className="refreshBtn" onClick={()=>void load()}><RefreshCw size={16}/> Refresh</button></div>
     {message&&<div className={/successfully|deleted|updated/i.test(message)?"siteSuccess":"siteError"}>{message}</div>}
