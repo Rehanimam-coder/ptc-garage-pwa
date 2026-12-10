@@ -276,7 +276,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     } finally { setSaving(false); }
   }
   return <section className="sitePage">
-    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Supervisor Vehicle IN/OUT records and your WhatsApp maintenance work entries appear together in one PTC-wise history below.</p></div></div>
+    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Enter WhatsApp maintenance updates here. Only the latest 10 records appear below; open Daily Maintenance History for the complete day-wise record.</p></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
     <div className="siteFormCard">
@@ -316,8 +316,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       </form>
     </div>
     <div className="siteFormCard" style={{marginTop:20}}>
-      <div className="siteListHeader"><div><h3>Daily Maintenance History</h3><p>Combined PTC-wise history for Supervisor Vehicle IN/OUT and WhatsApp maintenance work entries.</p></div><button type="button" className="secondaryBtn" onClick={()=>void loadUnifiedHistory()} disabled={historyLoading}><RefreshCw size={15}/>{historyLoading?"Refreshing...":"Refresh history"}</button></div>
-      {historyLoading ? <div className="siteEmpty">Loading combined maintenance history...</div> : allHistoryRows.length === 0 ? <div className="siteEmpty">No maintenance or vehicle visit records found.</div> : <div className="tableWrap"><table className="dataTable"><thead><tr><th>Date</th><th>PTC ID</th><th>Vehicle</th><th>Site</th><th>Vehicle IN</th><th>Vehicle OUT</th><th>Complaint / Purpose</th><th>Work Description</th><th>Mechanic / Staff</th><th>Record Source</th></tr></thead><tbody>{allHistoryRows.map(row=>{
+      <div className="siteListHeader"><div><h3>Recent History</h3><p>Latest 10 records only. Older records remain available in Daily Maintenance History, grouped day by day.</p></div><div className="siteActions"><button type="button" className="secondaryBtn" onClick={()=>void loadUnifiedHistory()} disabled={historyLoading}><RefreshCw size={15}/>{historyLoading?"Refreshing...":"Refresh"}</button><button type="button" className="primaryBtn siteSave" onClick={()=>onNavigate("maintenance-history")}>View Full History</button></div></div>
+      {historyLoading ? <div className="siteEmpty">Loading recent records...</div> : allHistoryRows.length === 0 ? <div className="siteEmpty">No maintenance or vehicle visit records found.</div> : <div className="tableWrap"><table className="dataTable"><thead><tr><th>Date</th><th>PTC ID</th><th>Vehicle</th><th>Site</th><th>Vehicle IN</th><th>Vehicle OUT</th><th>Complaint / Purpose</th><th>Work Description</th><th>Mechanic / Staff</th><th>Record Source</th></tr></thead><tbody>{allHistoryRows.slice(0,10).map(row=>{
         const visit = visitRows.find(v=>v.id===row.vehicle_visit_id);
         const inTime = visit?.in_at ? new Date(visit.in_at).toLocaleString("en-GB",{timeZone:"Asia/Dubai",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:true}) : "—";
         const outTime = visit?.out_at ? new Date(visit.out_at).toLocaleString("en-GB",{timeZone:"Asia/Dubai",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:true}) : "—";
