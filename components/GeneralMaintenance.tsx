@@ -204,8 +204,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         .lt("in_at", nextDay)
         .order("in_at", { ascending: true });
       if (visitLookupError) throw visitLookupError;
-      let matchedVisit = (dayVisits || []).length === 1 ? dayVisits![0] : null;
-      if ((dayVisits || []).length > 1 && inAt) {
+      let matchedVisit = !inAt && (dayVisits || []).length === 1 ? dayVisits![0] : null;
+      if (inAt && (dayVisits || []).length) {
         matchedVisit = [...dayVisits!].sort((a, b) =>
           Math.abs(new Date(a.in_at).getTime() - new Date(inAt).getTime()) -
           Math.abs(new Date(b.in_at).getTime() - new Date(inAt).getTime())
