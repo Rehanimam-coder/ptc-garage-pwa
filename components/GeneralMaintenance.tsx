@@ -160,7 +160,23 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       if (!ptcId.trim()) throw new Error("Enter the PTC ID.");
       if (!vehicleType.trim()) throw new Error("Enter the vehicle or equipment type.");
       if (!lines.length || lines.some(x => !x.work.trim() || !x.mechanic.trim())) throw new Error("Each work entry needs Work Description and Mechanic Name.");
+      // Daily Maintenance work must belong to the one active Vehicle IN visit.
+      // This prevents a second, disconnected visit/history record for the same vehicle.
+      const { data: activeVisit, error: visitLookupError } = await supabase
+        .from("vehicle_visits")
+        .select("id,ptc_id,vehicle_type,site_id,in_at,status")
+        .eq("site_id", siteId)
+        .eq("ptc_id", ptcId.trim())
+        .eq("status", "IN")
+        .maybeSingle();
+      if (visitLookupError) {
+        if (visitLookupError.code === "PGRST116") throw new Error("More than one open Vehicle IN record matches this PTC ID and site. Ask Admin to review duplicate open visits before saving.");
+        throw visitLookupError;
+      }
+      if (!activeVisit) throw new Error("No active Vehicle IN record found for PTC ID " + ptcId.trim() + " at this site. Register Vehicle IN first, then paste the Daily Maintenance update.");
+
       const payload = lines.map((line, index) => ({
+        vehicle_visit_id: activeVisit.id,
         maintenance_date: date,
         work_type: workType,
         breakdown_date: workType === "Breakdown" ? date : null,
