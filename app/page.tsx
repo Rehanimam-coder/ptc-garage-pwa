@@ -14,7 +14,8 @@ import VehicleRepairWorkflow from "@/components/VehicleRepairWorkflow";
 import ReferencePages from "@/components/ReferencePages";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import ArabicTranslator from "@/components/ArabicTranslator";
-import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History, Trash2 } from "lucide-react";
+import PettyCashTracker from "@/components/PettyCashTracker";
+import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History, Trash2, Wallet } from "lucide-react";
 
 function formatPartsWaitDuration(startAt: string | null | undefined, receipts: any[], orderedQty: number) {
   if (!startAt) return "Start time unavailable";
@@ -613,6 +614,7 @@ export default function Home() {
       {label:"PARTS AND SERVICES",items:[{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
             {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
+      {label:"FINANCE",items:[{id:"petty-cash",label:"Petty Cash Tracker",icon:Wallet}]},
       ...(profile.role==="admin" ? [
         {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit},{id:"vehicle-cards",label:"Vehicle Cards",icon:CarFront}]}
       ] : []),
@@ -712,6 +714,7 @@ export default function Home() {
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
         {section==="vehicle-cards"&&profile.role==="admin"&&<VehicleCards profile={profile} sites={sites}/>}
+        {section==="petty-cash"&&profile.role==="admin"&&<PettyCashTracker profile={profile}/> }
         {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role !== "manager" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
@@ -789,7 +792,7 @@ export default function Home() {
           {sitesLoading?<div className="siteEmpty"><div className="spinner"/> Loading sites...</div>:sites.length===0?<div className="siteEmpty">No sites found. Add your first site using the form above.</div>:<div className="recordCardGrid">{sites.map(site=><article className="recordCard" key={site.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{site.code}</span><h3>{site.name}</h3><small>{site.address||"No address provided"}</small></div><span className={site.is_active?"statusActive":"statusInactive"}>{site.is_active?"Active":"Inactive"}</span></div><div className="recordCardFoot"><div className="siteActions"><button type="button" className="iconAction" title="Edit site" onClick={()=>startEdit(site)}><Pencil size={15}/> Edit</button><button type="button" className={site.is_active?"iconAction deactivate":"iconAction activate"} title={site.is_active?"Deactivate site":"Activate site"} onClick={()=>toggleSite(site)}><Power size={15}/>{site.is_active?"Deactivate":"Activate"}</button></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Site code</small><b>{site.code}</b></div><div className="recordCardField"><small>Address</small><b>{site.address||"—"}</b></div><div className="recordCardField"><small>Created</small><b>{site.created_at?formatDateTime(site.created_at):"—"}</b></div></div></details></article>)}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> Deactivating a site does not delete its existing vehicle, parts or history records.</div>
         </section>}
-        {!["overview","home","my-actions","my-profile","sites","users","employee-directory","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","new-requests","parts-purchasing","parts-receive","receipts","breakdowns","maintenance","general-maintenance","maintenance-history","reports","vehicle-cards"].includes(section) && <ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+        {!["overview","home","my-actions","my-profile","sites","users","employee-directory","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","new-requests","parts-purchasing","parts-receive","receipts","breakdowns","maintenance","general-maintenance","maintenance-history","reports","vehicle-cards","petty-cash"].includes(section) && <ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
 
       </div>
     </section>
