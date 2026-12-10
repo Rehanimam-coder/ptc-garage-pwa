@@ -15,6 +15,7 @@ type Batch = { id:string; file_name:string; total_rows:number; valid_rows:number
 const PAGE_SIZE=25;
 const emptyRow:MaintenanceRow={maintenance_date:"",ptc_id:"",vehicle_number:"",site_id:null,source_site:"",work_spare_parts:"",unit:"",quantity:"",price:"",mechanic_name:"",ref_number:"",work_reference:"",work_details:[],remark:"",source_sheet:""};
 
+function durationBetween(start?:string|null,end?:string|null){if(!start)return "—";const a=new Date(start).getTime();const b=end?new Date(end).getTime():Date.now();if(!Number.isFinite(a)||!Number.isFinite(b)||b<a)return "—";const total=Math.floor((b-a)/60000);const days=Math.floor(total/1440);const hours=Math.floor((total%1440)/60);const minutes=total%60;return [days?days+"d":"",hours?hours+"h":"",minutes+"m"].filter(Boolean).join(" ")||"0m";}
 function norm(v:any){return String(v??"").trim().toLowerCase().replace(/\s+/g," ");}
 function dateValue(v:any):string{
  if(v instanceof Date&&!Number.isNaN(v.getTime()))return [v.getFullYear(),String(v.getMonth()+1).padStart(2,"0"),String(v.getDate()).padStart(2,"0")].join("-");
