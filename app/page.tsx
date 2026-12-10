@@ -33,7 +33,7 @@ function formatPartsWaitDuration(startAt: string | null | undefined, receipts: a
   return completed ? duration : `Waiting · ${duration}`;
 }
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager"; site_id: string | null; is_active: boolean; avatar_url?: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null; is_active: boolean; avatar_url?: string | null };
 type Counts = { inGarage: number; openOrders: number; receivedToday: number; users: number };
 type Site = { id: string; name: string; code: string; address: string | null; is_active: boolean; created_at?: string };
 type WorkDetail = { name: string; designation: string; work_done: string };
@@ -128,7 +128,7 @@ export default function Home() {
   const [newUserPassword,setNewUserPassword]=useState("");
   const [showNewUserPassword,setShowNewUserPassword]=useState(false);
   const [createdCredentials,setCreatedCredentials]=useState<{userId:string;password:string;fullName:string}|null>(null);
-  const [newUserRole,setNewUserRole]=useState<"supervisor"|"manager">("supervisor");
+  const [newUserRole,setNewUserRole]=useState<"supervisor"|"manager"|"project_manager">("supervisor");
   const [newUserSiteId,setNewUserSiteId]=useState("");
   const [supervisorSiteSelections,setSupervisorSiteSelections]=useState<Record<string,string>>({});
   const todayISO = new Date().toISOString().slice(0,10);
@@ -565,10 +565,11 @@ export default function Home() {
   }
 
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
+  const projectManagerSections = new Set(["breakdowns","ptc-assets","private-chat","tasks-projects"]);
   const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
-  const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
+  const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "project_manager" ? projectManagerSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
-    if (profile && !sectionAllowed) setSection(profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : "overview");
+    if (profile && !sectionAllowed) setSection(profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : profile.role === "project_manager" ? "breakdowns" : "overview");
   }, [profile, section, sectionAllowed]);
 
   if (checking) return <main className="loading"><div className="spinner"/><span>Loading PTC Garage...</span></main>;
@@ -595,7 +596,11 @@ export default function Home() {
     </div></section>
   </main></ArabicTranslator>;
 
-  const navGroups = profile.role === "manager"
+  const navGroups = profile.role === "project_manager"
+    ? [
+      {label:"PROJECT MANAGEMENT",items:[{id:"breakdowns",label:"Breakdown Management Dashboard",icon:LayoutDashboard},{id:"ptc-assets",label:"PTC Assets",icon:Truck},{id:"private-chat",label:"Private Chat",icon:MessageCircle},{id:"tasks-projects",label:"Tasks & Projects",icon:BriefcaseBusiness}]}
+    ]
+    : profile.role === "manager"
     ? [
       {label:"OVERVIEW",items:[{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
@@ -649,7 +654,7 @@ export default function Home() {
           </div>}
         </div>)}
       </nav>
-      <div className="sideBottom"><div className="userChip"><ProfileAvatar path={profile.avatar_url} name={profile.full_name||profile.username} size={34} className="avatar"/><div><b>{profile.full_name}</b><small>{profile.role==="admin"?"Administrator":profile.role==="manager"?"Manager":"Supervisor"}</small></div></div><button className="logoutBtn" onClick={logout}><LogOut size={17}/> {tr("Sign out")}</button></div>
+      <div className="sideBottom"><div className="userChip"><ProfileAvatar path={profile.avatar_url} name={profile.full_name||profile.username} size={34} className="avatar"/><div><b>{profile.full_name}</b><small>{profile.role==="admin"?"Administrator":profile.role==="manager"?"Manager":profile.role==="project_manager"?"Project Manager":"Supervisor"}</small></div></div><button className="logoutBtn" onClick={logout}><LogOut size={17}/> {tr("Sign out")}</button></div>
     </aside>
     <section className="mainArea"><header className="topbar"><div><span className="eyebrow dark">PTC MAINTENANCE</span><h2>{pageTitle}</h2></div><div className="topRight"><button type="button" className="languageToggle" onClick={()=>setLanguage(language==="en"?"ar":"en")} aria-label="Switch language">{language==="en"?"عربي":"EN"}</button><button type="button" className="mobileLogoutBtn" onClick={logout}><LogOut size={16}/><span>{tr("Sign out")}</span></button><span className="liveDot"/> <span>{tr("System online")}</span><ProfileAvatar path={profile.avatar_url} name={profile.full_name} size={34} className="topAvatar"/></div></header>
       <div className="content">
@@ -754,15 +759,15 @@ export default function Home() {
           <div className="siteFootnote"><LockKeyhole size={15}/> Employee records are separate from login accounts. Creating, editing or deactivating a directory record does not create or disable a sign-in account.</div>
         </section>}
         {section==="users" && profile.role==="admin" && <section className="sitePage">
-          <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create Supervisor and read-only Manager accounts and control access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
+          <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create Supervisor, read-only Manager and Project Manager accounts and control access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
           <div className="siteFormCard">
-            <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>Create a team account</h3><p>Supervisor manages vehicle and parts operations for one assigned site. Manager can only view all-site reports and export Excel/PDF.</p></div></div>
+            <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>Create a team account</h3><p>Supervisor manages vehicle and parts operations for one assigned site. Manager is read-only. Project Manager gets Breakdown Dashboard (view only), PTC Assets, Private Chat and Tasks & Projects.</p></div></div>
             <form className="siteForm" onSubmit={createTeamUser}>
               <div className="siteFields">
                 <label>User ID<input value={newUserId} onChange={e=>setNewUserId(e.target.value)} placeholder="e.g. SUP001" minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" required/></label>
                 <label>Full name<input value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="Employee full name" minLength={2} maxLength={100} required/></label>
                 <label>Password<div className="passwordInputWrap"><input type={showNewUserPassword?"text":"password"} value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="At least 12 characters" minLength={12} required autoComplete="new-password"/><button type="button" className="iconAction" onClick={()=>setShowNewUserPassword(v=>!v)}>{showNewUserPassword?"Hide":"Show"}</button></div></label>
-                <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"manager")}><option value="supervisor">Supervisor</option><option value="manager">Manager (Read only)</option></select></label>
+                <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"manager"|"project_manager")}><option value="supervisor">Supervisor</option><option value="manager">Manager (Read only)</option><option value="project_manager">Project Manager</option></select></label>
                 {newUserRole==="supervisor" && <label>Assigned site<select value={newUserSiteId} onChange={e=>setNewUserSiteId(e.target.value)} required><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
               </div>
               {userMessage && <div className={userMessage.includes("successfully")||userMessage.includes("created")?"siteSuccess":"siteError"}>{userMessage}</div>}
@@ -771,7 +776,7 @@ export default function Home() {
             </form>
           </div>
           <div className="siteListHeader"><div><h3>Team accounts</h3><p>{teamUsers.filter(u=>u.is_active).length} active · {teamUsers.length} total accounts</p></div><span className="siteCount">{teamUsers.length} Users</span></div>
-          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":"Manager (Read only)"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):"All sites (reports only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div>{user.role==="supervisor" && <div className="siteFormCard" style={{marginTop:14,padding:16}}><label>Change supervisor site<select style={{display:"block",width:"100%",marginTop:8}} value={supervisorSiteSelections[user.user_id] ?? user.site_id ?? ""} onChange={e=>setSupervisorSiteSelections(current=>({...current,[user.user_id]:e.target.value}))}><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}{site.id===user.site_id?" (Current)":""}</option>)}</select></label><button type="button" className="secondaryBtn" style={{marginTop:10}} disabled={userSaving || !(supervisorSiteSelections[user.user_id] ?? user.site_id)} onClick={()=>void transferSupervisorSite(user)}><MapPin size={15}/> {userSaving?"Updating...":(supervisorSiteSelections[user.user_id] ?? user.site_id)===user.site_id?"Sync site access":"Transfer site"}</button></div>}<div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<><button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button><button type="button" className="iconAction deactivate" disabled={userSaving} onClick={()=>void deleteTeamUser(user)}><Trash2 size={15}/> Delete login</button></>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
+          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="project_manager"?"Project Manager":"Manager (Read only)"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="project_manager"?"All sites (project workspace)":"All sites (reports only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div>{user.role==="supervisor" && <div className="siteFormCard" style={{marginTop:14,padding:16}}><label>Change supervisor site<select style={{display:"block",width:"100%",marginTop:8}} value={supervisorSiteSelections[user.user_id] ?? user.site_id ?? ""} onChange={e=>setSupervisorSiteSelections(current=>({...current,[user.user_id]:e.target.value}))}><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}{site.id===user.site_id?" (Current)":""}</option>)}</select></label><button type="button" className="secondaryBtn" style={{marginTop:10}} disabled={userSaving || !(supervisorSiteSelections[user.user_id] ?? user.site_id)} onClick={()=>void transferSupervisorSite(user)}><MapPin size={15}/> {userSaving?"Updating...":(supervisorSiteSelections[user.user_id] ?? user.site_id)===user.site_id?"Sync site access":"Transfer site"}</button></div>}<div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<><button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button><button type="button" className="iconAction deactivate" disabled={userSaving} onClick={()=>void deleteTeamUser(user)}><Trash2 size={15}/> Delete login</button></>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> New passwords are shown once at account creation. Use Reset password to set a new password; existing passwords cannot be viewed. To test a team account, sign in from a separate browser or Incognito window so your Admin session stays open.</div>
         </section>}
         {section==="sites" && profile.role==="admin" && <section className="sitePage">
