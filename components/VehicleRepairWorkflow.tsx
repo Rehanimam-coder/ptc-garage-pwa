@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDateTime } from "@/lib/date-format";
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager"; site_id: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null };
 type Site = { id: string; name: string; is_active: boolean };
 type Worker = { name: string; designation: string; work_done: string; unit: string; quantity: string; reference_number: string; remarks: string };
 type Visit = {
