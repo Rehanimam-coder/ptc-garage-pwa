@@ -351,13 +351,19 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   useEffect(()=>{ if(profile.role!=="admin") setSiteId(profile.site_id||""); },[section,profile.user_id,profile.role,profile.site_id]);
   useEffect(()=>{ setIsPreview(!["ptc-garage.vercel.app","ptc-garage.rehanimam095.workers.dev"].includes(window.location.hostname)); },[]);
   useEffect(()=>{ if(config) void load(); },[section,profile.user_id,siteId]);
-  useEffect(()=>{ if(section==="private-chat"){void loadChat();void loadChatUsers();} if(section==="notifications") void loadNotifications(); if(section==="settings") void loadSettings(); if(section==="maintenance") void loadLegacyVisits(); },[section]);
+  useEffect(()=>{ if(section==="private-chat"){void loadChatUsers();void loadChat();} if(section==="notifications") void loadNotifications(); if(section==="settings") void loadSettings(); if(section==="maintenance") void loadLegacyVisits(); },[section]);
+  useEffect(()=>{if(section==="private-chat")void loadChat();},[recipientId,section]);
   async function loadLegacyVisits(){if(!supabase)return;const {data,error}=await supabase.from("vehicle_visits").select("*").order("in_at",{ascending:false}).limit(1000);if(error){setMessage("Could not load historical vehicle visits: "+error.message);return;}const key=section==="breakdowns"?"breakdown":"maintenance";setLegacyRows((data||[]).filter((v:any)=>String(v.purpose_of_visit||"").toLowerCase().includes(key)));}
   async function loadChatUsers(){if(!supabase)return;const {data}=await supabase.from("profiles").select("user_id,username,full_name,role,is_active").eq("is_active",true).order("full_name");setChatUsers((data||[]).filter((u:any)=>u.user_id!==profile.user_id));}
   async function loadSettings(){if(!supabase)return;const {data}=await supabase.from("app_settings").select("setting_key,setting_value");(data||[]).forEach((r:any)=>{const v=r.setting_value?.value;if(r.setting_key==="app_name"&&v)setSettingName(v);if(r.setting_key==="primary_color"&&v)setSettingColor(v);if(r.setting_key==="language"&&v)setSettingLanguage(v);});}
   async function loadChat() {
     if(!supabase)return;
-    const {data,error}=await supabase.from("private_messages").select("*").order("created_at",{ascending:true}).limit(200);
+    if(!recipientId){setChatRows([]);return;}
+    const me=profile.user_id;
+    const peer=recipientId;
+    const {data,error}=await supabase.from("private_messages").select("*")
+      .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
+      .order("created_at",{ascending:true}).limit(200);
     if(error){setMessage("Could not load messages: "+error.message);return;}
     const rows = await Promise.all((data||[]).map(async (item:any)=>{
       if(!item.attachment_path)return item;
@@ -389,9 +395,12 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
   }
   async function deleteChatMessage(row:any){
     if(!supabase||!(row.sender_id===profile.user_id||isAdmin))return;
+    if(row.attachment_path){
+      const {error:attachmentError}=await supabase.storage.from("chat-attachments").remove([row.attachment_path]);
+      if(attachmentError){setMessage("Could not remove the attachment: "+attachmentError.message);return;}
+    }
     const {error}=await supabase.from("private_messages").delete().eq("id",row.id);
     if(error){setMessage("Could not delete message: "+error.message);return;}
-    if(row.attachment_path)await supabase.storage.from("chat-attachments").remove([row.attachment_path]);
     setChatRows(current=>current.filter(item=>item.id!==row.id));
   }
   async function loadNotifications(){
