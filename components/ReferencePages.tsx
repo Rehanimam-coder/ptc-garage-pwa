@@ -7,7 +7,7 @@ import DateInput from "@/components/DateInput";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileBarChart2, KeyRound, Search, ShieldCheck, UserRound, Wrench, ArrowRight, Bell, Gauge, Camera, Package, PackageCheck, ClipboardList } from "lucide-react";
 
-type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"manager"; site_id:string|null; is_active:boolean; avatar_url?:string|null };
+type Profile = { user_id:string; username:string|null; full_name:string; role:"admin"|"supervisor"|"manager"|"project_manager"; site_id:string|null; is_active:boolean; avatar_url?:string|null };
 type Site = { id:string; name:string; is_active:boolean };
 type Props = { section:string; profile:Profile; sites:Site[]; onNavigate:(section:string)=>void; language:"en"|"ar"; onLanguageChange:(language:"en"|"ar")=>void; onAvatarChange:(path:string)=>void };
 
