@@ -37,12 +37,12 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
       site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
       continue;
     }
-    const timeRange = line.match(/^from\s+(\d{1,2}):(\d{2})\s*(am|pm)?\s+to\s+(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+    const timeRange = line.match(/^from\\s*(\\d{1,2})[:.](\\d{2})\\s*(am|pm)?\\s*to\\s*(\\d{1,2})[:.](\\d{2})\\s*(am|pm)?$/i);
     if (timeRange) {
       const normalizeTime = (hourText: string, minuteText: string, meridiem?: string) => {
         let hour = Number(hourText);
         const minute = Number(minuteText);
-        if (minute > 59 || hour > 12 || hour < 1) throw new Error("Invalid time in WhatsApp message: " + line);
+        if (minute > 59 || hour > 23 || hour < 0 || (meridiem && hour > 12)) throw new Error("Invalid time in WhatsApp message: " + line);
         if (meridiem) {
           const suffix = meridiem.toLowerCase();
           hour = hour % 12 + (suffix === "pm" ? 12 : 0);
@@ -260,7 +260,13 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       <div className="siteForm">
         <label className="siteAddress">WhatsApp message<textarea value={whatsAppText} onChange={e=>setWhatsAppText(e.target.value)} rows={7} placeholder={"323\nSteering box oil seal fixing new (1 nos)\nLower swing step hanger fixing (2 nos)\nRight side foot step repair\nAl Aweer\nWork done by Parkash & Sadik & Suthan"}/></label>
         <div className="siteFormActions"><button type="button" className="primaryBtn siteSave" onClick={convertWhatsAppMessage} disabled={!whatsAppText.trim()}>Convert to Work Entries <Save size={16}/></button></div>
-        {convertMessage && <div className="siteSuccess">{convertMessage}{whatsAppTimes.inTime && whatsAppTimes.outTime ? " Vehicle timing detected: " + whatsAppTimes.inTime + " to " + whatsAppTimes.outTime + "." : ""}</div>}
+        {convertMessage && <div className="siteSuccess">{convertMessage}</div>}
+        {convertMessage && whatsAppTimes.inTime && whatsAppTimes.outTime && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginTop:12,padding:14,border:"1px solid #bfdbfe",borderRadius:12,background:"#eff6ff"}}>
+          <div><small style={{display:"block",color:"#475569",fontWeight:700}}>VEHICLE IN</small><b style={{fontSize:18,color:"#1e3a8a"}}>{whatsAppTimes.inTime}</b></div>
+          <div><small style={{display:"block",color:"#475569",fontWeight:700}}>VEHICLE OUT</small><b style={{fontSize:18,color:"#1e3a8a"}}>{whatsAppTimes.outTime}</b></div>
+          <div><small style={{display:"block",color:"#475569",fontWeight:700}}>TOTAL GARAGE DURATION</small><b style={{fontSize:18,color:"#166534"}}>{(()=>{const [ih,im]=whatsAppTimes.inTime.split(":").map(Number);const [oh,om]=whatsAppTimes.outTime.split(":").map(Number);let mins=oh*60+om-(ih*60+im);if(mins<=0)mins+=1440;return Math.floor(mins/60)>0?Math.floor(mins/60)+" hr "+(mins%60)+" min":mins+" min";})()}</b></div>
+          <div style={{gridColumn:"1 / -1",fontSize:12,color:"#475569"}}>Timing will be saved with the vehicle's garage visit and shown in Daily Maintenance History.</div>
+        </div>}
       </div>
     </div>
     <div className="siteFormCard">
