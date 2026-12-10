@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import DateInput from "@/components/DateInput";
 import { CalendarDays, Plus, Trash2, Save } from "lucide-react";
@@ -97,6 +97,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [whatsAppTimes, setWhatsAppTimes] = useState<{inTime:string;outTime:string}>({inTime:"",outTime:""});
   const [convertMessage, setConvertMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const isAdmin = profile.role === "admin";
@@ -174,7 +175,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!supabase || !["admin", "supervisor"].includes(profile.role)) return;
+    if (saveLock.current || !supabase || !["admin", "supervisor"].includes(profile.role)) return;
+    saveLock.current = true;
     setSaving(true); setNotice(""); setError("");
     try {
       if (!siteId) throw new Error("Select a site.");
@@ -242,14 +244,35 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         created_by: profile.user_id,
         work_details: [{ work_done: line.work.trim(), name: line.mechanic.trim(), unit: line.unit.trim(), quantity: line.quantity.trim(), reference_number: line.reference.trim(), remarks: line.remarks.trim() }],
       }));
-      const { error: insertError } = await supabase.from("maintenance_history").insert(payload);
-      if (insertError) throw insertError;
+      // Vehicle visit sync creates one placeholder history row automatically.
+      // Reuse that row for the first Daily Maintenance work line instead of inserting a duplicate.
+      let rowsToInsert = payload;
+      if (linkedVisitId) {
+        const { data: syncedRow, error: syncedRowError } = await supabase.from("maintenance_history")
+          .select("id")
+          .eq("vehicle_visit_id", linkedVisitId)
+          .eq("source_file", "PTC Garage App - Vehicle Visit Sync")
+          .limit(1)
+          .maybeSingle();
+        if (syncedRowError) throw syncedRowError;
+        if (syncedRow?.id && payload.length) {
+          const { error: updateSyncedError } = await supabase.from("maintenance_history")
+            .update(payload[0])
+            .eq("id", syncedRow.id);
+          if (updateSyncedError) throw updateSyncedError;
+          rowsToInsert = payload.slice(1);
+        }
+      }
+      if (rowsToInsert.length) {
+        const { error: insertError } = await supabase.from("maintenance_history").insert(rowsToInsert);
+        if (insertError) throw insertError;
+      }
       setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
       setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]); setWhatsAppText(""); setWhatsAppTimes({inTime:"",outTime:""}); setConvertMessage("");
       await loadBreakdownHistory();
     } catch (e: any) {
       setError(e?.message || "Could not save Daily Maintenance records.");
-    } finally { setSaving(false); }
+    } finally { saveLock.current = false; setSaving(false); }
   }
   return <section className="sitePage">
     <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Enter WhatsApp maintenance updates here. After saving, all entries are available in Daily Maintenance History.</p></div></div>
