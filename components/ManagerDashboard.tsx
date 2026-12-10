@@ -555,7 +555,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Dashboard data is filtered by the selected date range and site. Report generation and Excel/PDF exports are available to Admin only. Last refreshed: {updatedAt || "—"}</p>
       {error && <p role="alert" style={{ color: "#b91c1c", marginBottom: 0 }}>{error}</p>}
     </section>
-    {profile.role === "project_manager" && <section style={{ ...panel, display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap", background:"#fff", borderColor:"#dbe3ec" }}>
+    {String(profile.role) === "project_manager" && <section style={{ ...panel, display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap", background:"#fff", borderColor:"#dbe3ec" }}>
       <div><strong style={{color:"#17324d",fontSize:14}}>Breakdown Management Dashboard</strong><p style={{color:"#64748b",fontSize:11,margin:"3px 0 0"}}>Filter the dashboard by site. View-only access.</p></div>
       <label style={{minWidth:220}}><span style={label}>Select Site</span><select style={field} value={siteId} onChange={e=>setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.filter(s=>s.is_active!==false).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     </section>}
