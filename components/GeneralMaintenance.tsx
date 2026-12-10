@@ -282,8 +282,27 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         created_by: profile.user_id,
         work_details: [{ work_done: line.work.trim(), name: line.mechanic.trim(), unit: line.unit.trim(), quantity: line.quantity.trim(), reference_number: line.reference.trim(), remarks: line.remarks.trim() }],
       }));
-      const { error: insertError } = await supabase.from("maintenance_history").insert(payload);
-      if (insertError) throw insertError;
+      // A Vehicle IN/OUT visit already has one auto-created Daily Maintenance sync row.
+      // Reuse that placeholder for the first work line instead of creating a duplicate visit row.
+      const { data: syncRow, error: syncLookupError } = await supabase
+        .from("maintenance_history")
+        .select("id")
+        .eq("vehicle_visit_id", matchedVisit!.id)
+        .eq("source_file", "PTC Garage App - Vehicle Visit Sync")
+        .maybeSingle();
+      if (syncLookupError) throw syncLookupError;
+      let rowsToInsert = payload;
+      if (syncRow && payload.length) {
+        const { error: syncUpdateError } = await supabase.from("maintenance_history")
+          .update({ ...payload[0], source_sheet: "Daily Maintenance", source_file: "PTC Garage App" })
+          .eq("id", syncRow.id);
+        if (syncUpdateError) throw syncUpdateError;
+        rowsToInsert = payload.slice(1);
+      }
+      if (rowsToInsert.length) {
+        const { error: insertError } = await supabase.from("maintenance_history").insert(rowsToInsert);
+        if (insertError) throw insertError;
+      }
       setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
       setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]); setWhatsAppText(""); setConvertMessage("");
       await loadBreakdownHistory();
