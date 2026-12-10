@@ -37,7 +37,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
       site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
       continue;
     }
-    const timeRange = line.match(/^from\\s*(\\d{1,2})[:.](\\d{2})\\s*(am|pm)?\\s*to\\s*(\\d{1,2})[:.](\\d{2})\\s*(am|pm)?$/i);
+    const timeRange = line.match(/^from\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*to\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*$/i);
     if (timeRange) {
       const normalizeTime = (hourText: string, minuteText: string, meridiem?: string) => {
         let hour = Number(hourText);
