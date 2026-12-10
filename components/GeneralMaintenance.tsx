@@ -178,88 +178,9 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       if (!ptcId.trim()) throw new Error("Enter the PTC ID.");
       if (!vehicleType.trim()) throw new Error("Enter the vehicle or equipment type.");
       if (!lines.length || lines.some(x => !x.work.trim() || !x.mechanic.trim())) throw new Error("Each work entry needs Work Description and Mechanic Name.");
-      // Use the UAE-local visit date and times from WhatsApp. A matching Vehicle Visit is reused;
-      // if the supervisor missed IN, create the missing visit from the pasted IN/OUT times.
-      const parsed = whatsAppText.trim() ? parseWhatsAppMaintenance(whatsAppText, sites, assignedSiteName) : null;
-      const visitDate = date;
-      const toUtcIso = (day: string, time: string) => {
-        const [year, month, dayOfMonth] = day.split("-").map(Number);
-        const [hour, minute] = time.split(":").map(Number);
-        // UAE is UTC+4; convert wall-clock time to an absolute timestamp without browser timezone dependence.
-        return new Date(Date.UTC(year, month - 1, dayOfMonth, hour - 4, minute)).toISOString();
-      };
-      const inAt = parsed?.inTime ? toUtcIso(visitDate, parsed.inTime) : null;
-      const outAt = parsed?.outTime ? toUtcIso(visitDate, parsed.outTime) : null;
-      if (inAt && outAt && new Date(outAt).getTime() < new Date(inAt).getTime()) {
-        throw new Error("Vehicle OUT time is earlier than IN time. Please check the WhatsApp From–to time.");
-      }
-      const dayStart = toUtcIso(visitDate, "00:00");
-      const nextDay = new Date(new Date(dayStart).getTime() + 24 * 60 * 60 * 1000).toISOString();
-      const { data: dayVisits, error: visitLookupError } = await supabase
-        .from("vehicle_visits")
-        .select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint")
-        .eq("site_id", siteId)
-        .eq("ptc_id", ptcId.trim())
-        .gte("in_at", dayStart)
-        .lt("in_at", nextDay)
-        .order("in_at", { ascending: true });
-      if (visitLookupError) throw visitLookupError;
-      let matchedVisit = !inAt && (dayVisits || []).length === 1 ? dayVisits![0] : null;
-      if (inAt && (dayVisits || []).length) {
-        matchedVisit = [...dayVisits!].sort((a, b) =>
-          Math.abs(new Date(a.in_at).getTime() - new Date(inAt).getTime()) -
-          Math.abs(new Date(b.in_at).getTime() - new Date(inAt).getTime())
-        )[0];
-        const difference = Math.abs(new Date(matchedVisit.in_at).getTime() - new Date(inAt).getTime());
-        if (difference > 30 * 60 * 1000) matchedVisit = null;
-      }
-      if (!matchedVisit && !inAt) {
-        const { data: activeVisit, error: activeError } = await supabase
-          .from("vehicle_visits")
-          .select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint")
-          .eq("site_id", siteId).eq("ptc_id", ptcId.trim()).eq("status", "IN")
-          .order("in_at", { ascending: false }).limit(1).maybeSingle();
-        if (activeError) throw activeError;
-        matchedVisit = activeVisit;
-      }
-      if (!matchedVisit) {
-        if (!inAt || !outAt) {
-          throw new Error("No matching Vehicle Visit was found for this date. Paste the full WhatsApp message with 'From HH:MMam to HH:MMam' so the missing visit can be created.");
-        }
-        const workSummary = lines.map(line => line.work.trim()).filter(Boolean).join(" | ");
-        const { data: createdVisit, error: createVisitError } = await supabase
-          .from("vehicle_visits")
-          .insert({
-            site_id: siteId,
-            ptc_id: ptcId.trim(),
-            vehicle_type: vehicleType.trim(),
-            complaint: workSummary || "Daily maintenance recorded from WhatsApp",
-            work_description: workSummary,
-            purpose_of_visit: workType === "Breakdown" ? "Breakdown" : "Maintenance",
-            status: "OUT",
-            in_at: inAt,
-            out_at: outAt,
-            in_remark: "Vehicle IN recorded from Admin Daily Maintenance WhatsApp message (supervisor entry missed).",
-            out_remark: "Vehicle OUT recorded from Admin Daily Maintenance WhatsApp message.",
-            work_details: lines.map(line => ({ work_done: line.work.trim(), name: line.mechanic.trim() })),
-            vehicle_status: "Complete",
-            vehicle_status_updated_at: new Date().toISOString(),
-            final_work_description: workSummary,
-            work_completed_by: lines.map(line => line.mechanic.trim()).filter(Boolean).join(", "),
-          })
-          .select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint")
-          .single();
-        if (createVisitError) throw createVisitError;
-        matchedVisit = createdVisit;
-      } else if (outAt && matchedVisit.status === "IN" && !matchedVisit.out_at) {
-        const { error: closeVisitError } = await supabase.from("vehicle_visits")
-          .update({ out_at: outAt, status: "OUT", vehicle_status: "Complete", vehicle_status_updated_at: new Date().toISOString(), out_remark: "Vehicle OUT time completed from Daily Maintenance WhatsApp message." })
-          .eq("id", matchedVisit.id).is("out_at", null);
-        if (closeVisitError) throw closeVisitError;
-      }
-
+      // Daily Maintenance entries are independent work records. Vehicle IN/OUT
+      // records are already synced into the same maintenance_history by their own workflow.
       const payload = lines.map((line, index) => ({
-        vehicle_visit_id: matchedVisit!.id,
         maintenance_date: date,
         work_type: workType,
         breakdown_date: workType === "Breakdown" ? date : null,
@@ -282,27 +203,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         created_by: profile.user_id,
         work_details: [{ work_done: line.work.trim(), name: line.mechanic.trim(), unit: line.unit.trim(), quantity: line.quantity.trim(), reference_number: line.reference.trim(), remarks: line.remarks.trim() }],
       }));
-      // A Vehicle IN/OUT visit already has one auto-created Daily Maintenance sync row.
-      // Reuse that placeholder for the first work line instead of creating a duplicate visit row.
-      const { data: syncRow, error: syncLookupError } = await supabase
-        .from("maintenance_history")
-        .select("id")
-        .eq("vehicle_visit_id", matchedVisit!.id)
-        .eq("source_file", "PTC Garage App - Vehicle Visit Sync")
-        .maybeSingle();
-      if (syncLookupError) throw syncLookupError;
-      let rowsToInsert = payload;
-      if (syncRow && payload.length) {
-        const { error: syncUpdateError } = await supabase.from("maintenance_history")
-          .update({ ...payload[0], source_sheet: "Daily Maintenance", source_file: "PTC Garage App" })
-          .eq("id", syncRow.id);
-        if (syncUpdateError) throw syncUpdateError;
-        rowsToInsert = payload.slice(1);
-      }
-      if (rowsToInsert.length) {
-        const { error: insertError } = await supabase.from("maintenance_history").insert(rowsToInsert);
-        if (insertError) throw insertError;
-      }
+      const { error: insertError } = await supabase.from("maintenance_history").insert(payload);
+      if (insertError) throw insertError;
       setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
       setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]); setWhatsAppText(""); setConvertMessage("");
       await loadBreakdownHistory();
