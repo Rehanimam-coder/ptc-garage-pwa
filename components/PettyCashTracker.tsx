@@ -8,6 +8,7 @@ import { Plus, Pencil, Trash2, RefreshCw, Download, Printer, Wallet, TrendingUp,
 
 type Receipt = { id:string; received_date:string; received_from:string|null; amount:number; remarks:string|null; created_at:string };
 type Expense = { id:string; expense_date:string; description:string; remark:string|null; amount:number; created_at:string };
+type Handover = { id:string; handover_date:string; handed_to:string; purpose:string; amount:number; remarks:string|null; created_at:string };
 type Draft = { date:string; description:string; remark:string; amount:string; receivedFrom:string };
 const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const money = (n:number) => "AED "+Number(n||0).toLocaleString("en-AE",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -16,13 +17,15 @@ const emptyExpense = ():Draft => ({date:today(),description:"",remark:"",amount:
 export default function PettyCashTracker({profile}:{profile:{user_id:string;full_name:string}}) {
   const [receipts,setReceipts]=useState<Receipt[]>([]);
   const [expenses,setExpenses]=useState<Expense[]>([]);
+  const [handovers,setHandovers]=useState<Handover[]>([]);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState("");
-  const [tab,setTab]=useState<"expense"|"received">("expense");
+  const [tab,setTab]=useState<"expense"|"received"|"handover">("expense");
   const [expenseDraft,setExpenseDraft]=useState<Draft>(emptyExpense);
   const [receiptDraft,setReceiptDraft]=useState<Draft>(emptyExpense);
-  const [editing,setEditing]=useState<{kind:"expense"|"receipt";id:string}|null>(null);
+  const [handoverDraft,setHandoverDraft]=useState<Draft>(emptyExpense);
+  const [editing,setEditing]=useState<{kind:"expense"|"receipt"|"handover";id:string}|null>(null);
   const [editDraft,setEditDraft]=useState<Draft>(emptyExpense);
   const [from,setFrom]=useState(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10));
   const [to,setTo]=useState(today());
@@ -30,23 +33,27 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
   async function load(){
     if(!supabase)return;
     setLoading(true);setMessage("");
-    const [r,e]=await Promise.all([
+    const [r,e,h]=await Promise.all([
       supabase.from("petty_cash_receipts").select("*").order("received_date",{ascending:false}).limit(5000),
-      supabase.from("petty_cash_expenses").select("*").order("expense_date",{ascending:false}).limit(5000)
+      supabase.from("petty_cash_expenses").select("*").order("expense_date",{ascending:false}).limit(5000),
+      supabase.from("petty_cash_handovers").select("*").order("handover_date",{ascending:false}).limit(5000)
     ]);
-    if(r.error||e.error)setMessage("Could not load petty cash records: "+(r.error?.message||e.error?.message));
-    else {setReceipts((r.data||[]) as Receipt[]);setExpenses((e.data||[]) as Expense[]);}
+    if(r.error||e.error||h.error)setMessage("Could not load petty cash records: "+(r.error?.message||e.error?.message||h.error?.message));
+    else {setReceipts((r.data||[]) as Receipt[]);setExpenses((e.data||[]) as Expense[]);setHandovers((h.data||[]) as Handover[]);}
     setLoading(false);
   }
   useEffect(()=>{void load();},[]);
 
   const visibleReceipts=useMemo(()=>receipts.filter(x=>x.received_date>=from&&x.received_date<=to),[receipts,from,to]);
   const visibleExpenses=useMemo(()=>expenses.filter(x=>x.expense_date>=from&&x.expense_date<=to),[expenses,from,to]);
+  const visibleHandovers=useMemo(()=>handovers.filter(x=>x.handover_date>=from&&x.handover_date<=to),[handovers,from,to]);
   const totalReceived=visibleReceipts.reduce((s,x)=>s+Number(x.amount),0);
   const totalExpenses=visibleExpenses.reduce((s,x)=>s+Number(x.amount),0);
+  const totalHandovers=visibleHandovers.reduce((s,x)=>s+Number(x.amount),0);
   const allReceived=receipts.reduce((s,x)=>s+Number(x.amount),0);
   const allExpenses=expenses.reduce((s,x)=>s+Number(x.amount),0);
-  const balance=allReceived-allExpenses;
+  const allHandovers=handovers.reduce((s,x)=>s+Number(x.amount),0);
+  const balance=allReceived-allExpenses-allHandovers;
 
   async function saveExpense(e:React.FormEvent){
     e.preventDefault();if(!supabase)return;
@@ -68,28 +75,41 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
     else {setMessage("Cash received recorded successfully.");setReceiptDraft(emptyExpense());await load();}
     setSaving(false);
   }
-  function beginEdit(kind:"expense"|"receipt",row:Expense|Receipt){
+  async function saveHandover(e:React.FormEvent){
+    e.preventDefault();if(!supabase)return;
+    const amount=Number(handoverDraft.amount);
+    if(!handoverDraft.date||!handoverDraft.receivedFrom.trim()||!handoverDraft.description.trim()||!Number.isFinite(amount)||amount<=0){setMessage("Enter handover date, person name, purpose and a valid amount.");return;}
+    if(amount>balance){setMessage("Handover amount cannot exceed available cash balance.");return;}
+    setSaving(true);setMessage("");
+    const {error}=await supabase.from("petty_cash_handovers").insert({handover_date:handoverDraft.date,handed_to:handoverDraft.receivedFrom.trim(),purpose:handoverDraft.description.trim(),amount,remarks:handoverDraft.remark.trim()||null,created_by:profile.user_id});
+    if(error)setMessage("Could not save cash handover: "+error.message);
+    else{setMessage("Cash handover recorded successfully.");setHandoverDraft(emptyExpense());await load();}
+    setSaving(false);
+  }
+  function beginEdit(kind:"expense"|"receipt"|"handover",row:Expense|Receipt|Handover){
     setEditing({kind,id:row.id});
-    setEditDraft(kind==="expense"?{...emptyExpense(),date:(row as Expense).expense_date,description:(row as Expense).description,remark:(row as Expense).remark||"",amount:String(row.amount)}:{...emptyExpense(),date:(row as Receipt).received_date,receivedFrom:(row as Receipt).received_from||"",remark:(row as Receipt).remarks||"",amount:String(row.amount)});
+    setEditDraft(kind==="expense"?{...emptyExpense(),date:(row as Expense).expense_date,description:(row as Expense).description,remark:(row as Expense).remark||"",amount:String(row.amount)}:kind==="receipt"?{...emptyExpense(),date:(row as Receipt).received_date,receivedFrom:(row as Receipt).received_from||"",remark:(row as Receipt).remarks||"",amount:String(row.amount)}:{...emptyExpense(),date:(row as Handover).handover_date,receivedFrom:(row as Handover).handed_to,description:(row as Handover).purpose,remark:(row as Handover).remarks||"",amount:String(row.amount)});
     setMessage("");
   }
   async function saveEdit(e:React.FormEvent){
     e.preventDefault();if(!supabase||!editing)return;
     const amount=Number(editDraft.amount);
-    if(!editDraft.date||!Number.isFinite(amount)||amount<=0||(editing.kind==="expense"&&!editDraft.description.trim())){setMessage("Complete the required fields and enter a valid amount.");return;}
+    if(!editDraft.date||!Number.isFinite(amount)||amount<=0||((editing.kind==="expense"||editing.kind==="handover")&&!editDraft.description.trim())||(editing.kind==="handover"&&!editDraft.receivedFrom.trim())){setMessage("Complete the required fields and enter a valid amount.");return;}
     if(editing.kind==="handover"){
       const oldAmount=handovers.find(x=>x.id===editing.id)?.amount||0;
       if(amount>balance+Number(oldAmount)){setMessage("Handover amount cannot exceed available cash balance.");return;}
     }
     setSaving(true);
-    const payload=editing.kind==="expense"?{expense_date:editDraft.date,description:editDraft.description.trim(),remark:editDraft.remark.trim()||null,amount}:{received_date:editDraft.date,received_from:editDraft.receivedFrom.trim()||null,remarks:editDraft.remark.trim()||null,amount};
-    const {error}=await supabase.from(editing.kind==="expense"?"petty_cash_expenses":"petty_cash_receipts").update(payload).eq("id",editing.id);
+    const payload=editing.kind==="expense"?{expense_date:editDraft.date,description:editDraft.description.trim(),remark:editDraft.remark.trim()||null,amount}:editing.kind==="receipt"?{received_date:editDraft.date,received_from:editDraft.receivedFrom.trim()||null,remarks:editDraft.remark.trim()||null,amount}:{handover_date:editDraft.date,handed_to:editDraft.receivedFrom.trim(),purpose:editDraft.description.trim(),remarks:editDraft.remark.trim()||null,amount};
+    const table=editing.kind==="expense"?"petty_cash_expenses":editing.kind==="receipt"?"petty_cash_receipts":"petty_cash_handovers";
+    const {error}=await supabase.from(table).update(payload).eq("id",editing.id);
     if(error)setMessage("Could not update record: "+error.message);else{setEditing(null);setMessage("Record updated successfully.");await load();}
     setSaving(false);
   }
-  async function remove(kind:"expense"|"receipt",id:string){
+  async function remove(kind:"expense"|"receipt"|"handover",id:string){
     if(!supabase||!window.confirm("Delete this petty cash record? This cannot be undone."))return;
-    const {error}=await supabase.from(kind==="expense"?"petty_cash_expenses":"petty_cash_receipts").delete().eq("id",id);
+    const table=kind==="expense"?"petty_cash_expenses":kind==="receipt"?"petty_cash_receipts":"petty_cash_handovers";
+    const {error}=await supabase.from(table).delete().eq("id",id);
     if(error)setMessage("Could not delete record: "+error.message);else{setMessage("Record deleted.");await load();}
   }
   function exportExcel(){
@@ -98,6 +118,8 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
     const expenseRows=visibleExpenses.map(x=>({"SL NO":0,"DATE":formatDate(x.expense_date),"DESCRIPTION":x.description,"Remark":x.remark||"","PRICE (AED)":Number(x.amount)})).map((x,i)=>({...x,"SL NO":i+1}));
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(receiptRows.length?receiptRows:[{"Date":"","Received From":"","Amount (AED)":0,"Remarks":""}]),"Cash Received");
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(expenseRows.length?expenseRows:[{"SL NO":"","DATE":"","DESCRIPTION":"","Remark":"","PRICE (AED)":0}]),"Expense Statement");
+    const handoverRows=visibleHandovers.map((x,i)=>({"SL NO":i+1,"DATE":formatDate(x.handover_date),"HANDED OVER TO":x.handed_to,"PURPOSE":x.purpose,"AMOUNT (AED)":Number(x.amount),"REMARKS":x.remarks||""}));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(handoverRows.length?handoverRows:[{"SL NO":"","DATE":"","HANDED OVER TO":"","PURPOSE":"","AMOUNT (AED)":0,"REMARKS":""}]),"Cash Handover Register");
     const data=XLSX.write(wb,{bookType:"xlsx",type:"array"});
     const blob=new Blob([data],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const url=URL.createObjectURL(blob);
@@ -159,17 +181,20 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
       <div className="pcStat"><small>AVAILABLE CASH BALANCE · ALL TIME</small><strong className={balance<0?"":"pcBalance"}>{money(balance)}</strong></div>
       <div className="pcStat"><small>CASH RECEIVED · SELECTED PERIOD</small><strong>{money(totalReceived)}</strong></div>
       <div className="pcStat"><small>EXPENSES · SELECTED PERIOD</small><strong>{money(totalExpenses)}</strong></div>
-      <div className="pcStat"><small>NET MOVEMENT · SELECTED PERIOD</small><strong>{money(totalReceived-totalExpenses)}</strong></div>
+      <div className="pcStat"><small>HANDED OVER · SELECTED PERIOD</small><strong>{money(totalHandovers)}</strong></div>
     </div>
     <div className="pcTools"><label>From<DateInputShim value={from} onChange={setFrom}/></label><label>To<DateInputShim value={to} onChange={setTo}/></label><button type="button" className="secondaryBtn" onClick={exportExcel}><Download size={15}/> Export Excel</button><button type="button" className="secondaryBtn" onClick={()=>window.print()}><Printer size={15}/> Print / Save PDF</button></div>
-    <div className="pcTabs"><button type="button" className={tab==="expense"?"active":""} onClick={()=>setTab("expense")}><TrendingDown size={15}/> Expense Entry</button><button type="button" className={tab==="received"?"active":""} onClick={()=>setTab("received")}><Wallet size={15}/> Cash Received</button></div>
+    <div className="pcTabs"><button type="button" className={tab==="expense"?"active":""} onClick={()=>setTab("expense")}><TrendingDown size={15}/> Expense Entry</button><button type="button" className={tab==="received"?"active":""} onClick={()=>setTab("received")}><Wallet size={15}/> Cash Received</button><button type="button" className={tab==="handover"?"active":""} onClick={()=>setTab("handover")}><IndianRupee size={15}/> Cash Handover</button></div>
     {tab==="expense"?<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><TrendingDown size={20}/></div><div><h3>New expense entry</h3><p>Enter one line for each bill or expense item, just like the office statement.</p></div></div><form onSubmit={saveExpense}><div className="pcFormGrid">
       <label>Expense Date<input type="date" value={expenseDraft.date} onChange={e=>setExpenseDraft(p=>({...p,date:e.target.value}))} required/></label><label>Description<input value={expenseDraft.description} onChange={e=>setExpenseDraft(p=>({...p,description:e.target.value}))} placeholder="e.g. Petrol Expenses" required/></label><label>Remark / Vendor<input value={expenseDraft.remark} onChange={e=>setExpenseDraft(p=>({...p,remark:e.target.value}))} placeholder="e.g. ENOC"/></label><label>Amount (AED)<input type="number" min="0.01" step="0.01" value={expenseDraft.amount} onChange={e=>setExpenseDraft(p=>({...p,amount:e.target.value}))} required/></label></div><button className="primaryBtn pcSubmit" disabled={saving}>{saving?"Saving...":"Save Expense"} <Plus size={16}/></button></form></div>:<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><Wallet size={20}/></div><div><h3>Cash received from office</h3><p>Record the total cash amount only when it has actually reached the garage.</p></div></div><form onSubmit={saveReceipt}><div className="pcFormGrid">
       <label>Received Date<input type="date" value={receiptDraft.date} onChange={e=>setReceiptDraft(p=>({...p,date:e.target.value}))} required/></label><label>Received From<input value={receiptDraft.receivedFrom} onChange={e=>setReceiptDraft(p=>({...p,receivedFrom:e.target.value}))} placeholder="Office / sender"/></label><label>Remarks<input value={receiptDraft.remark} onChange={e=>setReceiptDraft(p=>({...p,remark:e.target.value}))} placeholder="Optional"/></label><label>Total Amount (AED)<input type="number" min="0.01" step="0.01" value={receiptDraft.amount} onChange={e=>setReceiptDraft(p=>({...p,amount:e.target.value}))} required/></label></div><button className="primaryBtn pcSubmit" disabled={saving}>{saving?"Saving...":"Save Cash Received"} <Plus size={16}/></button></form></div>}
-    {editing&&<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><Pencil size={19}/></div><div><h3>Edit {editing.kind==="expense"?"expense":"cash received"}</h3></div></div><form onSubmit={saveEdit}><div className="pcFormGrid">
-      <label>Date<input type="date" value={editDraft.date} onChange={e=>setEditDraft(p=>({...p,date:e.target.value}))} required/></label>{editing.kind==="expense"?<><label>Description<input value={editDraft.description} onChange={e=>setEditDraft(p=>({...p,description:e.target.value}))} required/></label><label>Remark / Vendor<input value={editDraft.remark} onChange={e=>setEditDraft(p=>({...p,remark:e.target.value}))}/></label></>:<><label>Received From<input value={editDraft.receivedFrom} onChange={e=>setEditDraft(p=>({...p,receivedFrom:e.target.value}))}/></label><label>Remarks<input value={editDraft.remark} onChange={e=>setEditDraft(p=>({...p,remark:e.target.value}))}/></label></>}<label>Amount (AED)<input type="number" min="0.01" step="0.01" value={editDraft.amount} onChange={e=>setEditDraft(p=>({...p,amount:e.target.value}))} required/></label></div><div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setEditing(null)}>Cancel</button><button className="primaryBtn" disabled={saving}>{saving?"Saving...":"Save Changes"}</button></div></form></div>}
+    {tab==="handover"&&<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><IndianRupee size={20}/></div><div><h3>Cash handover to employee / person</h3><p>Record every cash advance handed over for work expenses. Available cash: {money(balance)}</p></div></div><form onSubmit={saveHandover}><div className="pcFormGrid"><label>Handover Date<input type="date" value={handoverDraft.date} onChange={e=>setHandoverDraft(p=>({...p,date:e.target.value}))} required/></label><label>Handed Over To<input value={handoverDraft.receivedFrom} onChange={e=>setHandoverDraft(p=>({...p,receivedFrom:e.target.value}))} placeholder="Employee / person name" required/></label><label>Purpose / For What<input value={handoverDraft.description} onChange={e=>setHandoverDraft(p=>({...p,description:e.target.value}))} placeholder="e.g. Vehicle repair / spare parts" required/></label><label>Amount (AED)<input type="number" min="0.01" max={Math.max(0,balance)} step="0.01" value={handoverDraft.amount} onChange={e=>setHandoverDraft(p=>({...p,amount:e.target.value}))} required/></label><label className="wide">Remarks<input value={handoverDraft.remark} onChange={e=>setHandoverDraft(p=>({...p,remark:e.target.value}))} placeholder="Optional details"/></label></div><button className="primaryBtn pcSubmit" disabled={saving}>{saving?"Saving...":"Save Cash Handover"} <Plus size={16}/></button></form></div>}
+    {editing&&<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><Pencil size={19}/></div><div><h3>Edit {editing.kind==="expense"?"expense":editing.kind==="receipt"?"cash received":"cash handover"}</h3></div></div><form onSubmit={saveEdit}><div className="pcFormGrid">
+      <label>Date<input type="date" value={editDraft.date} onChange={e=>setEditDraft(p=>({...p,date:e.target.value}))} required/></label>{editing.kind==="expense"?<><label>Description<input value={editDraft.description} onChange={e=>setEditDraft(p=>({...p,description:e.target.value}))} required/></label><label>Remark / Vendor<input value={editDraft.remark} onChange={e=>setEditDraft(p=>({...p,remark:e.target.value}))}/></label></>:editing.kind==="receipt"?<><label>Received From<input value={editDraft.receivedFrom} onChange={e=>setEditDraft(p=>({...p,receivedFrom:e.target.value}))}/></label><label>Remarks<input value={editDraft.remark} onChange={e=>setEditDraft(p=>({...p,remark:e.target.value}))}/></label></>:<><label>Handed Over To<input value={editDraft.receivedFrom} onChange={e=>setEditDraft(p=>({...p,receivedFrom:e.target.value}))} required/></label><label>Purpose<input value={editDraft.description} onChange={e=>setEditDraft(p=>({...p,description:e.target.value}))} required/></label><label>Remarks<input value={editDraft.remark} onChange={e=>setEditDraft(p=>({...p,remark:e.target.value}))}/></label></>}<label>Amount (AED)<input type="number" min="0.01" step="0.01" value={editDraft.amount} onChange={e=>setEditDraft(p=>({...p,amount:e.target.value}))} required/></label></div><div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>setEditing(null)}>Cancel</button><button className="primaryBtn" disabled={saving}>{saving?"Saving...":"Save Changes"}</button></div></form></div>}
     <div className="siteListHeader pcNoPrint"><div><h3>Cash Received History</h3><p>{visibleReceipts.length} entries · {money(totalReceived)}</p></div></div>
     <div className="pcTableWrap pcNoPrint"><table><thead><tr><th>Date</th><th>Received From</th><th>Remarks</th><th>Amount</th><th>Actions</th></tr></thead><tbody>{visibleReceipts.map(r=><tr key={r.id}><td>{formatDate(r.received_date)}</td><td>{r.received_from||"Office"}</td><td>{r.remarks||"—"}</td><td>{money(Number(r.amount))}</td><td><div className="pcActions"><button type="button" onClick={()=>beginEdit("receipt",r)} title="Edit cash received"><Pencil size={14}/> Edit</button><button type="button" className="delete" onClick={()=>void remove("receipt",r.id)} title="Delete cash received"><Trash2 size={14}/> Delete</button></div></td></tr>)}{!visibleReceipts.length&&<tr><td colSpan={5}>No cash received entries for this period.</td></tr>}</tbody></table></div>
+    <div className="siteListHeader pcNoPrint"><div><h3>Cash Handover Register</h3><p>{visibleHandovers.length} handovers · {money(totalHandovers)}</p></div></div>
+    <div className="pcTableWrap pcNoPrint"><table><thead><tr><th>SL NO</th><th>Date</th><th>Handed Over To</th><th>Purpose</th><th>Remarks</th><th>Amount (AED)</th><th>Actions</th></tr></thead><tbody>{visibleHandovers.map((r,i)=><tr key={r.id}><td>{i+1}</td><td>{formatDate(r.handover_date)}</td><td>{r.handed_to}</td><td>{r.purpose}</td><td>{r.remarks||"—"}</td><td>{money(Number(r.amount))}</td><td><div className="pcActions"><button type="button" onClick={()=>beginEdit("handover",r)}><Pencil size={14}/> Edit</button><button type="button" className="delete" onClick={()=>void remove("handover",r.id)}><Trash2 size={14}/> Delete</button></div></td></tr>)}{!visibleHandovers.length&&<tr><td colSpan={7}>No handovers for this period.</td></tr>}</tbody></table></div>
     <div className="siteListHeader pcNoPrint"><div><h3>Expense History</h3><p>{visibleExpenses.length} entries · {money(totalExpenses)}</p></div></div>
     <div className="pcTableWrap pcNoPrint"><table><thead><tr><th>SL NO</th><th>Date</th><th>Description</th><th>Remark</th><th>Amount (AED)</th><th>Actions</th></tr></thead><tbody>{visibleExpenses.map((r,i)=><tr key={r.id}><td>{i+1}</td><td>{formatDate(r.expense_date)}</td><td>{r.description}</td><td>{r.remark||"—"}</td><td>{money(Number(r.amount))}</td><td><div className="pcActions"><button type="button" onClick={()=>beginEdit("expense",r)} title="Edit expense"><Pencil size={14}/> Edit</button><button type="button" className="delete" onClick={()=>void remove("expense",r.id)} title="Delete expense"><Trash2 size={14}/> Delete</button></div></td></tr>)}{!visibleExpenses.length&&<tr><td colSpan={6}>No expenses for this period.</td></tr>}</tbody></table></div>
     <div className="siteFormCard pcPrintArea"><div className="pcPrintHeader"><h2>Port Saeed Transport &amp; Building Contracting Co LLC</h2><h3>Petty Cash Expense Statement</h3><p>DATE: {formatDate(to)}</p></div><table><thead><tr><th>SL NO</th><th>DATE</th><th>DESCRIPTION</th><th>Remark</th><th>PRICE</th></tr></thead><tbody>{visibleExpenses.map((r,i)=><tr key={r.id}><td>{i+1}</td><td>{formatDate(r.expense_date)}</td><td>{r.description}</td><td>{r.remark||"—"}</td><td>{money(Number(r.amount))}</td></tr>)}<tr><td colSpan={3}></td><td><b>Total Amounts</b></td><td><b>{money(totalExpenses)}</b></td></tr><tr><td colSpan={5} style={{paddingTop:24}}>Approved by: __________________________</td></tr></tbody></table></div>
