@@ -361,6 +361,7 @@ export default function Home() {
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","roles-permissions","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile?.role === "project_manager" && ["ptc-assets","breakdowns"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(()=>{if(profile&&["parts-order","orders","parts-receive","receipts"].includes(section)){void loadPartsOrders();void loadVehicles();if(profile.role==="admin")void loadSites();}},[profile,section]);
   useEffect(() => {
     if (profile && ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","breakdowns","maintenance","reports"].includes(section) && profile.role !== "manager") {
