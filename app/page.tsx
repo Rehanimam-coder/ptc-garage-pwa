@@ -566,7 +566,7 @@ export default function Home() {
   }
 
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
-  const projectManagerSections = new Set(["breakdowns","ptc-assets","private-chat","tasks-projects"]);
+  const projectManagerSections = new Set(["breakdowns","ptc-assets","private-chat","tasks-projects","notifications"]);
   const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
   const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "project_manager" ? projectManagerSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
@@ -599,7 +599,7 @@ export default function Home() {
 
   const navGroups = profile.role === "project_manager"
     ? [
-      {label:"PROJECT MANAGEMENT",items:[{id:"breakdowns",label:"Breakdown Management Dashboard",icon:LayoutDashboard},{id:"ptc-assets",label:"PTC Assets",icon:Truck},{id:"private-chat",label:"Private Chat",icon:MessageCircle},{id:"tasks-projects",label:"Tasks & Projects",icon:BriefcaseBusiness}]}
+      {label:"PROJECT MANAGEMENT",items:[{id:"breakdowns",label:"Breakdown Management Dashboard",icon:LayoutDashboard},{id:"ptc-assets",label:"PTC Assets",icon:Truck},{id:"private-chat",label:"Private Chat",icon:MessageCircle},{id:"tasks-projects",label:"Tasks & Projects",icon:BriefcaseBusiness},{id:"notifications",label:"Notifications",icon:Bell}]}
     ]
     : profile.role === "manager"
     ? [
