@@ -139,11 +139,7 @@ export default function Home() {
   const [reportRows,setReportRows]=useState<Vehicle[]>([]);
   const [reportLoading,setReportLoading]=useState(false);
   const [reportMessage,setReportMessage]=useState("");
-  const [openNavGroups,setOpenNavGroups]=useState<Record<string,boolean>>({
-    "OVERVIEW":true,"WORKSPACE":true,"VEHICLE MANAGEMENT":true,"PARTS MANAGEMENT":true,
-    "PARTS AND SERVICES":true,"WORKSHOP & MAINTENANCE":true,"BREAKDOWN MANAGEMENT":true,"MAINTENANCE":true,
-    "COLLABORATION":true,"INSIGHTS":true,"REPORTS":true,"ADMINISTRATION":true,"SUPPORT":true
-  });
+
 
 
   const configured = Boolean(supabase);
@@ -647,12 +643,10 @@ export default function Home() {
       <div className="sideLabel">{tr("WORKSPACE")}</div>
       <nav className="sideNav">
         {navGroups.map(group=><div className="navGroup" key={group.label}>
-          <button type="button" className="navGroupTitle" onClick={()=>setOpenNavGroups(prev=>({...prev,[group.label]:!prev[group.label]}))}>
-            <span>{tr(group.label)}</span><ChevronDown size={14} className={openNavGroups[group.label]?"groupChevron expanded":"groupChevron"}/>
-          </button>
-          {openNavGroups[group.label]&&<div className="navGroupItems">
-            {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>{setSection(item.id);setOpenNavGroups(prev=>({...prev,[group.label]:true}));}}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
-          </div>}
+          <div className="navGroupTitle"><span>{tr(group.label)}</span></div>
+          <div className="navGroupItems">
+            {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>setSection(item.id)}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
+          </div>
         </div>)}
       </nav>
       <div className="sideBottom"><div className="userChip"><ProfileAvatar path={profile.avatar_url} name={profile.full_name||profile.username} size={34} className="avatar"/><div><b>{profile.full_name}</b><small>{profile.role==="admin"?"Administrator":profile.role==="manager"?"Manager":profile.role==="project_manager"?"Project Manager":"Supervisor"}</small></div></div><button className="logoutBtn" onClick={logout}><LogOut size={17}/> {tr("Sign out")}</button></div>
