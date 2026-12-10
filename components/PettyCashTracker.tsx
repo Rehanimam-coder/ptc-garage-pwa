@@ -94,7 +94,16 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
     const expenseRows=visibleExpenses.map(x=>({"SL NO":0,"DATE":formatDate(x.expense_date),"DESCRIPTION":x.description,"Remark":x.remark||"","PRICE (AED)":Number(x.amount)})).map((x,i)=>({...x,"SL NO":i+1}));
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(receiptRows.length?receiptRows:[{"Date":"","Received From":"","Amount (AED)":0,"Remarks":""}]),"Cash Received");
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(expenseRows.length?expenseRows:[{"SL NO":"","DATE":"","DESCRIPTION":"","Remark":"","PRICE (AED)":0}]),"Expense Statement");
-    XLSX.utils.writeFile(wb,"PTC_Petty_Cash_"+from+"_to_"+to+".xlsx");
+    const data=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    const blob=new Blob([data],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="PTC_Petty_Cash_"+from+"_to_"+to+".xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   return <section className="sitePage pettyCashPage">
