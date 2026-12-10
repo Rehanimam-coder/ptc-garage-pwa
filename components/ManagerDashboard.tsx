@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
 import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck, ClipboardList, CircleCheck, FolderOpen, PackageSearch, Search, PackageCheck, Building2 } from "lucide-react";
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor"; site_id: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "project_manager"; site_id: string | null };
 type Site = { id: string; name: string; code: string; is_active?: boolean };
 type ReportData = {
   assets: any[]; vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
