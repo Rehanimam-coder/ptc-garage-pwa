@@ -643,6 +643,12 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
         {title:"Manager Dashboard",description:"Review all-site daily activity or choose any date range. The dashboard summarizes vehicle visits, breakdowns, repairs, parts requests, receipts, purchase invoices and costs, site performance and maintenance history. Use Export Excel or Export PDF to download the filtered report. Manager access is view-only; records cannot be created, edited or deleted."},
         {title:"Notifications and My profile",description:"Review account notifications and your Manager profile. Contact Admin if your account or access needs to change."}
       ],
+      project_manager: [
+        {title:"Breakdown Management Dashboard",description:"Review breakdown records, status and repair timeline. This dashboard is view-only; you cannot add, edit, delete or change breakdown status."},
+        {title:"PTC Assets",description:"View the PTC asset register, add new assets, edit asset details and upload asset photos. Deleting asset records is not permitted."},
+        {title:"Private Chat",description:"Send and receive private or team messages, including images and common office documents."},
+        {title:"Tasks & Projects",description:"Create, edit, assign, update, complete and delete tasks and projects."}
+      ],
     };
     const guide = guideByRole[profile.role];
     const roleTitle = profile.role === "admin" ? "Admin user guide" : profile.role === "supervisor" ? "Supervisor user guide" : "Manager user guide";
