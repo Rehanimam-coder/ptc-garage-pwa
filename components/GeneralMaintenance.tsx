@@ -85,6 +85,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [completedDate, setCompletedDate] = useState("");
   const [breakdownRows, setBreakdownRows] = useState<any[]>([]);
   const [historySaving, setHistorySaving] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [siteId, setSiteId] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
   const [vehicleType, setVehicleType] = useState("");
