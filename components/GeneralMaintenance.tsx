@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import DateInput from "@/components/DateInput";
-import { CalendarDays, Plus, Trash2, Save, RefreshCw } from "lucide-react";
+import { CalendarDays, Plus, Trash2, Save } from "lucide-react";
 
 type Profile = { user_id: string; role: "admin" | "supervisor" | "manager"; site_id: string | null; full_name?: string };
 type Site = { id: string; name: string; is_active: boolean };
@@ -84,9 +84,6 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [workType, setWorkType] = useState<"Maintenance" | "Breakdown">("Maintenance");
   const [completedDate, setCompletedDate] = useState("");
   const [breakdownRows, setBreakdownRows] = useState<any[]>([]);
-  const [allHistoryRows, setAllHistoryRows] = useState<any[]>([]);
-  const [visitRows, setVisitRows] = useState<any[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
   const [historySaving, setHistorySaving] = useState<string | null>(null);
   const [siteId, setSiteId] = useState(profile.site_id || "");
   const [ptcId, setPtcId] = useState("");
@@ -104,27 +101,6 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const isAdmin = profile.role === "admin";
   const activeSites = useMemo(() => sites.filter(s => s.is_active), [sites]);
   const selectedSite = sites.find(s => s.id === siteId);
-  async function loadUnifiedHistory() {
-    if (!supabase) return;
-    setHistoryLoading(true);
-    try {
-      let historyQuery = supabase.from("maintenance_history").select("*").order("maintenance_date", { ascending: false }).limit(2000);
-      let visitQuery = supabase.from("vehicle_visits").select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint,work_description,purpose_of_visit,work_details,vehicle_status,in_remark,out_remark").order("in_at", { ascending: false }).limit(2000);
-      if (!isAdmin && profile.site_id) {
-        historyQuery = historyQuery.eq("site_id", profile.site_id);
-        visitQuery = visitQuery.eq("site_id", profile.site_id);
-      }
-      const [{ data: historyData, error: historyError }, { data: visitsData, error: visitsError }] = await Promise.all([historyQuery, visitQuery]);
-      if (historyError) throw historyError;
-      if (visitsError) throw visitsError;
-      setAllHistoryRows(historyData || []);
-      setVisitRows(visitsData || []);
-    } catch (e: any) {
-      setError(e?.message || "Could not load Daily Maintenance history.");
-    } finally {
-      setHistoryLoading(false);
-    }
-  }
   async function loadBreakdownHistory() {
     if (!supabase) return;
     setHistoryLoading(true);
@@ -148,7 +124,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     } catch (e: any) { setError(e?.message || "Could not update completion date."); }
     finally { setHistorySaving(null); }
   }
-  useEffect(() => { void loadBreakdownHistory(); void loadUnifiedHistory(); }, [profile.role, profile.site_id]);
+  useEffect(() => { void loadBreakdownHistory(); }, [profile.role, profile.site_id]);
   useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
   useEffect(() => {
     const entered = ptcId.trim();
@@ -270,13 +246,12 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       setNotice(payload.length + " Daily Maintenance work entr" + (payload.length === 1 ? "y" : "ies") + " saved successfully. Records are now visible in Maintenance History.");
       setDate(today()); setWorkType("Maintenance"); setCompletedDate(""); setPtcId(""); setVehicleType(""); setOverallWork(""); setRemark(""); setLines([blankLine()]); setWhatsAppText(""); setWhatsAppTimes({inTime:"",outTime:""}); setConvertMessage("");
       await loadBreakdownHistory();
-      await loadUnifiedHistory();
     } catch (e: any) {
       setError(e?.message || "Could not save Daily Maintenance records.");
     } finally { setSaving(false); }
   }
   return <section className="sitePage">
-    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Enter WhatsApp maintenance updates here. Only the latest 10 records appear below; open Daily Maintenance History for the complete day-wise record.</p></div></div>
+    <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Enter WhatsApp maintenance updates here. After saving, all entries are available in Daily Maintenance History.</p></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
     <div className="siteFormCard">
@@ -314,16 +289,6 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         </div>)}
         <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving entries..." : "Save Daily Maintenance"} <Save size={16}/></button></div>
       </form>
-    </div>
-    <div className="siteFormCard" style={{marginTop:20}}>
-      <div className="siteListHeader"><div><h3>Recent History</h3><p>Latest 10 records only. Older records remain available in Daily Maintenance History, grouped day by day.</p></div><div className="siteActions"><button type="button" className="secondaryBtn" onClick={()=>void loadUnifiedHistory()} disabled={historyLoading}><RefreshCw size={15}/>{historyLoading?"Refreshing...":"Refresh"}</button><button type="button" className="primaryBtn siteSave" onClick={()=>onNavigate("maintenance-history")}>View Full History</button></div></div>
-      {historyLoading ? <div className="siteEmpty">Loading recent records...</div> : allHistoryRows.length === 0 ? <div className="siteEmpty">No maintenance or vehicle visit records found.</div> : <div className="tableWrap"><table className="dataTable"><thead><tr><th>Date</th><th>PTC ID</th><th>Vehicle</th><th>Site</th><th>Vehicle IN</th><th>Vehicle OUT</th><th>Complaint / Purpose</th><th>Work Description</th><th>Mechanic / Staff</th><th>Record Source</th></tr></thead><tbody>{allHistoryRows.slice(0,10).map(row=>{
-        const visit = visitRows.find(v=>v.id===row.vehicle_visit_id);
-        const inTime = visit?.in_at ? new Date(visit.in_at).toLocaleString("en-GB",{timeZone:"Asia/Dubai",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:true}) : "—";
-        const outTime = visit?.out_at ? new Date(visit.out_at).toLocaleString("en-GB",{timeZone:"Asia/Dubai",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:true}) : "—";
-        const mechanics = Array.isArray(row.work_details)&&row.work_details.length ? row.work_details.map((w:any)=>[w.name,w.designation].filter(Boolean).join(" · ")).filter(Boolean).join(", ") : row.mechanic_name || "—";
-        return <tr key={row.id}><td>{row.maintenance_date || row.breakdown_date || "—"}</td><td><b>{row.ptc_id || "—"}</b></td><td>{row.vehicle_type || row.vehicle_number || visit?.vehicle_type || "—"}</td><td>{row.source_site || sites.find(s=>s.id===row.site_id)?.name || "—"}</td><td>{inTime}</td><td>{outTime}</td><td>{visit?.complaint || visit?.purpose_of_visit || "—"}</td><td>{row.work_description || row.work_spare_parts || "—"}</td><td>{mechanics}</td><td>{row.vehicle_visit_id ? "Supervisor IN/OUT" : row.source_sheet || "Daily Maintenance"}</td></tr>;
-      })}</tbody></table></div>}
     </div>
     
   </section>;
