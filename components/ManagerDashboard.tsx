@@ -399,7 +399,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     "Assigned To": r.assigned_to || "—",
     "Parts Order Date": formatImportedDateTime(r.parts_order_date_text || r.parts_ordered_at),
     "Parts Receiving Date": formatImportedDateTime(r.parts_received_date_text || r.parts_received_at),
-    "Waiting Days for Parts": r.waiting_days_for_parts ?? "—",
+    "Waiting Days for Parts": r.waiting_days_for_parts || calculateRepairDuration(r.parts_order_date_text || r.parts_ordered_at, r.parts_received_date_text || r.parts_received_at),
     "Repair Duration": calculateRepairDuration(r.entry_time_text || r.started_at || r.created_at, r.completed_time_text || r.completed_at, r.repair_time),
     "Remarks": r.remarks || "—"
   }));
@@ -599,7 +599,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         {selectedBreakdown.rows.length ? <div style={{ overflowX:"auto" }}><table style={{ borderCollapse:"collapse", width:"100%", minWidth:850, fontSize:11 }}>
           <thead><tr>{["PTC ID","Site","Category","Problem","Status","Priority","Assigned To","Parts Order Date","Parts Receiving Date","Waiting Days for Parts","Reported Date","Remarks"].map(k=><th key={k} style={{ textAlign:"left", padding:"9px 10px", whiteSpace:"nowrap", background:"#f1f5f9", borderBottom:"1px solid #e2e8f0" }}>{k}</th>)}</tr></thead>
           <tbody>{selectedBreakdown.rows.map((r:any)=><tr key={r.id}>{[
-            r.ptc_id || "—", r.source_site || siteName(sites,r.site_id), r.problem_category || "—", r.complaint || "—", r.status || "—", r.priority || "—", r.assigned_to || "—", formatImportedDateTime(r.parts_order_date_text || r.parts_ordered_at), formatImportedDateTime(r.parts_received_date_text || r.parts_received_at), r.waiting_days_for_parts ?? "—", r.reported_date ? formatDate(r.reported_date) : r.created_at ? formatDate(r.created_at) : "—", r.remarks || "—"
+            r.ptc_id || "—", r.source_site || siteName(sites,r.site_id), r.problem_category || "—", r.complaint || "—", r.status || "—", r.priority || "—", r.assigned_to || "—", formatImportedDateTime(r.parts_order_date_text || r.parts_ordered_at), formatImportedDateTime(r.parts_received_date_text || r.parts_received_at), (r.waiting_days_for_parts || calculateRepairDuration(r.parts_order_date_text || r.parts_ordered_at, r.parts_received_date_text || r.parts_received_at)), r.reported_date ? formatDate(r.reported_date) : r.created_at ? formatDate(r.created_at) : "—", r.remarks || "—"
           ].map((v:any,i)=><td key={i} style={{ padding:"9px 10px", borderBottom:"1px solid #edf1f5", whiteSpace:"nowrap", verticalAlign:"top" }}>{text(v)}</td>)}</tr>)}</tbody>
         </table></div> : <p style={{ padding:13, margin:0, color:"#64748b", fontSize:12 }}>No records match this card for the selected date range and site.</p>}
       </div>}
