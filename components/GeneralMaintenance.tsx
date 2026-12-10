@@ -34,6 +34,8 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
       site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
       continue;
     }
+    // Ignore WhatsApp mechanic start/end timings; only Vehicle IN/OUT define Garage Duration.
+    if (/^from\s+\d{1,2}:\d{2}\s*(?:am|pm)?\s+to\s+\d{1,2}:\d{2}\s*(?:am|pm)?$/i.test(line)) continue;
     const workerMatch = line.match(/^work\s*done\s*by\s*[:：-]?\s*(.+)$/i);
     if (workerMatch) { mechanics = workerMatch[1].split(/\s*(?:&|,|\band\b)\s*/i).map(x => x.trim()).filter(Boolean); continue; }
     if (/^mechanics?\s*[:：]/i.test(line)) {
