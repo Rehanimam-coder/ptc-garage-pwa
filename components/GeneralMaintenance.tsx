@@ -17,6 +17,8 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
   let ptcId = "";
   let site: Site | undefined;
   let mechanics: string[] = [];
+  let inTime = "";
+  let outTime = "";
   const workLines: WorkLine[] = [];
   const idPattern = /^(?:PTC\s*ID\s*[:#-]?\s*)?([A-Z]{1,5})[\s-]*(\d{1,})(?:\b.*)?$/i;
   const numericIdPattern = /^(\d{2,})(?:[.\s].*)?$/;
@@ -34,8 +36,22 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
       site = sites.find(s => s.is_active && s.name.toLowerCase() === value.toLowerCase());
       continue;
     }
-    // Ignore WhatsApp mechanic start/end timings; only Vehicle IN/OUT define Garage Duration.
-    if (/^from\s+\d{1,2}:\d{2}\s*(?:am|pm)?\s+to\s+\d{1,2}:\d{2}\s*(?:am|pm)?$/i.test(line)) continue;
+    const timeRange = line.match(/^from\s+(\d{1,2}):(\d{2})\s*(am|pm)?\s+to\s+(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+    if (timeRange) {
+      const normalizeTime = (hourText: string, minuteText: string, meridiem?: string) => {
+        let hour = Number(hourText);
+        const minute = Number(minuteText);
+        if (minute > 59 || hour > 12 || hour < 1) throw new Error("Invalid time in WhatsApp message: " + line);
+        if (meridiem) {
+          const suffix = meridiem.toLowerCase();
+          hour = hour % 12 + (suffix === "pm" ? 12 : 0);
+        }
+        return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+      };
+      inTime = normalizeTime(timeRange[1], timeRange[2], timeRange[3]);
+      outTime = normalizeTime(timeRange[4], timeRange[5], timeRange[6]);
+      continue;
+    }
     const workerMatch = line.match(/^work\s*done\s*by\s*[:：-]?\s*(.+)$/i);
     if (workerMatch) { mechanics = workerMatch[1].split(/\s*(?:&|,|\band\b)\s*/i).map(x => x.trim()).filter(Boolean); continue; }
     if (/^mechanics?\s*[:：]/i.test(line)) {
@@ -57,7 +73,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
   if (!ptcId) throw new Error("Could not identify the PTC ID. Put the vehicle ID on the first line.");
   if (!workLines.length) throw new Error("Could not identify any work descriptions. Add each work item on a separate line.");
   const workerText = mechanics.join(", ");
-  return { ptcId, siteId: site?.id || "", lines: workLines.map(line => ({ ...line, mechanic: workerText })) };
+  return { ptcId, siteId: site?.id || "", inTime, outTime, lines: workLines.map(line => ({ ...line, mechanic: workerText })) };
 }
 
 
@@ -162,23 +178,88 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       if (!ptcId.trim()) throw new Error("Enter the PTC ID.");
       if (!vehicleType.trim()) throw new Error("Enter the vehicle or equipment type.");
       if (!lines.length || lines.some(x => !x.work.trim() || !x.mechanic.trim())) throw new Error("Each work entry needs Work Description and Mechanic Name.");
-      // Daily Maintenance work must belong to the one active Vehicle IN visit.
-      // This prevents a second, disconnected visit/history record for the same vehicle.
-      const { data: activeVisit, error: visitLookupError } = await supabase
+      // Use the UAE-local visit date and times from WhatsApp. A matching Vehicle Visit is reused;
+      // if the supervisor missed IN, create the missing visit from the pasted IN/OUT times.
+      const parsed = whatsAppText.trim() ? parseWhatsAppMaintenance(whatsAppText, sites, assignedSiteName) : null;
+      const visitDate = date;
+      const toUtcIso = (day: string, time: string) => {
+        const [year, month, dayOfMonth] = day.split("-").map(Number);
+        const [hour, minute] = time.split(":").map(Number);
+        // UAE is UTC+4; convert wall-clock time to an absolute timestamp without browser timezone dependence.
+        return new Date(Date.UTC(year, month - 1, dayOfMonth, hour - 4, minute)).toISOString();
+      };
+      const inAt = parsed?.inTime ? toUtcIso(visitDate, parsed.inTime) : null;
+      const outAt = parsed?.outTime ? toUtcIso(visitDate, parsed.outTime) : null;
+      if (inAt && outAt && new Date(outAt).getTime() < new Date(inAt).getTime()) {
+        throw new Error("Vehicle OUT time is earlier than IN time. Please check the WhatsApp From–to time.");
+      }
+      const dayStart = toUtcIso(visitDate, "00:00");
+      const nextDay = new Date(new Date(dayStart).getTime() + 24 * 60 * 60 * 1000).toISOString();
+      const { data: dayVisits, error: visitLookupError } = await supabase
         .from("vehicle_visits")
-        .select("id,ptc_id,vehicle_type,site_id,in_at,status")
+        .select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint")
         .eq("site_id", siteId)
         .eq("ptc_id", ptcId.trim())
-        .eq("status", "IN")
-        .maybeSingle();
-      if (visitLookupError) {
-        if (visitLookupError.code === "PGRST116") throw new Error("More than one open Vehicle IN record matches this PTC ID and site. Ask Admin to review duplicate open visits before saving.");
-        throw visitLookupError;
+        .gte("in_at", dayStart)
+        .lt("in_at", nextDay)
+        .order("in_at", { ascending: true });
+      if (visitLookupError) throw visitLookupError;
+      let matchedVisit = (dayVisits || []).length === 1 ? dayVisits![0] : null;
+      if ((dayVisits || []).length > 1 && inAt) {
+        matchedVisit = [...dayVisits!].sort((a, b) =>
+          Math.abs(new Date(a.in_at).getTime() - new Date(inAt).getTime()) -
+          Math.abs(new Date(b.in_at).getTime() - new Date(inAt).getTime())
+        )[0];
+        const difference = Math.abs(new Date(matchedVisit.in_at).getTime() - new Date(inAt).getTime());
+        if (difference > 30 * 60 * 1000) matchedVisit = null;
       }
-      if (!activeVisit) throw new Error("No active Vehicle IN record found for PTC ID " + ptcId.trim() + " at this site. Register Vehicle IN first, then paste the Daily Maintenance update.");
+      if (!matchedVisit && !inAt) {
+        const { data: activeVisit, error: activeError } = await supabase
+          .from("vehicle_visits")
+          .select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint")
+          .eq("site_id", siteId).eq("ptc_id", ptcId.trim()).eq("status", "IN")
+          .order("in_at", { ascending: false }).limit(1).maybeSingle();
+        if (activeError) throw activeError;
+        matchedVisit = activeVisit;
+      }
+      if (!matchedVisit) {
+        if (!inAt || !outAt) {
+          throw new Error("No matching Vehicle Visit was found for this date. Paste the full WhatsApp message with 'From HH:MMam to HH:MMam' so the missing visit can be created.");
+        }
+        const workSummary = lines.map(line => line.work.trim()).filter(Boolean).join(" | ");
+        const { data: createdVisit, error: createVisitError } = await supabase
+          .from("vehicle_visits")
+          .insert({
+            site_id: siteId,
+            ptc_id: ptcId.trim(),
+            vehicle_type: vehicleType.trim(),
+            complaint: workSummary || "Daily maintenance recorded from WhatsApp",
+            work_description: workSummary,
+            purpose_of_visit: workType === "Breakdown" ? "Breakdown" : "Maintenance",
+            status: "OUT",
+            in_at: inAt,
+            out_at: outAt,
+            in_remark: "Vehicle IN recorded from Admin Daily Maintenance WhatsApp message (supervisor entry missed).",
+            out_remark: "Vehicle OUT recorded from Admin Daily Maintenance WhatsApp message.",
+            work_details: lines.map(line => ({ work_done: line.work.trim(), name: line.mechanic.trim() })),
+            vehicle_status: "Complete",
+            vehicle_status_updated_at: new Date().toISOString(),
+            final_work_description: workSummary,
+            work_completed_by: lines.map(line => line.mechanic.trim()).filter(Boolean).join(", "),
+          })
+          .select("id,ptc_id,vehicle_type,site_id,in_at,out_at,status,complaint")
+          .single();
+        if (createVisitError) throw createVisitError;
+        matchedVisit = createdVisit;
+      } else if (outAt && matchedVisit.status === "IN" && !matchedVisit.out_at) {
+        const { error: closeVisitError } = await supabase.from("vehicle_visits")
+          .update({ out_at: outAt, status: "OUT", vehicle_status: "Complete", vehicle_status_updated_at: new Date().toISOString(), out_remark: "Vehicle OUT time completed from Daily Maintenance WhatsApp message." })
+          .eq("id", matchedVisit.id).is("out_at", null);
+        if (closeVisitError) throw closeVisitError;
+      }
 
       const payload = lines.map((line, index) => ({
-        vehicle_visit_id: activeVisit.id,
+        vehicle_visit_id: matchedVisit!.id,
         maintenance_date: date,
         work_type: workType,
         breakdown_date: workType === "Breakdown" ? date : null,
