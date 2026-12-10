@@ -290,14 +290,18 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   const visitRows = data.vehicles.map(v => {
     const workTeam = Array.isArray(v.work_details) ? v.work_details : [];
+    const linkedMaintenance = data.maintenance.filter((m:any) => m.vehicle_visit_id === v.id);
+    const linkedWork = linkedMaintenance.map((m:any) => m.work_description || m.work_spare_parts).filter(Boolean);
+    const linkedMechanics = linkedMaintenance.map((m:any) => m.mechanic_name).filter(Boolean);
     return {
       "PTC ID": v.ptc_id || "", "Vehicle / Equipment": v.vehicle_type || "", "Site": siteName(sites, v.site_id),
       "Purpose": v.purpose_of_visit || "", "Problem": v.complaint || "",
-      "Work Description": v.final_work_description || v.work_description || "",
-      "Work Details": workTeam.map((w: any) => w.work_done).filter(Boolean).join(" | "),
-      "Mechanic Name": workTeam.map((w: any) => w.name).filter(Boolean).join(", "),
+      "Work Description": [...new Set([v.final_work_description || v.work_description || "", ...linkedWork].filter(Boolean))].join(" | "),
+      "Work Details": [...workTeam.map((w: any) => w.work_done), ...linkedWork].filter(Boolean).join(" | "),
+      "Mechanic Name": [...new Set([...workTeam.map((w: any) => w.name), ...linkedMechanics].filter(Boolean))].join(", "),
       "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "", "OUT Date/Time": v.out_at ? formatDateTime(v.out_at) : "",
       "Total Garage Duration": durationBetween(v.in_at, v.out_at),
+      "Daily Maintenance Entries": linkedMaintenance.length,
       "Status": v.status || "",
       "IN Remarks": v.in_remark || "", "OUT Remarks": v.out_remark || ""
     };
@@ -413,7 +417,11 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     "Remarks": v.in_remark || v.out_remark || "—"
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
-  const historyRows = data.maintenance.map(m => ({ "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" }));
+  const visitById = new Map(data.vehicles.map((v:any) => [v.id, v]));
+  const historyRows = data.maintenance.map(m => {
+    const visit:any = m.vehicle_visit_id ? visitById.get(m.vehicle_visit_id) : null;
+    return { "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Vehicle IN": visit?.in_at ? formatDateTime(visit.in_at) : "", "Vehicle OUT": visit?.out_at ? formatDateTime(visit.out_at) : "", "Garage Duration": visit ? durationBetween(visit.in_at, visit.out_at) : "", "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" };
+  });
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
