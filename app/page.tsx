@@ -714,7 +714,7 @@ export default function Home() {
           </>}
         </section>}
 
-        {(section==="breakdowns"||section==="maintenance")&&profile.role !== "manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+        {section==="breakdowns"&&profile.role==="project_manager"&&<ManagerDashboard profile={profile}/>}\n         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "manager"&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
         {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection}/>}
         {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
