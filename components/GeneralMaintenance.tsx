@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import DateInput from "@/components/DateInput";
 import { CalendarDays, Plus, Trash2, Save } from "lucide-react";
 
-type Profile = { user_id: string; role: "admin" | "supervisor" | "manager"; site_id: string | null; full_name?: string };
+type Profile = { user_id: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null; full_name?: string };
 type Site = { id: string; name: string; is_active: boolean };
 type WorkLine = { work: string; mechanic: string; unit: string; quantity: string; reference: string; remarks: string };
 const blankLine = (): WorkLine => ({ work: "", mechanic: "", unit: "Pcs", quantity: "", reference: "", remarks: "" });
