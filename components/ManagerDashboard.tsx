@@ -423,9 +423,13 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
   const visitById = new Map(data.vehicles.map((v:any) => [v.id, v]));
+  const reportedVisitIds = new Set<string>();
   const historyRows = data.maintenance.map(m => {
     const visit:any = m.vehicle_visit_id ? visitById.get(m.vehicle_visit_id) : null;
-    return { "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Vehicle IN": visit?.in_at ? formatDateTime(visit.in_at) : "", "Vehicle OUT": visit?.out_at ? formatDateTime(visit.out_at) : "", "Garage Duration": visit ? durationBetween(visit.in_at, visit.out_at) : "", "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" };
+    const visitId = String(m.vehicle_visit_id || "");
+    const firstEntryForVisit = !visitId || !reportedVisitIds.has(visitId);
+    if (visitId) reportedVisitIds.add(visitId);
+    return { "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Vehicle IN": firstEntryForVisit && visit?.in_at ? formatDateTime(visit.in_at) : "", "Vehicle OUT": firstEntryForVisit && visit?.out_at ? formatDateTime(visit.out_at) : "", "Garage Duration": firstEntryForVisit && visit?.in_at && visit?.out_at ? durationBetween(visit.in_at, visit.out_at) : "", "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" };
   });
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
