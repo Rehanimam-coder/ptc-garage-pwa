@@ -140,6 +140,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const [updatedAt, setUpdatedAt] = useState("");
   const [selectedBreakdownCard, setSelectedBreakdownCard] = useState("");
   const [selectedMetricCard, setSelectedMetricCard] = useState("");
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     if (!supabase || !from || !to || from > to) { setError("Please select a valid date range."); return; }
@@ -523,7 +524,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const themeIndex = Math.abs(title.split("").reduce((n, ch) => n + ch.charCodeAt(0), 0)) % sectionThemes.length;
     const theme = sectionThemes[themeIndex];
     return (
-    <details style={{ ...panel, padding: 0, overflow: "hidden", borderColor: theme.border }}>
+    <details open={!!expandedSections[title]} onToggle={(event) => { const isOpen = (event.currentTarget as HTMLDetailsElement).open; setExpandedSections(previous => previous[title] === isOpen ? previous : { ...previous, [title]: isOpen }); }} style={{ ...panel, padding: 0, overflow: "hidden", borderColor: theme.border }}>
       <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", cursor: "pointer", listStyle: "none", background: theme.bg }}>
         <span style={{ color: theme.text, fontSize: 13, fontWeight: 800 }}>{title}</span>
         <span style={{ color: theme.text, fontSize: 11, whiteSpace: "nowrap", fontWeight: 700 }}>{rows.length} records　⌄</span>
