@@ -423,30 +423,10 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
   const visitById = new Map(data.vehicles.map((v:any) => [v.id, v]));
-  const maintenanceGroupsMap = new Map<string, any>();
-  data.maintenance.forEach((m:any, index:number) => {
-    const visitId = String(m.vehicle_visit_id || "");
-    const groupKey = visitId ? "visit:" + visitId : "entry:" + String(m.id || index);
-    const visit:any = visitId ? visitById.get(visitId) : null;
-    if (!maintenanceGroupsMap.has(groupKey)) maintenanceGroupsMap.set(groupKey, {
-      key: groupKey, visitId, visit, records: [], date: m.maintenance_date ? formatDate(m.maintenance_date) : "—",
-      ptcId: m.ptc_id || "—", vehicle: m.vehicle_type || m.vehicle_number || "—",
-      site: m.source_site || siteName(sites, m.site_id),
-      vehicleIn: visit?.in_at ? formatDateTime(visit.in_at) : "Timing not recorded",
-      vehicleOut: visit?.out_at ? formatDateTime(visit.out_at) : "Timing not recorded",
-      duration: visit?.in_at && visit?.out_at ? durationBetween(visit.in_at, visit.out_at) : "Not recorded"
-    });
-    maintenanceGroupsMap.get(groupKey).records.push(m);
+  const historyRows = data.maintenance.map(m => {
+    const visit:any = m.vehicle_visit_id ? visitById.get(m.vehicle_visit_id) : null;
+    return { "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Vehicle IN": visit?.in_at ? formatDateTime(visit.in_at) : "", "Vehicle OUT": visit?.out_at ? formatDateTime(visit.out_at) : "", "Garage Duration": visit ? durationBetween(visit.in_at, visit.out_at) : "", "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" };
   });
-  const maintenanceVisitGroups = Array.from(maintenanceGroupsMap.values());
-  const historyRows = maintenanceVisitGroups.flatMap(group => group.records.map((m:any) => ({
-    "Visit Summary": [group.ptcId, group.date, group.site, group.vehicleIn, group.vehicleOut, group.duration, group.records.length + " work(s)"].join(" | "),
-    "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "",
-    "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id),
-    "Vehicle IN": group.records.indexOf(m) === 0 ? group.vehicleIn : "", "Vehicle OUT": group.records.indexOf(m) === 0 ? group.vehicleOut : "",
-    "Garage Duration": group.records.indexOf(m) === 0 ? group.duration : "",
-    "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || ""
-  })));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
@@ -479,59 +459,11 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     XLSX.writeFile(wb, "PTC_" + reportType + "_Report_" + from + "_to_" + to + ".xlsx");
   }
 
-  function downloadWord() {
-    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
-    const columnWeight = (column: string) => {
-      const key = column.toLowerCase();
-      if (/remark|problem|complaint|description|work performed|details|purpose/.test(key)) return 2.5;
-      if (/ptc id|site|status|date|time|priority|unit|qty|quantity/.test(key)) return 1;
-      return 1.35;
-    };
-    const makeWordTable = (title: string, rows: any[]) => {
-      if (title === "Daily Maintenance History" && rows.length) {
-        const groups = new Map<string, any[]>();
-        rows.forEach((row:any, index:number) => { const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1)); const items = groups.get(key) || []; items.push(row); groups.set(key, items); });
-        return "<h2>" + esc(title) + "</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
-          const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
-          const weights = columns.map(columnWeight);
-          const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-          const colgroup = "<colgroup>" + weights.map(weight => "<col style='width:" + (weight / totalWeight * 100).toFixed(3) + "%'>").join("") + "</colgroup>";
-          return "<table class='visit' width='100%'><tr><td colspan='" + columns.length + "' bgcolor='#eff6ff' style='background-color:#eff6ff;color:#1d4ed8;font-weight:bold;border:1px solid #bfdbfe;padding:6pt 7pt'>" + esc(summary) + " — " + items.length + " work(s) · 1 visit</td></tr>" + colgroup + "<tr>" + columns.map(col => "<th bgcolor='#e8eef5' style='background-color:#e8eef5'>" + esc(col) + "</th>").join("") + "</tr>" + items.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") + "</table>";
-        }).join("");
-      }
-      const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
-      const weights = columns.map(columnWeight);
-      const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-      const colgroup = "<colgroup>" + weights.map(weight => "<col style='width:" + (weight / totalWeight * 100).toFixed(3) + "%'>").join("") + "</colgroup>";
-      return "<h2>" + esc(title) + "</h2><table width='100%'>" + colgroup + "<tr>" + columns.map(col => "<th bgcolor='#e8eef5' style='background-color:#e8eef5'>" + esc(col) + "</th>").join("") + "</tr>" +
-        (rows.length ? rows.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") : "<tr><td colspan='" + columns.length + "'>No records in selected period</td></tr>") + "</table>";
-    };
-    const html = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>PTC Garage Report</title><style>" +
-      "@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28.35pt 28.35pt 28.35pt 28.35pt}div.Section1{page:Section1}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;font-size:9pt;margin:0}h1{font-size:18pt;color:#173b5e;margin:0 0 8pt}h2{font-size:11pt;color:#173b5e;margin:16pt 0 6pt;page-break-after:avoid}p{font-size:8pt;color:#475569;margin:4pt 0 8pt}.summary{background:#f1f5f9;padding:8pt;border:1px solid #cbd5e1;margin:8pt 0 14pt;line-height:1.5}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 10pt;mso-table-lspace:0pt;mso-table-rspace:0pt}th,td{border:1px solid #94a3b8;padding:3.2pt 3pt;text-align:left;vertical-align:top;font-size:7.2pt;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.25}th{background:#e8eef5;font-weight:bold}.visit{margin-bottom:10pt}.visit td{font-size:7.2pt}</style></head><body><div class='Section1'><h1>PTC Garage - " + esc(reportTypeLabel) + " Report</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p><div class='summary' style='background-color:#f1f5f9'>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + esc(totalCost) + "</div>" + filteredExportSheets.map(([name, rows]) => makeWordTable(name, rows)).join("") + "</div></body></html>";
-    const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "PTC_" + reportType + "_Report_" + from + "_to_" + to + ".doc";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   function downloadPdf() {
     const popup = window.open("", "_blank", "width=1200,height=850");
     if (!popup) { setError("Please allow pop-ups to export the PDF report."); return; }
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
     const makeTable = (title: string, rows: any[]) => {
-      if (title === "Daily Maintenance History" && rows.length) {
-        const groups = new Map<string, any[]>();
-        rows.forEach((row:any, index:number) => { const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1)); const items = groups.get(key) || []; items.push(row); groups.set(key, items); });
-        return "<section class='report-section'><h2>" + esc(title) + "</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
-          const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
-          return "<div style='margin:0 0 9px;break-inside:avoid'><div style='display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#eff6ff;border:0.5pt solid #bfdbfe;font-size:7.5pt'><strong>" + esc(summary) + "</strong><strong>" + items.length + " work(s) · 1 visit</strong></div><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" + items.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
-        }).join("") + "</section>";
-      }
       const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
       const weight = (column: string) => {
         const key = column.toLowerCase();
@@ -617,7 +549,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         {showExports && <label><span style={label}>Report Type</span><select style={field} value={reportType} onChange={e => setReportType(e.target.value as "all" | "breakdown" | "maintenance")}><option value="all">All Reports</option><option value="breakdown">Breakdown Only</option><option value="maintenance">Maintenance Only</option></select></label>}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadWord} disabled={loading}><FileText size={15}/> Word</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF / Print</button></>}
+          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button></>}
         </div>
       </div>
       <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Dashboard data is filtered by the selected date range and site. Report generation and Excel/PDF exports are available to Admin only. Last refreshed: {updatedAt || "—"}</p>
@@ -628,7 +560,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       <div><strong style={{color:"#17324d",fontSize:14}}>Breakdown Management Dashboard</strong><p style={{color:"#64748b",fontSize:11,margin:"3px 0 0"}}>Filter the dashboard by site. View-only access.</p></div>
       <label style={{minWidth:220}}><span style={label}>Select Site</span><select style={field} value={siteId} onChange={e=>setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.filter(s=>s.is_active!==false).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     </section>}
-    {profile.role !== "project_manager" && !showExports && <>
+    {profile.role !== "project_manager" && <>
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 9 }}>
       {metricCards.filter(item => !showExports || item.key !== "overdue-pm").map((item, index) => { const Icon = item.icon; const theme = metricPalette[index % metricPalette.length]; const active = selectedMetricCard === item.key; return <button key={item.key} type="button" className="managerMetricCard" aria-pressed={active} onClick={() => setSelectedMetricCard(active ? "" : item.key)} style={{ ...panel, width:"100%", minWidth:0, padding:12, textAlign:"left", cursor:"pointer", color:"#172033", background:active ? `linear-gradient(145deg,${theme.bg},#fff)` : `linear-gradient(145deg,${theme.bg},#ffffff)`, borderColor:active ? "#c49a3a" : theme.border, boxShadow:active ? "0 0 0 2px rgba(196,154,58,.18),0 4px 12px rgba(15,23,42,.045)" : "0 4px 12px rgba(15,23,42,.045)" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", color:theme.accent, fontSize:11, fontWeight:800 }}><span>{item.label}</span><span style={{ display:"inline-flex", padding:7, borderRadius:10, background:theme.iconBg }}><Icon size={17}/></span></div>
@@ -644,7 +576,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
       <div style={{ padding:12 }}>{selectedMetric.rows.length ? <div style={{ overflowX:"auto" }}><table style={{ borderCollapse:"collapse", width:"100%", minWidth:720, fontSize:11 }}><thead><tr>{Object.keys(selectedMetric.rows[0]).map(k=><th key={k} style={{ textAlign:"left", padding:"9px 10px", whiteSpace:"nowrap", background:"#f8fafc", borderBottom:"1px solid #e2e8f0" }}>{k}</th>)}</tr></thead><tbody>{selectedMetric.rows.slice(0,100).map((row:any,i:number)=><tr key={i}>{Object.keys(selectedMetric.rows[0]).map(k=><td key={k} style={{ padding:"8px 10px", borderBottom:"1px solid #edf1f5", whiteSpace:"nowrap" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{selectedMetric.rows.length>100&&<p style={{ color:"#64748b", fontSize:11 }}>Showing first 100 records here. Excel/PDF export includes all loaded records.</p>}</div>:<p style={{ color:"#64748b", fontSize:12, margin:0 }}>No matching records for this card in the selected date range and site.</p>}</div>
     </section>}
     </>}
-    {!showExports && <section style={{ ...panel, borderColor: "#fed7aa", background: "linear-gradient(145deg,#fff7ed,#ffffff)" }}>
+    <section style={{ ...panel, borderColor: "#fed7aa", background: "linear-gradient(145deg,#fff7ed,#ffffff)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
         <div><h2 style={{ margin: 0, color: "#7c2d12", fontSize: 17 }}>Breakdown Management Dashboard</h2><p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Select any card to view its matching records. This dashboard is view-only.</p></div>
         {selectedBreakdown && <button type="button" style={button} onClick={() => setSelectedBreakdownCard("")}>Clear selection</button>}
@@ -681,33 +613,10 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
           ].map((v:any,i)=><td key={i} style={{ padding:"9px 10px", borderBottom:"1px solid #edf1f5", whiteSpace:"nowrap", verticalAlign:"top" }}>{text(v)}</td>)}</tr>)}</tbody>
         </table></div> : <p style={{ padding:13, margin:0, color:"#64748b", fontSize:12 }}>No records match this card for the selected date range and site.</p>}
       </div>}
-    </section>}
+    </section>
     {profile.role !== "project_manager" && <>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
-    {maintenanceVisitGroups.length ? <details style={{ ...panel, padding: 0, overflow: "hidden", borderColor: "#bfdbfe" }} open>
-      <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", cursor: "pointer", listStyle: "none", background: "#eff6ff" }}>
-        <span style={{ color: "#1d4ed8", fontSize: 13, fontWeight: 800 }}>Daily Maintenance History</span>
-        <span style={{ color: "#1d4ed8", fontSize: 11, whiteSpace: "nowrap", fontWeight: 700 }}>{maintenanceVisitGroups.length} visits · {data.maintenance.length} works　⌄</span>
-      </summary>
-      <div style={{ padding: 12, display: "grid", gap: 12 }}>
-        {maintenanceVisitGroups.map((group:any) => <article key={group.key} style={{ border: "1px solid #dbe3ec", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
-          <div style={{ padding: "11px 13px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <strong style={{ color: "#17324d", fontSize: 13 }}>{group.ptcId} · {group.vehicle}</strong>
-              <span style={{ color: "#1d4ed8", background: "#dbeafe", borderRadius: 999, padding: "4px 9px", fontSize: 10, fontWeight: 800 }}>{group.records.length} {group.records.length === 1 ? "WORK" : "WORKS"} · 1 VISIT</span>
-            </div>
-            <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>{group.date} · {group.site}</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: 8, marginTop: 10 }}>
-              {[["Vehicle IN", group.vehicleIn], ["Vehicle OUT", group.vehicleOut], ["Garage Duration", group.duration]].map(([labelText, value]:any) => <div key={labelText} style={{ padding: "7px 9px", borderRadius: 8, background: "#f1f5f9" }}><div style={{ color: "#64748b", fontSize: 10 }}>{labelText}</div><strong style={{ color: "#172554", fontSize: 12 }}>{value}</strong></div>)}
-            </div>
-          </div>
-          <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 650, fontSize: 11 }}>
-            <thead><tr>{["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"].map(k => <th key={k} style={{ textAlign: "left", padding: "8px 10px", background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead>
-            <tbody>{group.records.map((m:any, index:number) => <tr key={m.id || index}>{[m.work_type || "Maintenance", m.work_description || m.work_spare_parts || "—", m.quantity ?? "—", m.unit || "—", m.mechanic_name || "—"].map((value:any, cell:number) => <td key={cell} style={{ padding: "9px 10px", borderBottom: "1px solid #edf1f5", verticalAlign: "top", whiteSpace: cell === 1 ? "normal" : "nowrap" }}>{text(value)}</td>)}</tr>)}</tbody>
-          </table></div>
-        </article>)}
-      </div>
-    </details> : sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
+    {sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Repair Duration Bands", repairDurationRows, "No calculable repair durations found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
