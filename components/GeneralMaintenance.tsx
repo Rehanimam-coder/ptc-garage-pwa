@@ -293,7 +293,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       </div>
     </div>
     <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Work Entry</h3><p>Multiple work lines are grouped into one vehicle visit; the common timing is counted once.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Work Entry</h3><p>Every work line is saved individually in Daily Maintenance history.</p></div></div>
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
           <label>{workType === "Breakdown" ? "Breakdown Date" : "Maintenance Date"}<DateInput value={date} onChange={setDate} required/></label>
@@ -305,7 +305,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
           <label className="siteAddress">Overall Work Description<input value={overallWork} onChange={e=>setOverallWork(e.target.value)} placeholder="Optional summary of this maintenance visit"/></label>
           <label className="siteAddress">General Remarks<input value={remark} onChange={e=>setRemark(e.target.value)} placeholder="Optional remarks"/></label>
         </div>
-        <div className="workTeamHeading"><div><b>Work entries</b><p className="workEntryHint">Add all jobs for this vehicle visit. Each job stays separate, while visit timing and Garage Duration are shared once.</p></div><button type="button" className="secondaryBtn" onClick={()=>setLines(current=>[...current,blankLine()])}><Plus size={15}/> Add work entry</button></div><div style={{display:"flex",flexWrap:"wrap",gap:12,alignItems:"center",padding:"12px 14px",margin:"4px 0 14px",border:"1px solid #cfe3d8",borderRadius:10,background:"#f3faf6",color:"#24523c"}}><b>One vehicle visit</b><span>{lines.length} work {lines.length===1?"entry":"entries"}</span><span>IN: {whatsAppTimes.inTime||"Not recorded"}</span><span>OUT: {whatsAppTimes.outTime||"Not recorded"}</span><b>Garage Duration: {whatsAppTimes.inTime&&whatsAppTimes.outTime?(()=>{const [ih,im]=whatsAppTimes.inTime.split(":").map(Number);const [oh,om]=whatsAppTimes.outTime.split(":").map(Number);let n=oh*60+om-(ih*60+im);if(n<0)n+=1440;return n+" min";})():"Not recorded"}</b></div>
+        <div className="workTeamHeading"><div><b>Work entries</b><p className="workEntryHint">Each row is saved as a separate record under this PTC ID.</p></div><button type="button" className="secondaryBtn" onClick={()=>setLines(current=>[...current,blankLine()])}><Plus size={15}/> Add work entry</button></div>
         {lines.map((line,index)=><div className="workTeamRow" key={index}>
           <label>Work / Spare Parts Description<input value={line.work} onChange={e=>updateLine(index,{work:e.target.value})} placeholder="Describe maintenance work" required/></label>
           <label>Mechanic Name(s)<input value={line.mechanic} onChange={e=>updateLine(index,{mechanic:e.target.value})} placeholder="Mechanic name" required/></label>
