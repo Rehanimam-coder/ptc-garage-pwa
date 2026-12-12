@@ -481,20 +481,33 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
 
   function downloadWord() {
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
+    const columnWeight = (column: string) => {
+      const key = column.toLowerCase();
+      if (/remark|problem|complaint|description|work performed|details|purpose/.test(key)) return 2.5;
+      if (/ptc id|site|status|date|time|priority|unit|qty|quantity/.test(key)) return 1;
+      return 1.35;
+    };
     const makeWordTable = (title: string, rows: any[]) => {
       if (title === "Daily Maintenance History" && rows.length) {
         const groups = new Map<string, any[]>();
         rows.forEach((row:any, index:number) => { const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1)); const items = groups.get(key) || []; items.push(row); groups.set(key, items); });
         return "<h2>" + esc(title) + "</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
           const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
-          return "<table class='visit'><tr><th colspan='" + columns.length + "' class='visithead'>" + esc(summary) + " — " + items.length + " work(s) · 1 visit</th></tr><tr>" + columns.map(col => "<th>" + esc(col) + "</th>").join("") + "</tr>" + items.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") + "</table>";
+          const weights = columns.map(columnWeight);
+          const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+          const colgroup = "<colgroup>" + weights.map(weight => "<col style='width:" + (weight / totalWeight * 100).toFixed(3) + "%'>").join("") + "</colgroup>";
+          return "<table class='visit' width='100%'><tr><td colspan='" + columns.length + "' bgcolor='#eff6ff' style='background-color:#eff6ff;color:#1d4ed8;font-weight:bold;border:1px solid #bfdbfe;padding:6pt 7pt'>" + esc(summary) + " — " + items.length + " work(s) · 1 visit</td></tr>" + colgroup + "<tr>" + columns.map(col => "<th bgcolor='#e8eef5' style='background-color:#e8eef5'>" + esc(col) + "</th>").join("") + "</tr>" + items.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") + "</table>";
         }).join("");
       }
       const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
-      return "<h2>" + esc(title) + "</h2><table><tr>" + columns.map(col => "<th>" + esc(col) + "</th>").join("") + "</tr>" +
+      const weights = columns.map(columnWeight);
+      const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+      const colgroup = "<colgroup>" + weights.map(weight => "<col style='width:" + (weight / totalWeight * 100).toFixed(3) + "%'>").join("") + "</colgroup>";
+      return "<h2>" + esc(title) + "</h2><table width='100%'>" + colgroup + "<tr>" + columns.map(col => "<th bgcolor='#e8eef5' style='background-color:#e8eef5'>" + esc(col) + "</th>").join("") + "</tr>" +
         (rows.length ? rows.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") : "<tr><td colspan='" + columns.length + "'>No records in selected period</td></tr>") + "</table>";
     };
-    const html = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>PTC Garage Report</title><style>body{font-family:Arial,sans-serif;color:#172033;font-size:10pt}h1{font-size:19pt;color:#173b5e}h2{font-size:13pt;color:#173b5e;margin-top:22pt}p{font-size:9pt;color:#475569}.summary{background:#f1f5f9;padding:9pt;margin:10pt 0}table{width:100%;border-collapse:collapse;margin:6pt 0 14pt;table-layout:auto}th,td{border:1px solid #94a3b8;padding:5pt;text-align:left;vertical-align:top;font-size:8pt}th{background:#e8eef5;font-weight:bold}.visithead{background:#eff6ff;color:#1d4ed8;font-size:9pt}.visit{margin-bottom:14pt}</style></head><body><h1>PTC Garage - " + esc(reportTypeLabel) + " Report</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p><div class='summary'>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + esc(totalCost) + "</div>" + filteredExportSheets.map(([name, rows]) => makeWordTable(name, rows)).join("") + "</body></html>";
+    const html = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>PTC Garage Report</title><style>" +
+      "@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28.35pt 28.35pt 28.35pt 28.35pt}div.Section1{page:Section1}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;font-size:9pt;margin:0}h1{font-size:18pt;color:#173b5e;margin:0 0 8pt}h2{font-size:11pt;color:#173b5e;margin:16pt 0 6pt;page-break-after:avoid}p{font-size:8pt;color:#475569;margin:4pt 0 8pt}.summary{background:#f1f5f9;padding:8pt;border:1px solid #cbd5e1;margin:8pt 0 14pt;line-height:1.5}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 10pt;mso-table-lspace:0pt;mso-table-rspace:0pt}th,td{border:1px solid #94a3b8;padding:3.2pt 3pt;text-align:left;vertical-align:top;font-size:7.2pt;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.25}th{background:#e8eef5;font-weight:bold}.visit{margin-bottom:10pt}.visit td{font-size:7.2pt}</style></head><body><div class='Section1'><h1>PTC Garage - " + esc(reportTypeLabel) + " Report</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p><div class='summary' style='background-color:#f1f5f9'>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + esc(totalCost) + "</div>" + filteredExportSheets.map(([name, rows]) => makeWordTable(name, rows)).join("") + "</div></body></html>";
     const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -503,7 +516,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function downloadPdf() {
