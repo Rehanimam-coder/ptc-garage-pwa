@@ -424,10 +424,30 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
   const visitById = new Map(data.vehicles.map((v:any) => [v.id, v]));
-  const historyRows = data.maintenance.map(m => {
-    const visit:any = m.vehicle_visit_id ? visitById.get(m.vehicle_visit_id) : null;
-    return { "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Vehicle IN": visit?.in_at ? formatDateTime(visit.in_at) : "", "Vehicle OUT": visit?.out_at ? formatDateTime(visit.out_at) : "", "Garage Duration": visit ? durationBetween(visit.in_at, visit.out_at) : "", "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" };
+  const maintenanceGroupsMap = new Map<string, any>();
+  data.maintenance.forEach((m:any, index:number) => {
+    const visitId = String(m.vehicle_visit_id || "");
+    const groupKey = visitId ? "visit:" + visitId : "entry:" + String(m.id || index);
+    const visit:any = visitId ? visitById.get(visitId) : null;
+    if (!maintenanceGroupsMap.has(groupKey)) maintenanceGroupsMap.set(groupKey, {
+      key: groupKey, visitId, visit, records: [], date: m.maintenance_date ? formatDate(m.maintenance_date) : "—",
+      ptcId: m.ptc_id || "—", vehicle: m.vehicle_type || m.vehicle_number || "—",
+      site: m.source_site || siteName(sites, m.site_id),
+      vehicleIn: visit?.in_at ? formatDateTime(visit.in_at) : "Timing not recorded",
+      vehicleOut: visit?.out_at ? formatDateTime(visit.out_at) : "Timing not recorded",
+      duration: visit?.in_at && visit?.out_at ? durationBetween(visit.in_at, visit.out_at) : "Not recorded"
+    });
+    maintenanceGroupsMap.get(groupKey).records.push(m);
   });
+  const maintenanceVisitGroups = Array.from(maintenanceGroupsMap.values());
+  const historyRows = maintenanceVisitGroups.flatMap(group => group.records.map((m:any) => ({
+    "Visit Summary": [group.ptcId, group.date, group.site, group.vehicleIn, group.vehicleOut, group.duration, group.records.length + " work(s)"].join(" | "),
+    "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "",
+    "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id),
+    "Vehicle IN": group.records.indexOf(m) === 0 ? group.vehicleIn : "", "Vehicle OUT": group.records.indexOf(m) === 0 ? group.vehicleOut : "",
+    "Garage Duration": group.records.indexOf(m) === 0 ? group.duration : "",
+    "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || ""
+  })));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
@@ -464,7 +484,21 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const popup = window.open("", "_blank", "width=1200,height=850");
     if (!popup) { setError("Please allow pop-ups to export the PDF report."); return; }
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
-    const makeTable = (title: string, rows: any[]) => {
+
+    const makeGroupedMaintenance = (rows: any[]) => {
+      const groups = new Map<string, any[]>();
+      rows.forEach((row:any, index:number) => {
+        const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1));
+        const items = groups.get(key) || [];
+        items.push(row);
+        groups.set(key, items);
+      });
+      return "<section class='report-section'><h2>Daily Maintenance History</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
+        const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
+        return "<div style='margin:0 0 9px;break-inside:avoid'><div style='display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#eff6ff;border:0.5pt solid #bfdbfe;font-size:7.5pt'><strong>" + esc(summary) + "</strong><strong>" + items.length + " work(s) · 1 visit</strong></div><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" + items.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+      }).join("") + "</section>";
+    };    const makeTable = (title: string, rows: any[]) => {
+      if (title === "Daily Maintenance History" && rows.length) return makeGroupedMaintenance(rows);
       const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
       const weight = (column: string) => {
         const key = column.toLowerCase();
@@ -523,6 +557,9 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     ];
     const themeIndex = Math.abs(title.split("").reduce((n, ch) => n + ch.charCodeAt(0), 0)) % sectionThemes.length;
     const theme = sectionThemes[themeIndex];
+    const displayColumns = rows.length ? Object.keys(rows[0]).filter(k => title !== "Daily Maintenance History" || k !== "Visit Summary") : ["Information"];
+    const visitCounts = new Map<string, number>();
+    if (title === "Daily Maintenance History") rows.forEach((row:any) => { const key = String(row["Visit Summary"] || "Unlinked entry"); visitCounts.set(key, (visitCounts.get(key) || 0) + 1); });
     return (
     <details open={!!expandedSections[title]} onToggle={(event) => { const isOpen = (event.currentTarget as HTMLDetailsElement).open; setExpandedSections(previous => previous[title] === isOpen ? previous : { ...previous, [title]: isOpen }); }} style={{ ...panel, padding: 0, overflow: "hidden", borderColor: theme.border }}>
       <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", cursor: "pointer", listStyle: "none", background: theme.bg }}>
@@ -530,7 +567,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         <span style={{ color: theme.text, fontSize: 11, whiteSpace: "nowrap", fontWeight: 700 }}>{rows.length} records　⌄</span>
       </summary>
       <div style={{ padding: "0 12px 12px" }}>
-        {rows.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: 11, minWidth: 700 }}><thead><tr>{Object.keys(rows[0]).map(k => <th key={k} style={{ textAlign: "left", padding: "8px 10px", background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead><tbody>{rows.slice(0, 40).map((row, i) => <tr key={i}>{Object.keys(rows[0]).map(k => <td key={k} style={{ padding: "8px 10px", borderBottom: "1px solid #edf1f5", verticalAlign: "middle", whiteSpace: "nowrap" }}>{text(row[k])}</td>)}</tr>)}</tbody></table>{rows.length > 40 && <p style={{ color: "#64748b", fontSize: 11 }}>Showing first 40 rows. Excel/PDF export includes all loaded rows.</p>}</div> : <p style={{ color: "#64748b", margin: 0, fontSize: 12 }}>{empty}</p>}
+        {rows.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: 11, minWidth: 700 }}><thead><tr>{displayColumns.map(k => <th key={k} style={{ textAlign: "left", padding: "8px 10px", background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead><tbody>{rows.slice(0, 40).map((row:any, i:number) => { const summary = String(row["Visit Summary"] || "Unlinked entry"); const firstInGroup = title === "Daily Maintenance History" && (i === 0 || summary !== String(rows[i-1]["Visit Summary"] || "Unlinked entry")); return <>{firstInGroup && <tr key={"visit-"+i}><td colSpan={displayColumns.length} style={{ padding: "9px 10px", background: "#eff6ff", color: "#1e3a5f", fontWeight: 800, borderBottom: "1px solid #bfdbfe" }}>{summary} · {visitCounts.get(summary) || 1} work(s)</td></tr>}<tr key={"row-"+i}>{displayColumns.map(k => <td key={k} style={{ padding: "8px 10px", borderBottom: "1px solid #edf1f5", verticalAlign: "middle", whiteSpace: "nowrap" }}>{text(row[k])}</td>)}</tr></>; })}</tbody></table>{rows.length > 40 && <p style={{ color: "#64748b", fontSize: 11 }}>Showing first 40 rows. Excel/PDF export includes all loaded rows.</p>}</div> : <p style={{ color: "#64748b", margin: 0, fontSize: 12 }}>{empty}</p>}
       </div>
     </details>
     );
