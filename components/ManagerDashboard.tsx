@@ -522,6 +522,52 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     popup.focus();
   }
 
+
+  function downloadWord() {
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
+    const makeGroupedMaintenance = (rows: any[]) => {
+      const groups = new Map<string, any[]>();
+      rows.forEach((row:any, index:number) => {
+        const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1));
+        const items = groups.get(key) || [];
+        items.push(row);
+        groups.set(key, items);
+      });
+      return "<section class='report-section'><h2>Daily Maintenance History</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
+        const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
+        return "<div class='visit-group'><div class='visit-heading'><strong>" + esc(summary) + "</strong><strong>" + items.length + " work(s) · 1 visit</strong></div><table><thead><tr>" + columns.map(col => "<th>" + esc(col) + "</th>").join("") + "</tr></thead><tbody>" + items.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+      }).join("") + "</section>";
+    };
+    const makeTable = (title: string, rows: any[]) => {
+      if (title === "Daily Maintenance History" && rows.length) return makeGroupedMaintenance(rows);
+      const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
+      const weight = (column: string) => {
+        const key = column.toLowerCase();
+        if (/remark|problem|complaint|description|work performed|details|purpose/.test(key)) return 2.5;
+        if (/ptc id|site|status|date|time|priority|unit|qty|quantity/.test(key)) return 1;
+        return 1.35;
+      };
+      const totalWeight = columns.reduce((sum, col) => sum + weight(col), 0);
+      const colgroup = "<colgroup>" + columns.map(col => "<col style='width:" + (weight(col) / totalWeight * 100).toFixed(3) + "%'>").join("") + "</colgroup>";
+      return "<section class='report-section'><h2>" + esc(title) + "</h2><table>" + colgroup + "<thead><tr>" + columns.map(col => "<th>" + esc(col) + "</th>").join("") + "</tr></thead><tbody>" +
+        (rows.length ? rows.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") : "<tr><td colspan='" + columns.length + "'>No records in selected period</td></tr>") + "</tbody></table></section>";
+    };
+    const html = "<!doctype html><html><head><meta charset='utf-8'><title>PTC " + esc(reportTypeLabel) + " Report</title><style>" +
+      "@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}*{box-sizing:border-box}body{font:9pt Arial,sans-serif;color:#172033;margin:0}h1{font-size:18pt;color:#173b5e;margin:0 0 8pt}h2{font-size:11pt;color:#173b5e;margin:16pt 0 6pt;page-break-after:avoid}p{color:#475569;font-size:8pt;margin:4pt 0 8pt}.summary{padding:8pt;background:#f1f5f9;border:1px solid #cbd5e1;margin:8pt 0 14pt;line-height:1.5}.report-section{margin:0 0 12pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 10pt;font-size:7.2pt}th,td{border:.5pt solid #94a3b8;padding:3.2pt 3pt;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;line-height:1.25}th{background:#e8eef5;font-weight:700}.visit-group{margin:0 0 9pt;page-break-inside:avoid}.visit-heading{display:flex;justify-content:space-between;gap:8pt;padding:6pt 8pt;background:#eff6ff;border:.5pt solid #bfdbfe;font-size:7.5pt;color:#1e3a5f}.visit-group table{margin-bottom:0}tr{page-break-inside:avoid}" +
+      "</style></head><body><div class='Section1'><h1>PTC Garage - " + esc(reportTypeLabel) + "</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p>" +
+      "<div class='summary'>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + esc(totalCost) + "</div>" +
+      filteredExportSheets.map(([name, rows]) => makeTable(name, rows)).join("") + "</div></body></html>";
+    const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "PTC_" + reportType + "_Report_" + from + "_to_" + to + ".doc";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   const uniqueVehicleRows = visitRows.filter((row, index, all) => row["PTC ID"] && all.findIndex(other => other["PTC ID"] === row["PTC ID"]) === index);
   const breakdownVisitRows = visitRows.filter(row => String(row["Purpose"] || "").toLowerCase().includes("breakdown"));
   const inGarageRows = data.openVehicles.map(v => ({ "PTC ID": v.ptc_id || "—", "Vehicle / Equipment": v.vehicle_type || "—", "Site": siteName(sites,v.site_id), "Purpose": v.purpose_of_visit || "—", "Problem": v.complaint || "—", "IN Date/Time": v.in_at ? formatDateTime(v.in_at) : "—", "Status": v.status || "IN" }));
@@ -587,7 +633,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         {showExports && <label><span style={label}>Report Type</span><select style={field} value={reportType} onChange={e => setReportType(e.target.value as "all" | "breakdown" | "maintenance")}><option value="all">All Reports</option><option value="breakdown">Breakdown Only</option><option value="maintenance">Maintenance Only</option></select></label>}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button></>}
+          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button><button style={button} onClick={downloadWord} disabled={loading}><FileText size={15}/> Word</button></>}
         </div>
       </div>
       <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Dashboard data is filtered by the selected date range and site. Report generation and Excel/PDF exports are available to Admin only. Last refreshed: {updatedAt || "—"}</p>
