@@ -479,6 +479,33 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     XLSX.writeFile(wb, "PTC_" + reportType + "_Report_" + from + "_to_" + to + ".xlsx");
   }
 
+  function downloadWord() {
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
+    const makeWordTable = (title: string, rows: any[]) => {
+      if (title === "Daily Maintenance History" && rows.length) {
+        const groups = new Map<string, any[]>();
+        rows.forEach((row:any, index:number) => { const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1)); const items = groups.get(key) || []; items.push(row); groups.set(key, items); });
+        return "<h2>" + esc(title) + "</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
+          const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
+          return "<table class='visit'><tr><th colspan='" + columns.length + "' class='visithead'>" + esc(summary) + " — " + items.length + " work(s) · 1 visit</th></tr><tr>" + columns.map(col => "<th>" + esc(col) + "</th>").join("") + "</tr>" + items.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") + "</table>";
+        }).join("");
+      }
+      const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
+      return "<h2>" + esc(title) + "</h2><table><tr>" + columns.map(col => "<th>" + esc(col) + "</th>").join("") + "</tr>" +
+        (rows.length ? rows.map(row => "<tr>" + columns.map(col => "<td>" + esc(row[col]) + "</td>").join("") + "</tr>").join("") : "<tr><td colspan='" + columns.length + "'>No records in selected period</td></tr>") + "</table>";
+    };
+    const html = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>PTC Garage Report</title><style>body{font-family:Arial,sans-serif;color:#172033;font-size:10pt}h1{font-size:19pt;color:#173b5e}h2{font-size:13pt;color:#173b5e;margin-top:22pt}p{font-size:9pt;color:#475569}.summary{background:#f1f5f9;padding:9pt;margin:10pt 0}table{width:100%;border-collapse:collapse;margin:6pt 0 14pt;table-layout:auto}th,td{border:1px solid #94a3b8;padding:5pt;text-align:left;vertical-align:top;font-size:8pt}th{background:#e8eef5;font-weight:bold}.visithead{background:#eff6ff;color:#1d4ed8;font-size:9pt}.visit{margin-bottom:14pt}</style></head><body><h1>PTC Garage - " + esc(reportTypeLabel) + " Report</h1><p>Period: " + esc(formatDate(from)) + " to " + esc(formatDate(to)) + " | Site: " + esc(siteId === "all" ? "All Sites" : siteName(sites, siteId)) + "</p><div class='summary'>Total Vehicles: " + totalVehicles + " | Breakdowns: " + data.breakdowns.length + " | In Garage: " + inGarage + " | Released: " + released + " | Parts Requests: " + data.orders.length + " | Pending Requests: " + openOrders + " | Purchase Cost: " + esc(totalCost) + "</div>" + filteredExportSheets.map(([name, rows]) => makeWordTable(name, rows)).join("") + "</body></html>";
+    const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "PTC_" + reportType + "_Report_" + from + "_to_" + to + ".doc";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function downloadPdf() {
     const popup = window.open("", "_blank", "width=1200,height=850");
     if (!popup) { setError("Please allow pop-ups to export the PDF report."); return; }
@@ -577,7 +604,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         {showExports && <label><span style={label}>Report Type</span><select style={field} value={reportType} onChange={e => setReportType(e.target.value as "all" | "breakdown" | "maintenance")}><option value="all">All Reports</option><option value="breakdown">Breakdown Only</option><option value="maintenance">Maintenance Only</option></select></label>}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button></>}
+          <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadWord} disabled={loading}><FileText size={15}/> Word</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF / Print</button></>}
         </div>
       </div>
       <p style={{ color: "#64748b", fontSize: 11, margin: "12px 0 0" }}>Dashboard data is filtered by the selected date range and site. Report generation and Excel/PDF exports are available to Admin only. Last refreshed: {updatedAt || "—"}</p>
