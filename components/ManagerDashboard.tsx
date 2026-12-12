@@ -423,14 +423,30 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   }));
   const breakdownDetailRows = [...breakdownManagementDetailRows, ...breakdownVehicleVisitDetailRows];
   const visitById = new Map(data.vehicles.map((v:any) => [v.id, v]));
-  const reportedVisitIds = new Set<string>();
-  const historyRows = data.maintenance.map(m => {
-    const visit:any = m.vehicle_visit_id ? visitById.get(m.vehicle_visit_id) : null;
+  const maintenanceGroupsMap = new Map<string, any>();
+  data.maintenance.forEach((m:any, index:number) => {
     const visitId = String(m.vehicle_visit_id || "");
-    const firstEntryForVisit = !visitId || !reportedVisitIds.has(visitId);
-    if (visitId) reportedVisitIds.add(visitId);
-    return { "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "", "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id), "Vehicle IN": firstEntryForVisit && visit?.in_at ? formatDateTime(visit.in_at) : "", "Vehicle OUT": firstEntryForVisit && visit?.out_at ? formatDateTime(visit.out_at) : "", "Garage Duration": firstEntryForVisit && visit?.in_at && visit?.out_at ? durationBetween(visit.in_at, visit.out_at) : "", "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || "" };
+    const groupKey = visitId ? "visit:" + visitId : "entry:" + String(m.id || index);
+    const visit:any = visitId ? visitById.get(visitId) : null;
+    if (!maintenanceGroupsMap.has(groupKey)) maintenanceGroupsMap.set(groupKey, {
+      key: groupKey, visitId, visit, records: [], date: m.maintenance_date ? formatDate(m.maintenance_date) : "—",
+      ptcId: m.ptc_id || "—", vehicle: m.vehicle_type || m.vehicle_number || "—",
+      site: m.source_site || siteName(sites, m.site_id),
+      vehicleIn: visit?.in_at ? formatDateTime(visit.in_at) : "Timing not recorded",
+      vehicleOut: visit?.out_at ? formatDateTime(visit.out_at) : "Timing not recorded",
+      duration: visit?.in_at && visit?.out_at ? durationBetween(visit.in_at, visit.out_at) : "Not recorded"
+    });
+    maintenanceGroupsMap.get(groupKey).records.push(m);
   });
+  const maintenanceVisitGroups = Array.from(maintenanceGroupsMap.values());
+  const historyRows = maintenanceVisitGroups.flatMap(group => group.records.map((m:any) => ({
+    "Visit Summary": [group.ptcId, group.date, group.site, group.vehicleIn, group.vehicleOut, group.duration, group.records.length + " work(s)"].join(" | "),
+    "Date": m.maintenance_date ? formatDate(m.maintenance_date) : "", "Work Type": m.work_type || "Maintenance", "PTC ID": m.ptc_id || "",
+    "Vehicle / Equipment": m.vehicle_type || m.vehicle_number || "", "Site": m.source_site || siteName(sites, m.site_id),
+    "Vehicle IN": group.records.indexOf(m) === 0 ? group.vehicleIn : "", "Vehicle OUT": group.records.indexOf(m) === 0 ? group.vehicleOut : "",
+    "Garage Duration": group.records.indexOf(m) === 0 ? group.duration : "",
+    "Work / Spare Parts": m.work_description || m.work_spare_parts || "", "Quantity": m.quantity ?? "", "Unit": m.unit || "", "Mechanic": m.mechanic_name || ""
+  })));
   const scheduleRows = data.schedules.map(m => ({ "PTC ID": m.ptc_id || "", "Vehicle": m.vehicle_type || "", "Maintenance Work": m.maintenance_work || "", "Repeat By": m.repeat_by || "", "Interval": m.repeat_interval || "", "Due Date": m.expected_due_date ? formatDate(m.expected_due_date) : "", "Responsible Person": m.responsible_person || "", "Status": m.status || "", "Site": siteName(sites, m.site_id) }));
   const taskRows = data.tasks.map(t => ({ "Task": t.title || "", "Description": t.description || "", "Assigned To": t.assigned_to || "", "Due Date": t.due_date ? formatDate(t.due_date) : "", "Priority": t.priority || "", "Status": t.status || "", "Site": siteName(sites,t.site_id) }));
   const storeRows = data.stores.map(s => ({ "Item Code": s.item_code || "", "Item": s.item_name || "", "Category": s.category || "", "Quantity": s.quantity_on_hand ?? "", "Unit": s.unit || "", "Reorder Level": s.reorder_level ?? "", "Site": siteName(sites, s.site_id), "Last Updated": s.updated_at ? formatDateTime(s.updated_at) : "" }));
@@ -468,6 +484,14 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     if (!popup) { setError("Please allow pop-ups to export the PDF report."); return; }
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
     const makeTable = (title: string, rows: any[]) => {
+      if (title === "Daily Maintenance History" && rows.length) {
+        const groups = new Map<string, any[]>();
+        rows.forEach((row:any, index:number) => { const key = String(row["Visit Summary"] || "Unlinked entry " + (index + 1)); const items = groups.get(key) || []; items.push(row); groups.set(key, items); });
+        return "<section class='report-section'><h2>" + esc(title) + "</h2>" + Array.from(groups.entries()).map(([summary, items]) => {
+          const columns = ["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"];
+          return "<div style='margin:0 0 9px;break-inside:avoid'><div style='display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#eff6ff;border:0.5pt solid #bfdbfe;font-size:7.5pt'><strong>" + esc(summary) + "</strong><strong>" + items.length + " work(s) · 1 visit</strong></div><table><thead><tr>" + columns.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" + items.map(row => "<tr>" + columns.map(c => "<td>" + esc(row[c]) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+        }).join("") + "</section>";
+      }
       const columns = rows.length ? Object.keys(rows[0]) : ["Information"];
       const weight = (column: string) => {
         const key = column.toLowerCase();
@@ -620,7 +644,30 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     </section>
     {profile.role !== "project_manager" && <>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
-    {sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
+    {maintenanceVisitGroups.length ? <details style={{ ...panel, padding: 0, overflow: "hidden", borderColor: "#bfdbfe" }} open>
+      <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", cursor: "pointer", listStyle: "none", background: "#eff6ff" }}>
+        <span style={{ color: "#1d4ed8", fontSize: 13, fontWeight: 800 }}>Daily Maintenance History</span>
+        <span style={{ color: "#1d4ed8", fontSize: 11, whiteSpace: "nowrap", fontWeight: 700 }}>{maintenanceVisitGroups.length} visits · {data.maintenance.length} works　⌄</span>
+      </summary>
+      <div style={{ padding: 12, display: "grid", gap: 12 }}>
+        {maintenanceVisitGroups.map((group:any) => <article key={group.key} style={{ border: "1px solid #dbe3ec", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
+          <div style={{ padding: "11px 13px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <strong style={{ color: "#17324d", fontSize: 13 }}>{group.ptcId} · {group.vehicle}</strong>
+              <span style={{ color: "#1d4ed8", background: "#dbeafe", borderRadius: 999, padding: "4px 9px", fontSize: 10, fontWeight: 800 }}>{group.records.length} {group.records.length === 1 ? "WORK" : "WORKS"} · 1 VISIT</span>
+            </div>
+            <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>{group.date} · {group.site}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: 8, marginTop: 10 }}>
+              {[["Vehicle IN", group.vehicleIn], ["Vehicle OUT", group.vehicleOut], ["Garage Duration", group.duration]].map(([labelText, value]:any) => <div key={labelText} style={{ padding: "7px 9px", borderRadius: 8, background: "#f1f5f9" }}><div style={{ color: "#64748b", fontSize: 10 }}>{labelText}</div><strong style={{ color: "#172554", fontSize: 12 }}>{value}</strong></div>)}
+            </div>
+          </div>
+          <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 650, fontSize: 11 }}>
+            <thead><tr>{["Work Type", "Work / Spare Parts", "Quantity", "Unit", "Mechanic"].map(k => <th key={k} style={{ textAlign: "left", padding: "8px 10px", background: "#f1f5f9", borderBottom: "1px solid #dbe3ec", whiteSpace: "nowrap" }}>{k}</th>)}</tr></thead>
+            <tbody>{group.records.map((m:any, index:number) => <tr key={m.id || index}>{[m.work_type || "Maintenance", m.work_description || m.work_spare_parts || "—", m.quantity ?? "—", m.unit || "—", m.mechanic_name || "—"].map((value:any, cell:number) => <td key={cell} style={{ padding: "9px 10px", borderBottom: "1px solid #edf1f5", verticalAlign: "top", whiteSpace: cell === 1 ? "normal" : "nowrap" }}>{text(value)}</td>)}</tr>)}</tbody>
+          </table></div>
+        </article>)}
+      </div>
+    </details> : sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Repair Duration Bands", repairDurationRows, "No calculable repair durations found for this period.")}
     {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
