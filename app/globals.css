@@ -1092,3 +1092,36 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
   .vehicleCardsPage .vehicleFileHeader{display:flex;flex-direction:column}
   .vehicleCardsPage .vehicleFileActions{width:100%}
 }
+
+
+/* Vehicle Cards: independent mouse-wheel scrolling for directory and detail panels. */
+@media(min-width:1001px){
+  .vehicleCardsPage .vehicleCardsLayout{
+    height:calc(100vh - 285px);
+    min-height:440px;
+    max-height:calc(100vh - 210px);
+    align-items:stretch;
+    overflow:hidden;
+  }
+  .vehicleCardsPage .vehicleCardsDirectory{
+    height:100%;
+    min-height:0;
+    max-height:none;
+    overflow:hidden;
+    position:relative;
+  }
+  .vehicleCardsPage .vehicleCardsList{
+    flex:1 1 auto;
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-gutter:stable;
+  }
+  .vehicleCardsPage .vehicleCardsDetail{
+    height:100%;
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-gutter:stable;
+  }
+}
