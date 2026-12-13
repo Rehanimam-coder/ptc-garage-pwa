@@ -139,14 +139,36 @@ export default function VehicleCards({ profile, sites }: { profile: Profile; sit
     };
     const dailyItems = maintenance.filter(r => matchesPtc(r.ptc_id)).map(r => {
       const details = Array.isArray(r.work_details) ? r.work_details : [];
-      const detailText = details.map((d: any) => [d.work_done, d.name, d.quantity ? [d.quantity, d.unit].filter(Boolean).join(" ") : "", d.reference_number, d.remarks].filter(Boolean).join(" · ")).filter(Boolean).join(" | ");
+      // Work title and mechanic are already shown separately on the card; keep only supplementary detail here.
+      const detailText = details.map((d: any) => [
+        d.quantity ? [d.quantity, d.unit].filter(Boolean).join(" ") : "",
+        d.reference_number,
+        d.remarks
+      ].filter(Boolean).join(" · ")).filter(Boolean);
       const isBreakdown = r.work_type === "Breakdown";
+      const title = r.work_description || r.work_spare_parts || "Maintenance work";
+      const descriptionParts = [
+        r.work_spare_parts,
+        r.parts,
+        ...detailText,
+        r.remark,
+        isBreakdown ? "Breakdown date: " + (r.breakdown_date || r.maintenance_date || "—") : "",
+        isBreakdown ? "Work completed: " + (r.work_completed_date || "Pending") : ""
+      ];
+      const seenDescription = new Set<string>();
+      const description = descriptionParts.filter((value: any) => {
+        const text = String(value ?? "").trim();
+        const key = text.toLocaleLowerCase();
+        if (!text || key === String(title).trim().toLocaleLowerCase() || key === String(r.mechanic_name || "").trim().toLocaleLowerCase() || seenDescription.has(key)) return false;
+        seenDescription.add(key);
+        return true;
+      }).join(" · ");
       return {
         id: "daily-" + r.id,
         date: isBreakdown ? (r.breakdown_date || r.maintenance_date || r.created_at) : (r.maintenance_date || r.created_at),
         category: isBreakdown ? "Breakdown Repair" : "Daily Maintenance",
-        title: r.work_description || r.work_spare_parts || "Maintenance work",
-        description: [r.work_spare_parts, r.parts, detailText, r.remark, isBreakdown ? "Breakdown date: " + (r.breakdown_date || r.maintenance_date || "—") : "", isBreakdown ? "Work completed: " + (r.work_completed_date || "Pending") : ""].filter(Boolean).join(" · "),
+        title,
+        description,
         site: siteName(r.site_id, r.source_site),
         status: isBreakdown ? (r.work_completed_date ? "Completed" : "Open") : "Recorded",
         mechanic: r.mechanic_name || "",
