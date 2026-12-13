@@ -1033,3 +1033,62 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .vehicleCardsPage .vehicleCardsDirectory{position:static;top:auto;max-height:none;overflow:visible}
 .vehicleCardsPage .vehicleCardsList{overflow:visible;max-height:none}
 .vehicleCardsPage .vehicleCardsLayout{align-items:start}
+
+
+/* Vehicle Cards — management-focused layout refinement. */
+.vehicleCardsPage>.siteIntro{margin-bottom:20px}
+.vehicleCardsPage .vehicleCardsLayout{grid-template-columns:minmax(270px,305px) minmax(0,1fr);gap:20px;align-items:start}
+.vehicleCardsPage .vehicleCardsDirectory{position:static;top:auto;max-height:none;overflow:visible;background:#fff;border:1px solid #dfe8e3;border-radius:15px;box-shadow:0 5px 18px rgba(20,50,35,.045)}
+.vehicleCardsPage .vehicleCardsDirectoryHead{padding:17px 17px 12px}
+.vehicleCardsPage .vehicleCardsDirectoryHead b{font-size:14px;font-weight:800;color:#1d382b}
+.vehicleCardsPage .vehicleCardsDirectoryHead span{font-size:10px;letter-spacing:.02em}
+.vehicleCardsPage .vehicleCardsSearch{min-height:42px;margin:0 13px 10px;padding:0 11px}
+.vehicleCardsPage .vehicleCardsSearch input{font-size:12px}
+.vehicleCardsPage .vehicleCardsSiteFilter{min-height:39px;font-size:11px;margin-bottom:12px}
+.vehicleCardsPage .vehicleCardsList{display:grid;gap:6px;padding:0 10px 13px;overflow:visible;max-height:none}
+.vehicleCardsPage .vehicleFileCard{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center;padding:10px;border:1px solid #edf1ee;border-radius:10px;margin:0;min-height:66px}
+.vehicleCardsPage .vehicleFileCard:hover{transform:none;background:#f7faf8;border-color:#cbded1}
+.vehicleCardsPage .vehicleFileCard.active{background:#edf7f0;border-color:#9bc9aa;box-shadow:inset 3px 0 #198052}
+.vehicleCardsPage .vehicleFileIcon{width:36px;height:36px;flex-basis:36px;border-radius:10px}
+.vehicleCardsPage .vehicleFileText{gap:3px}
+.vehicleCardsPage .vehicleFileText b{font-size:12px;letter-spacing:.01em}
+.vehicleCardsPage .vehicleFileText .vehicleFileType{font-size:10px;color:#52665a;font-weight:700;line-height:1.3}
+.vehicleCardsPage .vehicleFileText .vehicleFileSite{font-size:9px;color:#87948c;line-height:1.3}
+.vehicleCardsPage .vehicleCardsDetail{padding:22px;border-radius:15px;box-shadow:0 5px 18px rgba(20,50,35,.045)}
+.vehicleCardsPage .vehicleFileHeader{align-items:flex-start;padding-bottom:19px}
+.vehicleCardsPage .vehicleFileIdentity{min-width:0;flex:1}
+.vehicleCardsPage .vehicleFileHeader h2{font-size:29px;letter-spacing:-.8px;margin:6px 0 1px}
+.vehicleCardsPage .vehicleAssetName{font-size:12px;font-weight:700;color:#587064;margin:0 0 10px}
+.vehicleCardsPage .vehicleAssetMeta{margin:0 0 8px;gap:8px}
+.vehicleCardsPage .vehicleAssetMeta span{background:#f8faf9;border-color:#e7ede9;padding:10px 12px}
+.vehicleCardsPage .vehicleAssetMeta small{font-size:9px;text-transform:uppercase;letter-spacing:.05em}
+.vehicleCardsPage .vehicleAssetMeta b{font-size:11px}
+.vehicleCardsPage .vehicleAssetSite{display:inline-flex;align-items:center;padding:5px 9px;border-radius:6px;background:#edf6f0;color:#276344!important;font-weight:700}
+.vehicleCardsPage .vehicleFileActions{padding-top:3px}
+.vehicleCardsPage .vehicleFileStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 18px}
+.vehicleCardsPage .vehicleFileStats article{padding:13px 14px 12px;min-height:98px}
+.vehicleCardsPage .vehicleFileStats small{min-height:0;font-size:9px;text-transform:uppercase;letter-spacing:.04em}
+.vehicleCardsPage .vehicleFileStats b{font-size:22px;margin-top:8px}
+.vehicleCardsPage .vehicleFileStats article>span{display:block;margin-top:4px;font-size:9px;color:#87948c;line-height:1.35}
+.vehicleCardsPage .vehicleHistoryFilters{margin:0 0 12px;padding:12px 13px}
+.vehicleCardsPage .vehicleHistoryTypeFilters{margin-bottom:14px}
+.vehicleCardsPage .vehicleTimeline{gap:9px}
+.vehicleCardsPage .vehicleTimelineItem{padding:14px 15px;border-radius:11px}
+.vehicleCardsPage .vehicleTimelineTop h3{font-size:13px;line-height:1.45;font-weight:800}
+.vehicleCardsPage .vehicleTimelineBody>p{font-size:11px;line-height:1.6;color:#5b6c62}
+.vehicleCardsPage .vehicleTimelineMeta span{font-size:9px}
+.vehicleCardsPage .vehicleTimelineItem:has(.vehicleTimelineIcon.breakdown){border-left:3px solid #df9a69}
+.vehicleCardsPage .vehicleTimelineItem:has(.vehicleTimelineIcon.maintenance){border-left:3px solid #75b58d}
+.vehicleCardsPage .vehicleCardsPage .siteFootnote{font-size:9px}
+@media(max-width:1000px){
+  .vehicleCardsPage .vehicleCardsLayout{grid-template-columns:1fr}
+  .vehicleCardsPage .vehicleCardsDirectory{max-height:none;overflow:visible}
+  .vehicleCardsPage .vehicleCardsList{max-height:none;overflow:visible;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+  .vehicleCardsPage .vehicleCardsList{grid-template-columns:1fr}
+  .vehicleCardsPage .vehicleCardsDetail{padding:14px}
+  .vehicleCardsPage .vehicleFileStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vehicleCardsPage .vehicleFileHeader{display:flex;flex-direction:column}
+  .vehicleCardsPage .vehicleFileActions{width:100%}
+}
