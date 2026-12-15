@@ -206,7 +206,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
             site_id: siteId, ptc_id: ptcId.trim(), vehicle_type: vehicleType.trim(),
             complaint: overallWork.trim() || lines.map(x => x.work.trim()).join("; "),
             work_description: overallWork.trim() || null,
-            purpose_of_visit: workType === "Breakdown" ? "Vehicle Breakdown" : "Maintenance",
+            purpose_of_visit: "Maintenance",
             status: "OUT", in_at: inIso, out_at: outIso,
             received_by: user?.id || profile.user_id, released_by: user?.id || profile.user_id,
             in_remark: remark.trim() || null,
