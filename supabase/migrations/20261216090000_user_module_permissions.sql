@@ -450,3 +450,17 @@ create policy general_store_items_admin_all on public.general_store_items
   for all to authenticated
   using (public.current_app_role() = 'admin')
   with check (public.current_app_role() = 'admin');
+
+
+-- Admin retains full operational control over parts orders and receipts.
+drop policy if exists parts_orders_admin_all on public.parts_orders;
+create policy parts_orders_admin_all on public.parts_orders
+  for all to authenticated
+  using (public.current_app_role() = 'admin')
+  with check (public.current_app_role() = 'admin');
+
+drop policy if exists parts_receipts_admin_all on public.parts_receipts;
+create policy parts_receipts_admin_all on public.parts_receipts
+  for all to authenticated
+  using (public.current_app_role() = 'admin')
+  with check (public.current_app_role() = 'admin');
