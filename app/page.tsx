@@ -46,7 +46,7 @@ type Vehicle = { id: string; site_id: string; ptc_id: string | null; vehicle_typ
 export default function Home() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);\n  const [modulePermissions, setModulePermissions] = useState<Record<string, {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}>>({});
   const [counts, setCounts] = useState<Counts>({ inGarage: 0, openOrders: 0, receivedToday: 0, users: 0 });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -379,7 +379,7 @@ export default function Home() {
     setLoading(false);
   }
 
-  async function logout() { if (supabase) await supabase.auth.signOut(); setProfile(null); setPassword(""); setSection("overview"); }
+  async function logout() { if (supabase) await supabase.auth.signOut(); setModulePermissions({}); setProfile(null); setPassword(""); setSection("overview"); }
 
   function resetSiteForm() { setEditingSite(null); setSiteName(""); setSiteCode(""); setSiteAddress(""); setSiteMessage(""); }
   function startEdit(site: Site) { setEditingSite(site); setSiteName(site.name); setSiteCode(site.code); setSiteAddress(site.address || ""); setSiteMessage(""); window.scrollTo({top:0,behavior:"smooth"}); }
@@ -623,7 +623,7 @@ export default function Home() {
       ] : []),
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
     ];
-  const pageTitle = tr(navGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
+  const visibleNavGroups = navGroups.map(group => ({...group, items: group.items.filter(item => modulePermissions[item.id]?.can_view !== false)})).filter(group => group.items.length > 0);\n  const pageTitle = tr(visibleNavGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
   const filteredEmployees = employees.filter(employee => {
     const q = employeeSearch.trim().toLowerCase();
     const matchesSearch = !q || [employee.employee_code, employee.full_name, employee.department, employee.designation, employee.reporting_manager].some(value => (value || "").toLowerCase().includes(q));
@@ -643,7 +643,7 @@ export default function Home() {
     <aside className="sidebar"><div className="brand sideBrand"><img className="ptcLogo" src="/ptc-logo.svg" alt="PTC Since 1969"/></div>
       <div className="sideLabel">{tr("WORKSPACE")}</div>
       <nav className="sideNav">
-        {navGroups.map(group=><div className="navGroup" key={group.label}>
+        {visibleNavGroups.map(group=><div className="navGroup" key={group.label}>
           <div className="navGroupTitle"><span>{tr(group.label)}</span></div>
           <div className="navGroupItems">
             {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>setSection(item.id)}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
