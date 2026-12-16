@@ -146,8 +146,29 @@ export default function Home() {
 
   const configured = Boolean(supabase);
   const greeting = useMemo(() => profile?.full_name?.split(" ")[0] || profile?.username || "Team", [profile]);
+  const roleDefaultAction = (role: Profile["role"] | undefined, moduleKey: string, action: "can_view" | "can_add" | "can_edit" | "can_delete") => {
+    const defaults: Record<string, Record<string, string[]>> = {
+      supervisor: {
+        can_view: ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"],
+        can_add: ["vehicle-in","parts-order","parts-receive","general-stores"],
+        can_edit: ["vehicle-out","vehicle-in-history","orders","general-stores"],
+        can_delete: ["general-stores"]
+      },
+      manager: {
+        can_view: ["manager-dashboard","notifications","my-profile","help-guide"],
+        can_edit: ["notifications","my-profile"]
+      },
+      project_manager: {
+        can_view: ["breakdowns","ptc-assets","private-chat","tasks-projects","notifications"],
+        can_add: ["ptc-assets","private-chat","tasks-projects"],
+        can_edit: ["ptc-assets","tasks-projects","notifications"],
+        can_delete: ["private-chat","tasks-projects"]
+      }
+    };
+    return Boolean(role && defaults[role]?.[action]?.includes(moduleKey));
+  };
   const canModuleAction = (moduleKey: string, action: "can_view" | "can_add" | "can_edit" | "can_delete") =>
-    profile?.role === "admin" || modulePermissions[moduleKey]?.[action] !== false;
+    profile?.role === "admin" || (modulePermissions[moduleKey] ? modulePermissions[moduleKey][action] : roleDefaultAction(profile?.role, moduleKey, action));
 
   async function loadProfile() {
     if (!supabase) { setChecking(false); return; }
