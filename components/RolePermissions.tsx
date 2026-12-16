@@ -12,7 +12,7 @@ const groups: ModuleGroup[] = [
   { label: "Vehicle Management", modules: [
     { key: "vehicle-in", label: "Vehicle IN" }, { key: "vehicle-out", label: "Vehicle OUT" },
     { key: "vehicle-in-history", label: "IN History" }, { key: "vehicle-out-history", label: "OUT History" },
-    { key: "ptc-assets", label: "PTC Assets" }, { key: "manager-dashboard", label: "Manager Dashboard" }, { key: "home", label: "Home" }, { key: "my-actions", label: "My actions" }, { key: "my-profile", label: "My profile" }, { key: "help-guide", label: "Help and user guide" }
+    { key: "ptc-assets", label: "PTC Assets" }, { key: "home", label: "Home" }, { key: "my-actions", label: "My actions" }, { key: "my-profile", label: "My profile" }, { key: "help-guide", label: "Help and user guide" }
   ]},
   { label: "Workshop & Maintenance", modules: [
     { key: "breakdowns", label: "Breakdown Management" }, { key: "general-maintenance", label: "Daily Maintenance" },
