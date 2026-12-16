@@ -134,7 +134,7 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
 
   return <section className="sitePage rolePermissionsPage">
     <div className="siteIntro rolePermissionsHero">
-      <div><span className="eyebrow dark">ACCESS CONTROL CENTRE</span><h1>Roles & Permissions</h1><p>Manage each team member's workspace access and individual actions from one place.</p></div>
+      <div><span className="eyebrow dark">ACCESS CONTROL CENTRE</span><h1>Roles & Permissions</h1><p>Manage each team member&apos;s workspace access and individual actions from one place.</p></div>
       <button type="button" className="refreshBtn" onClick={() => { void loadUsers(); if (selectedUser) void loadPermissions(selectedUser); }}><RefreshCw size={16}/> Refresh</button>
       <div className="roleHeroGlow" aria-hidden="true"/>
     </div>
