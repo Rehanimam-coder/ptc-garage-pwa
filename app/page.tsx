@@ -573,7 +573,8 @@ export default function Home() {
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
   const projectManagerSections = new Set(["breakdowns","ptc-assets","private-chat","tasks-projects","notifications"]);
   const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
-  const sectionAllowed = !profile || profile.role === "admin" || modulePermissions[section]?.can_view === true || (profile.role === "project_manager" ? projectManagerSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
+  const roleDefaultSectionAccess = profile?.role === "project_manager" ? projectManagerSections.has(section) : profile?.role === "manager" ? managerSections.has(section) : supervisorSections.has(section);
+  const sectionAllowed = !profile || profile.role === "admin" || (modulePermissions[section] ? modulePermissions[section].can_view : roleDefaultSectionAccess);
   useEffect(() => {
     if (profile && !sectionAllowed) setSection(profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : profile.role === "project_manager" ? "breakdowns" : "overview");
   }, [profile, section, sectionAllowed]);
@@ -731,7 +732,7 @@ export default function Home() {
 
         {section==="breakdowns"&&profile.role==="project_manager"&&<ManagerDashboard profile={profile}/>} 
          {(section==="breakdowns"||section==="maintenance")&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
-        {section==="general-maintenance"&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions["general-maintenance"]}/>}
+        {section==="general-maintenance"&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions["general-maintenance"]} vehicleAccess={{can_view:canModuleAction("vehicle-in-history","can_view")||canModuleAction("vehicle-out-history","can_view"),can_add:canModuleAction("vehicle-in","can_add")}}/>}
         {section==="maintenance-history"&&<MaintenanceHistory profile={profile} sites={sites} permissions={modulePermissions["maintenance-history"]}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
