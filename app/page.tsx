@@ -573,7 +573,7 @@ export default function Home() {
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
   const projectManagerSections = new Set(["breakdowns","ptc-assets","private-chat","tasks-projects","notifications"]);
   const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
-  const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "project_manager" ? projectManagerSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
+  const sectionAllowed = !profile || profile.role === "admin" || modulePermissions[section]?.can_view === true || (profile.role === "project_manager" ? projectManagerSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
   useEffect(() => {
     if (profile && !sectionAllowed) setSection(profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : profile.role === "project_manager" ? "breakdowns" : "overview");
   }, [profile, section, sectionAllowed]);
@@ -631,7 +631,18 @@ export default function Home() {
       ] : []),
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
     ];
-  const visibleNavGroups = navGroups.map(group => ({...group, items: group.items.filter(item => canModuleAction(item.id, "can_view"))})).filter(group => group.items.length > 0);
+  const knownNavIds = new Set(navGroups.flatMap(group => group.items.map(item => item.id)));
+  const grantableNavGroups = [
+    {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC Assets",icon:Truck}]},
+    {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:ClipboardList},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock}]},
+    {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"parts-receive",label:"Parts Received",icon:Boxes},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
+    {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks & Projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private Chat",icon:MessageCircle},{id:"notifications",label:"Notifications",icon:Bell}]},
+    {label:"INSIGHTS & FINANCE",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2},{id:"centralized-reports",label:"Centralized Reports",icon:BarChart3},{id:"petty-cash",label:"Petty Cash Tracker",icon:Wallet},{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard}]},
+    {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee Directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit},{id:"vehicle-cards",label:"Vehicle Cards",icon:CarFront}]},
+    {label:"SUPPORT",items:[{id:"my-profile",label:"My profile",icon:UserRound},{id:"help-guide",label:"Help and user guide",icon:HelpCircle},{id:"home",label:"Home",icon:HomeIcon},{id:"my-actions",label:"My actions",icon:ClipboardCheck}]}
+  ];
+  const extraGrantedGroups = grantableNavGroups.map(group => ({...group,items:group.items.filter(item => !knownNavIds.has(item.id) && modulePermissions[item.id]?.can_view === true)})).filter(group => group.items.length > 0);
+  const visibleNavGroups = [...navGroups,...extraGrantedGroups].map(group => ({...group, items: group.items.filter(item => canModuleAction(item.id, "can_view"))})).filter(group => group.items.length > 0);
   const pageTitle = tr(visibleNavGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
   const filteredEmployees = employees.filter(employee => {
     const q = employeeSearch.trim().toLowerCase();
@@ -719,14 +730,14 @@ export default function Home() {
         </section>}
 
         {section==="breakdowns"&&profile.role==="project_manager"&&<ManagerDashboard profile={profile}/>} 
-         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "manager"&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
-        {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions["general-maintenance"]}/>}
-        {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites} permissions={modulePermissions["maintenance-history"]}/>}
+         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
+        {section==="general-maintenance"&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions["general-maintenance"]}/>}
+        {section==="maintenance-history"&&<MaintenanceHistory profile={profile} sites={sites} permissions={modulePermissions["maintenance-history"]}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
         {section==="vehicle-cards"&&profile.role==="admin"&&<VehicleCards profile={profile} sites={sites}/>}
         {section==="petty-cash"&&profile.role==="admin"&&<PettyCashTracker profile={profile}/> }
-        {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role !== "manager" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} permissions={modulePermissions[section]} />}
+        {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} permissions={modulePermissions[section]} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Employee Directory</h1><p>Manage every garage and support employee, whether they have an app login or not.</p></div><div className="siteActions"><button className="refreshBtn" onClick={()=>{setEmployeeMessage("");void loadEmployeeDirectory();void loadTeamUsers();}}><RefreshCw size={16}/> Refresh</button><button className="primaryBtn siteSave" onClick={startNewEmployee}><Plus size={16}/> Add Employee</button></div></div>
