@@ -408,7 +408,7 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate }:
     // Show only notifications created during the current UAE (Dubai) calendar day.
     const dubaiDate = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const dayStart = new Date(`${dubaiDate}T00:00:00+04:00`).toISOString();
-    const {data,error}=await supabase.from("notifications").select("*").gte("created_at",dayStart).order("created_at",{ascending:false}).limit(200);
+    const {data,error}=await supabase.from("notifications").select("*").eq("user_id",profile.user_id).gte("created_at",dayStart).order("created_at",{ascending:false}).limit(200);
     if(error)setMessage("Could not load notifications: "+error.message);else setRows(data||[]);
   }
   function startAdd(){if(!config)return;setBreakdownNewStatus("");setEditing(null);setAssetImageFile(null);if(isAdmin&&config.table==="ptc_assets")setSiteId("");setForm({...empty(config.fields),...(section==="breakdowns"?{status:"Check in Progress"}:{})});setBreakdownMode("easy");setBreakdownSummary("");setBreakdownFaultType("Mechanical");setFormOpen(true);setMessage("");}
