@@ -28,7 +28,7 @@ const groups: ModuleGroup[] = [
   ]},
   { label: "Reports & Finance", modules: [
     { key: "reports", label: "Report Creation" }, { key: "centralized-reports", label: "Centralized Reports" }, { key: "petty-cash", label: "Petty Cash Tracker" },
-    { key: "manager-dashboard", label: "Manager Dashboard" }, { key: "notifications", label: "Notifications" }
+    { key: "manager-dashboard", label: "Manager Dashboard" }
   ]},
   { label: "Administration", modules: [
     { key: "employee-directory", label: "Employee Directory" }, { key: "users", label: "Users" }, { key: "roles-permissions", label: "Roles and Permissions" },
@@ -45,14 +45,15 @@ const blank = (module_key: string, role = ""): Permission => {
   const supervisor = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
   const manager = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
   const projectManager = new Set(["ptc-assets","private-chat","tasks-projects","notifications"]);
-  const viewOnly = role === "manager" || (role === "project_manager" && module_key === "breakdowns");
   const canView = role === "supervisor" ? supervisor.has(module_key) : role === "manager" ? manager.has(module_key) : role === "project_manager" ? projectManager.has(module_key) || module_key === "breakdowns" : false;
   const canAdd = role === "supervisor"
     ? ["vehicle-in","parts-order","parts-receive","general-stores"].includes(module_key)
     : role === "project_manager" && ["ptc-assets","private-chat","tasks-projects"].includes(module_key);
   const canEdit = role === "supervisor"
     ? ["vehicle-out","vehicle-in-history","orders","general-stores"].includes(module_key)
-    : role === "project_manager" && ["ptc-assets","tasks-projects"].includes(module_key);
+    : role === "project_manager"
+      ? ["ptc-assets","tasks-projects","notifications"].includes(module_key)
+      : role === "manager" && ["notifications","my-profile"].includes(module_key);
   const canDelete = role === "supervisor"
     ? module_key === "general-stores"
     : role === "project_manager" && ["private-chat","tasks-projects"].includes(module_key);
