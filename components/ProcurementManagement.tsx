@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { LayoutDashboard, ClipboardPaste, ClipboardList, ShieldCheck, Truck, PackageCheck, ReceiptText, History, FileSpreadsheet, Plus, Search, ArrowRight, LockKeyhole } from "lucide-react";
 
-type Profile = { role: "admin" | "supervisor" | "manager"; full_name: string };
+type Profile = { role: string; full_name: string };
 type Tab = "dashboard" | "whatsapp-import" | "requests" | "approvals" | "suppliers" | "purchases" | "pending" | "invoices" | "history" | "reports";
 
 const tabs: {id:Tab;label:string;icon:any;description:string}[] = [
