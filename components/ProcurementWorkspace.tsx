@@ -24,10 +24,10 @@ function parseRequestPaper(text:string){
  const parts:PaperPart[]=[];
  for(const line of lines){
   if(!/^\d{1,2}\s+/.test(line)) continue;
-  let body=line.replace(/^\d{1,2}\s+/,"").trim();
+  const body=line.replace(/^\d{1,2}\s+/,"").trim();
   const qtyMatch=body.match(/\s+(\d+(?:[.,]\d+)?)\s*([a-z]+)?\s*$/i);
   if(!qtyMatch) continue;
-  let before=body.slice(0,qtyMatch.index).trim();
+  const before=body.slice(0,qtyMatch.index).trim();
   const pn=before.match(/^([A-Z0-9-]{7,})\s+(.+)$/i);
   const partNumber=pn?pn[1]:"";
   const rawName=(pn?pn[2]:before).trim();
