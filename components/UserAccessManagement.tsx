@@ -58,13 +58,14 @@ export default function UserAccessManagement({ adminRole }: { adminRole: string 
   async function save(){
     if(!supabase||!activeUser||activeUser.role==="admin")return;
     setSaving(true);setMessage("");
-    const {error:roleError}=await supabase.from("profiles").update({role_label:roleLabel.trim()||null}).eq("user_id",selected);
-    if(roleError){setMessage("Role label save failed: "+roleError.message);setSaving(false);return;}
-    const rows=Object.values(grants).filter(g=>g.can_view||g.can_add||g.can_edit||g.can_delete).map(g=>({...g,user_id:selected,allowed_site_ids:g.allowed_site_ids,updated_by:null}));
-    const {error:deleteError}=await supabase.from("user_module_permissions").delete().eq("user_id",selected);
-    if(deleteError){setMessage("Could not replace permission list: "+deleteError.message);setSaving(false);return;}
-    if(rows.length){const {error}=await supabase.from("user_module_permissions").insert(rows);if(error){setMessage("Role label saved, but permissions failed: "+error.message);setSaving(false);return;}}
-    setMessage("Saved. These settings are stored; module-level enforcement must be enabled in the app/database release before custom access is relied on.");
+    const permissions=Object.values(grants).filter(g=>g.can_view||g.can_add||g.can_edit||g.can_delete);
+    const {error}=await supabase.rpc("admin_save_user_access",{
+      p_user_id:selected,
+      p_role_label:roleLabel.trim()||null,
+      p_permissions:permissions
+    });
+    if(error){setMessage("Could not save access: "+error.message);setSaving(false);return;}
+    setMessage("Saved successfully. The custom role and module grants are stored; full module and database enforcement is still pending release.");
     await load(); await loadUser(selected); setSaving(false);
   }
   if(adminRole!=="admin")return null;
