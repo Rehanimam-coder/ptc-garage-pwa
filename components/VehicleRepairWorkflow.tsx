@@ -70,8 +70,8 @@ export default function VehicleRepairWorkflow({ section, profile, sites, permiss
   const [historySortDirection,setHistorySortDirection] = useState<"asc"|"desc">("desc");
 
   const isAdmin = profile.role === "admin";
-  const canAdd = isAdmin || permissions?.can_add !== false;
-  const canEdit = isAdmin || permissions?.can_edit !== false;
+  const canAdd = isAdmin || (profile.role === "supervisor" && permissions?.can_add !== false);
+  const canEdit = isAdmin || (profile.role === "supervisor" && permissions?.can_edit !== false);
   const canDelete = isAdmin || permissions?.can_delete !== false;
   const selectedVehicle = vehicles.find(v => v.id === selectedId) || null;
   const siteName = (id: string) => sites.find(s => s.id === id)?.name || "—";
