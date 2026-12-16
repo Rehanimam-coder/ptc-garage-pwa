@@ -34,7 +34,7 @@ function formatPartsWaitDuration(startAt: string | null | undefined, receipts: a
   return completed ? duration : `Waiting · ${duration}`;
 }
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null; is_active: boolean; avatar_url?: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: string; site_id: string | null; is_active: boolean; avatar_url?: string | null };
 type Counts = { inGarage: number; openOrders: number; receivedToday: number; users: number };
 type Site = { id: string; name: string; code: string; address: string | null; is_active: boolean; created_at?: string };
 type WorkDetail = { name: string; designation: string; work_done: string };
