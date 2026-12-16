@@ -128,6 +128,7 @@ function BreakdownDonut({ title, completed, pending, total, subtitle }: Breakdow
 }
 
 export default function ManagerDashboard({ profile, showExports = false }: { profile: Profile; showExports?: boolean }) {
+  const [nowMs] = useState(() => Date.now());
   const [from, setFrom] = useState("2020-01-01");
   const [to, setTo] = useState(localToday);
   const [toDateManuallyEdited, setToDateManuallyEdited] = useState(false);
@@ -272,7 +273,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const overdueSchedules = data.schedules.filter(m => m.expected_due_date && String(m.expected_due_date).slice(0,10) < todayKey && !["completed","done","closed"].includes(String(m.status||"").toLowerCase()));
   const pendingAgeRows = data.orders.filter(o => !["received","completed","cancelled","closed"].includes(String(o.status||"").toLowerCase())).map(o => {
     const base = o.request_date || o.created_at;
-    const age = base ? Math.max(0, Math.floor((Date.now()-new Date(base).getTime())/86400000)) : null;
+    const age = base ? Math.max(0, Math.floor((nowMs-new Date(base).getTime())/86400000)) : null;
     return { "Request Number": o.request_number || "—", "PTC ID": o.vehicle_ptc_id || "—", "Site": siteName(sites,o.site_id), "Part": o.part_name || "—", "Status": o.status || "—", "Pending Days": age ?? "—" };
   });
   const sitesSummary = useMemo(() => sites.map(site => {
