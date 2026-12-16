@@ -294,7 +294,11 @@ export default function ModuleWorkspace({ section, profile, sites, onNavigate, p
 
   const isAdmin = profile.role === "admin";
   const isProjectManager = profile.role === "project_manager";
-  const canEditAssets = (isAdmin || isProjectManager) && (isAdmin || permissions?.can_edit !== false);\n  const canAddModule = isAdmin || permissions?.can_add !== false;\n  const canEditModule = isAdmin || permissions?.can_edit !== false;\n  const canDeleteModule = isAdmin || permissions?.can_delete !== false;\n  if (!isAdmin && permissions?.can_view === false) return <Denied/>;
+  const canEditAssets = (isAdmin || isProjectManager) && (isAdmin || permissions?.can_edit !== false);
+  const canAddModule = isAdmin || permissions?.can_add !== false;
+  const canEditModule = isAdmin || permissions?.can_edit !== false;
+  const canDeleteModule = isAdmin || permissions?.can_delete !== false;
+  if (!isAdmin && permissions?.can_view === false) return <Denied/>;
   const adminSections = ["roles-permissions","settings","audit-history","master-data","historical-imports","system-health","ask-ptc-data"];
   if(adminSections.includes(section) && !isAdmin) return <Denied/>;
   const siteName = (id:string|null) => sites.find(s=>s.id===id)?.name || "—";
