@@ -40,6 +40,7 @@ const groups: ModuleGroup[] = [
 ];
 
 const actions = ["can_view", "can_add", "can_edit", "can_delete"] as const;
+const adminOnlyModules = new Set(["reports","petty-cash","employee-directory","users","roles-permissions","master-data","sites","audit-history","settings","historical-imports","system-health","ask-ptc-data","vehicle-cards"]);
 const actionLabels = ["View", "Add", "Edit", "Delete"];
 const blank = (module_key: string, role = ""): Permission => {
   const supervisor = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
@@ -146,14 +147,14 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
       {selected && <div className="siteFootnote" style={{marginTop:14}}><LockKeyhole size={15}/> {selected.role.replaceAll("_"," ")} · {selected.is_active ? "Active account" : "Inactive account"}</div>}
     </div>
     {selectedUser && <div className="siteFormCard" style={{marginTop:18}}>
-      <div className="siteListHeader"><div><h3>Module access matrix</h3><p>Tick each action independently. Initial values reflect the existing role defaults; you can change each action individually.</p></div><span className="siteCount">{modules.length} modules</span></div>
+      <div className="siteListHeader"><div><h3>Module access matrix</h3><p>Tick each action independently. Initial values reflect existing role defaults. Admin-only areas remain restricted by the account role.</p></div><span className="siteCount">{modules.length} modules</span></div>
       {groups.map(group => <div key={group.label} style={{marginTop:20}}>
         <h3 style={{fontSize:15,marginBottom:10}}>{group.label}</h3>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:620}}>
           <thead><tr><th style={{textAlign:"left",padding:10}}>Module</th>{actionLabels.map(label => <th key={label} style={{padding:10}}>{label}</th>)}</tr></thead>
           <tbody>{group.modules.map(module => <tr key={module.key} style={{borderTop:"1px solid var(--border, #e5e7eb)"}}>
             <td style={{padding:10,fontWeight:600}}>{module.label}</td>
-            {actions.map((action,index) => <td key={action} style={{textAlign:"center",padding:10}}><input aria-label={module.label + " " + actionLabels[index]} type="checkbox" checked={Boolean(draft[module.key]?.[action])} disabled={loading || saving} onChange={event => change(module.key,action,event.target.checked)}/></td>)}
+            {actions.map((action,index) => <td key={action} style={{textAlign:"center",padding:10}}><input aria-label={module.label + " " + actionLabels[index]} type="checkbox" checked={Boolean(draft[module.key]?.[action])} disabled={loading || saving || adminOnlyModules.has(module.key)} onChange={event => change(module.key,action,event.target.checked)}/></td>)}
           </tr>)}</tbody>
         </table></div>
       </div>)}
