@@ -41,7 +41,7 @@ const formatElapsedDuration = (startAt: string, endAt: string | null) => {
   ].filter(Boolean).join(" ");
 };
 
-export default function VehicleRepairWorkflow({ section, profile, sites }: { section: string; profile: Profile; sites: Site[] }) {
+export default function VehicleRepairWorkflow({ section, profile, sites, permissions }: { section: string; profile: Profile; sites: Site[]; permissions?: {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean} }) {
   const [vehicles, setVehicles] = useState<Visit[]>([]);
   const [history, setHistory] = useState<StatusLog[]>([]);
   const [loading, setLoading] = useState(false);
@@ -70,6 +70,9 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   const [historySortDirection,setHistorySortDirection] = useState<"asc"|"desc">("desc");
 
   const isAdmin = profile.role === "admin";
+  const canAdd = isAdmin || permissions?.can_add !== false;
+  const canEdit = isAdmin || permissions?.can_edit !== false;
+  const canDelete = isAdmin || permissions?.can_delete !== false;
   const selectedVehicle = vehicles.find(v => v.id === selectedId) || null;
   const siteName = (id: string) => sites.find(s => s.id === id)?.name || "—";
   const visibleVehicles = useMemo(() => {
@@ -140,7 +143,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   }
 
   async function updateVehicleStatus(vehicle: Visit, status: string) {
-    if (!(isAdmin || profile.role === "supervisor") || !supabase || vehicle.status !== "IN") return;
+    if (!(isAdmin || profile.role === "supervisor") || !canEdit || !supabase || vehicle.status !== "IN") return;
     if (previewMode) { setMessage("Preview is read-only. Open the live PTC Garage address to update vehicle status."); return; }
     setSaving(true); setMessage("");
     const isBreakdown = String(vehicle.purpose_of_visit || "").toLowerCase().includes("breakdown");
@@ -176,7 +179,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
   }
 
   async function deleteVisit(vehicle: Visit) {
-    if (!isAdmin || previewMode || !supabase) return;
+    if (!isAdmin || !canDelete || previewMode || !supabase) return;
     const identity = [vehicle.ptc_id || "No PTC ID", vehicle.vehicle_type, siteName(vehicle.site_id)].join(" · ");
     const confirmed = window.confirm(
       "PERMANENTLY DELETE this vehicle visit?\n\n" + identity +
@@ -285,7 +288,7 @@ export default function VehicleRepairWorkflow({ section, profile, sites }: { sec
       <div className="siteFields">
         <label className="siteAddress">Select vehicle ready for Vehicle OUT<select value={selectedId} onChange={e => { const v = vehicles.find(x => x.id === e.target.value); if (v) selectForRelease(v); else setSelectedId(""); }}><option value="">Select vehicle</option>{releasableVehicles.map(v => <option key={v.id} value={v.id}>{v.ptc_id || "No PTC ID"} · {v.vehicle_type} · {siteName(v.site_id)}</option>)}</select></label>
       </div>
-      {selectedVehicle && <form className="siteForm" onSubmit={releaseVehicle}>
+      {selectedVehicle && canEdit && <form className="siteForm" onSubmit={releaseVehicle}>
         <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle / visit details</b><span className="statusActive">{statusFor(selectedVehicle)}</span></div>
           <div className="selectedVehicleGrid">
             <div><small>PTC ID</small><strong>{selectedVehicle.ptc_id || "—"}</strong></div><div><small>Vehicle Type</small><strong>{selectedVehicle.vehicle_type}</strong></div><div><small>Site</small><strong>{siteName(selectedVehicle.site_id)}</strong></div>
