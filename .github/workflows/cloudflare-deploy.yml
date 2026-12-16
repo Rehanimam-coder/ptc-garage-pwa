@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/theme-color-preview
   workflow_dispatch:
 
 permissions:
