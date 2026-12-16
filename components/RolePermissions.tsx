@@ -40,7 +40,7 @@ const groups: ModuleGroup[] = [
 ];
 
 const actions = ["can_view", "can_add", "can_edit", "can_delete"] as const;
-const adminOnlyModules = new Set(["reports","petty-cash","employee-directory","users","roles-permissions","master-data","sites","audit-history","settings","historical-imports","system-health","ask-ptc-data","vehicle-cards"]);
+const adminOnlyModules = new Set(["reports","petty-cash","new-requests","parts-purchasing","employee-directory","users","roles-permissions","master-data","sites","audit-history","settings","historical-imports","system-health","ask-ptc-data","vehicle-cards"]);
 const actionLabels = ["View", "Add", "Edit", "Delete"];
 const blank = (module_key: string, role = ""): Permission => {
   const supervisor = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
