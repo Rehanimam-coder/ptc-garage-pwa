@@ -417,3 +417,12 @@ create policy ump_ptc_asset_objects_delete on storage.objects as restrictive
     bucket_id <> 'ptc-asset-images'
     or public.user_has_module_permission('ptc-assets','delete')
   );
+
+
+-- Admin is expected to manage General Stores across all sites. The existing
+-- policies only granted write access to assigned-site Supervisors.
+drop policy if exists general_store_items_admin_all on public.general_store_items;
+create policy general_store_items_admin_all on public.general_store_items
+  for all to authenticated
+  using (public.current_app_role() = 'admin')
+  with check (public.current_app_role() = 'admin');
