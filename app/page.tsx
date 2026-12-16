@@ -157,6 +157,10 @@ export default function Home() {
       setMessage(error?.message || "This account is inactive. Please contact Admin.");
     } else {
       setProfile(data as Profile);
+      if (data.role !== "admin") {
+        const { data: permissionRows, error: permissionError } = await supabase.from("user_module_permissions").select("module_key,can_view,can_add,can_edit,can_delete").eq("user_id", user.id);
+        if (!permissionError && permissionRows) setModulePermissions(Object.fromEntries(permissionRows.map((row:any) => [row.module_key, row])));
+      } else { setModulePermissions({}); }
       await loadCounts(data as Profile);
     }
     setChecking(false);
