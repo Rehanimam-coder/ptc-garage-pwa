@@ -357,3 +357,63 @@ create policy ump_app_settings_delete on public.app_settings as restrictive
 
 comment on function public.user_has_module_permission(text, text) is
   'Checks per-user module/action overrides while preserving existing role and site RLS policies.';
+
+
+-- History tables follow the visibility of their parent operational modules.
+drop policy if exists ump_breakdown_status_history_select on public.breakdown_status_history;
+create policy ump_breakdown_status_history_select on public.breakdown_status_history as restrictive
+  for select to authenticated using (public.user_has_module_permission('breakdowns','view'));
+
+drop policy if exists ump_vehicle_status_history_select on public.vehicle_status_history;
+create policy ump_vehicle_status_history_select on public.vehicle_status_history as restrictive
+  for select to authenticated using (
+    public.user_has_module_permission('vehicle-in','view')
+    or public.user_has_module_permission('vehicle-out','view')
+    or public.user_has_module_permission('vehicle-in-history','view')
+    or public.user_has_module_permission('vehicle-out-history','view')
+  );
+
+-- Private chat attachments must follow the same per-user action rights as messages.
+drop policy if exists ump_chat_objects_select on storage.objects;
+create policy ump_chat_objects_select on storage.objects as restrictive
+  for select to authenticated using (
+    bucket_id <> 'chat-attachments'
+    or public.user_has_module_permission('private-chat','view')
+  );
+drop policy if exists ump_chat_objects_insert on storage.objects;
+create policy ump_chat_objects_insert on storage.objects as restrictive
+  for insert to authenticated with check (
+    bucket_id <> 'chat-attachments'
+    or public.user_has_module_permission('private-chat','add')
+  );
+drop policy if exists ump_chat_objects_update on storage.objects;
+create policy ump_chat_objects_update on storage.objects as restrictive
+  for update to authenticated
+  using (bucket_id <> 'chat-attachments' or public.user_has_module_permission('private-chat','edit'))
+  with check (bucket_id <> 'chat-attachments' or public.user_has_module_permission('private-chat','edit'));
+drop policy if exists ump_chat_objects_delete on storage.objects;
+create policy ump_chat_objects_delete on storage.objects as restrictive
+  for delete to authenticated using (
+    bucket_id <> 'chat-attachments'
+    or public.user_has_module_permission('private-chat','delete')
+  );
+
+-- PTC asset image uploads and replacements follow the asset module's Add/Edit/Delete rights.
+-- The bucket is currently public for display URLs; this does not change its public-read setting.
+drop policy if exists ump_ptc_asset_objects_insert on storage.objects;
+create policy ump_ptc_asset_objects_insert on storage.objects as restrictive
+  for insert to authenticated with check (
+    bucket_id <> 'ptc-asset-images'
+    or public.user_has_module_permission('ptc-assets','add')
+  );
+drop policy if exists ump_ptc_asset_objects_update on storage.objects;
+create policy ump_ptc_asset_objects_update on storage.objects as restrictive
+  for update to authenticated
+  using (bucket_id <> 'ptc-asset-images' or public.user_has_module_permission('ptc-assets','edit'))
+  with check (bucket_id <> 'ptc-asset-images' or public.user_has_module_permission('ptc-assets','edit'));
+drop policy if exists ump_ptc_asset_objects_delete on storage.objects;
+create policy ump_ptc_asset_objects_delete on storage.objects as restrictive
+  for delete to authenticated using (
+    bucket_id <> 'ptc-asset-images'
+    or public.user_has_module_permission('ptc-assets','delete')
+  );
