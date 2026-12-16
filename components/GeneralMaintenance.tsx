@@ -118,7 +118,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
     finally { setHistoryLoading(false); }
   }
   async function saveCompletedDate(id: string, value: string) {
-    if (!supabase) return;
+    if (!canEdit || !supabase) return;
     setHistorySaving(id); setError(""); setNotice("");
     try {
       const { error } = await supabase.from("maintenance_history").update({ work_completed_date: value || null }).eq("id", id).eq("source_sheet", "Daily Maintenance");
@@ -280,7 +280,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
     <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Enter WhatsApp maintenance updates here. After saving, all entries are available in Daily Maintenance History.</p></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
-    <div className="siteFormCard">
+    {canAdd && <div className="siteFormCard">
       <div className="siteFormTitle"><div className="siteIcon"><Save size={20}/></div><div><h3>Paste WhatsApp Update</h3><p>Paste one vehicle's maintenance message. The app converts it into editable work entries; the original message is not saved.</p></div></div>
       <div className="siteForm">
         <label className="siteAddress">WhatsApp message<textarea value={whatsAppText} onChange={e=>setWhatsAppText(e.target.value)} rows={7} placeholder={"323\nSteering box oil seal fixing new (1 nos)\nLower swing step hanger fixing (2 nos)\nRight side foot step repair\nAl Aweer\nWork done by Parkash & Sadik & Suthan"}/></label>
@@ -293,8 +293,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
           <div style={{gridColumn:"1 / -1",fontSize:12,color:"#475569"}}>Timing will be saved with the vehicle's garage visit and shown in Daily Maintenance History.</div>
         </div>}
       </div>
-    </div>
-    <div className="siteFormCard">
+    </div>}
+    {canAdd && <div className="siteFormCard">
       <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Work Entry</h3><p>Every work line is saved individually in Daily Maintenance history.</p></div></div>
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
@@ -321,7 +321,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
         </div>)}
         <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving entries..." : "Save Daily Maintenance"} <Save size={16}/></button></div>
       </form>
-    </div>
+    </div>}
     
   </section>;
 }
