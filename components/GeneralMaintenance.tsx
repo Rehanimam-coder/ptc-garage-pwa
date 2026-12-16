@@ -198,7 +198,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
           .gte("in_at", dayStart).lt("in_at", dayEnd).order("in_at", { ascending: true }).limit(10);
       if (visitLookupError) throw visitLookupError;
       if (whatsAppTimes.inTime && whatsAppTimes.outTime) {
-        let inIso = dubaiDateTimeIso(date, whatsAppTimes.inTime);
+        const inIso = dubaiDateTimeIso(date, whatsAppTimes.inTime);
         let outIso = dubaiDateTimeIso(date, whatsAppTimes.outTime);
         if (new Date(outIso).getTime() <= new Date(inIso).getTime()) outIso = new Date(new Date(outIso).getTime() + 86400000).toISOString();
         const exactVisit = (sameDayVisits || []).find(v => Math.abs(new Date(v.in_at).getTime() - new Date(inIso).getTime()) < 60000);
@@ -282,7 +282,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
     {canAdd && <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon"><Save size={20}/></div><div><h3>Paste WhatsApp Update</h3><p>Paste one vehicle's maintenance message. The app converts it into editable work entries; the original message is not saved.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon"><Save size={20}/></div><div><h3>Paste WhatsApp Update</h3><p>Paste one vehicle&apos;s maintenance message. The app converts it into editable work entries; the original message is not saved.</p></div></div>
       <div className="siteForm">
         <label className="siteAddress">WhatsApp message<textarea value={whatsAppText} onChange={e=>setWhatsAppText(e.target.value)} rows={7} placeholder={"323\nSteering box oil seal fixing new (1 nos)\nLower swing step hanger fixing (2 nos)\nRight side foot step repair\nAl Aweer\nWork done by Parkash & Sadik & Suthan"}/></label>
         <div className="siteFormActions"><button type="button" className="primaryBtn siteSave" onClick={convertWhatsAppMessage} disabled={!whatsAppText.trim()}>Convert to Work Entries <Save size={16}/></button></div>
@@ -291,7 +291,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
           <div><small style={{display:"block",color:"#475569",fontWeight:700}}>VEHICLE IN</small><b style={{fontSize:18,color:"#1e3a8a"}}>{whatsAppTimes.inTime}</b></div>
           <div><small style={{display:"block",color:"#475569",fontWeight:700}}>VEHICLE OUT</small><b style={{fontSize:18,color:"#1e3a8a"}}>{whatsAppTimes.outTime}</b></div>
           <div><small style={{display:"block",color:"#475569",fontWeight:700}}>TOTAL GARAGE DURATION</small><b style={{fontSize:18,color:"#166534"}}>{(()=>{const [ih,im]=whatsAppTimes.inTime.split(":").map(Number);const [oh,om]=whatsAppTimes.outTime.split(":").map(Number);let mins=oh*60+om-(ih*60+im);if(mins<=0)mins+=1440;return Math.floor(mins/60)>0?Math.floor(mins/60)+" hr "+(mins%60)+" min":mins+" min";})()}</b></div>
-          <div style={{gridColumn:"1 / -1",fontSize:12,color:"#475569"}}>Timing will be saved with the vehicle's garage visit and shown in Daily Maintenance History.</div>
+          <div style={{gridColumn:"1 / -1",fontSize:12,color:"#475569"}}>Timing will be saved with the vehicle&apos;s garage visit and shown in Daily Maintenance History.</div>
         </div>}
       </div>
     </div>}
