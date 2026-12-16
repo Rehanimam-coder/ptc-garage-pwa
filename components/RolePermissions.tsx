@@ -12,19 +12,19 @@ const groups: ModuleGroup[] = [
   { label: "Vehicle Management", modules: [
     { key: "vehicle-in", label: "Vehicle IN" }, { key: "vehicle-out", label: "Vehicle OUT" },
     { key: "vehicle-in-history", label: "IN History" }, { key: "vehicle-out-history", label: "OUT History" },
-    { key: "ptc-assets", label: "PTC Assets" }
+    { key: "ptc-assets", label: "PTC Assets" }, { key: "my-profile", label: "My profile" }, { key: "help-guide", label: "Help and user guide" }
   ]},
   { label: "Workshop & Maintenance", modules: [
     { key: "breakdowns", label: "Breakdown Management" }, { key: "general-maintenance", label: "Daily Maintenance" },
     { key: "maintenance-history", label: "Daily Maintenance History" }, { key: "maintenance", label: "Preventive Maintenance" }
   ]},
   { label: "Parts & Services", modules: [
-    { key: "orders", label: "Parts Order" }, { key: "new-requests", label: "New Request" },
-    { key: "receipts", label: "Received History" }, { key: "general-stores", label: "General Stores" },
+    { key: "parts-order", label: "New Parts Request" }, { key: "orders", label: "Parts Order" }, { key: "parts-receive", label: "Parts Received" },
+    { key: "new-requests", label: "New Request" }, { key: "receipts", label: "Received History" }, { key: "general-stores", label: "General Stores" },
     { key: "parts-purchasing", label: "Parts and Purchasing" }
   ]},
   { label: "Collaboration", modules: [
-    { key: "tasks-projects", label: "Tasks & Projects" }, { key: "private-chat", label: "Private Chat" }
+    { key: "tasks-projects", label: "Tasks & Projects" }, { key: "private-chat", label: "Private Chat" }, { key: "notifications", label: "Notifications" }
   ]},
   { label: "Reports & Finance", modules: [
     { key: "reports", label: "Report Creation" }, { key: "petty-cash", label: "Petty Cash Tracker" },
@@ -41,7 +41,7 @@ const groups: ModuleGroup[] = [
 
 const actions = ["can_view", "can_add", "can_edit", "can_delete"] as const;
 const actionLabels = ["View", "Add", "Edit", "Delete"];
-const blank = (module_key: string, role = ""): Permission => { const supervisor = ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores"]; const projectManager = ["ptc-assets","private-chat","tasks-projects"]; const manager = ["manager-dashboard","notifications"]; const pmViewOnly = ["breakdowns","notifications"]; const allowed = role === "supervisor" ? supervisor.includes(module_key) : role === "project_manager" ? projectManager.includes(module_key) : role === "manager" ? manager.includes(module_key) : false; const viewOnly = role === "manager" || (role === "project_manager" && pmViewOnly.includes(module_key)); const canView = allowed || (role === "project_manager" && pmViewOnly.includes(module_key)); return { module_key, can_view: canView, can_add: allowed && !viewOnly, can_edit: allowed && !viewOnly, can_delete: false }; };
+const blank = (module_key: string, role = ""): Permission => { const supervisor = ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]; const projectManager = ["ptc-assets","private-chat","tasks-projects","notifications"]; const manager = ["manager-dashboard","notifications","my-profile","help-guide"]; const pmViewOnly = ["breakdowns"]; const allowed = role === "supervisor" ? supervisor.includes(module_key) : role === "project_manager" ? projectManager.includes(module_key) : role === "manager" ? manager.includes(module_key) : false; const viewOnly = role === "manager" || (role === "project_manager" && pmViewOnly.includes(module_key)); const canView = allowed || (role === "project_manager" && pmViewOnly.includes(module_key)); return { module_key, can_view: canView, can_add: allowed && !viewOnly, can_edit: allowed && !viewOnly, can_delete: false }; };
 
 export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
