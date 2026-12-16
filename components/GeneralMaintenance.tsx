@@ -78,7 +78,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
 }
 
 
-export default function GeneralMaintenance({ profile, sites, onNavigate }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void }) {
+export default function GeneralMaintenance({ profile, sites, onNavigate, permissions }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void; permissions?: {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean} }) {
   const [assignedSiteName, setAssignedSiteName] = useState("");
   const [date, setDate] = useState(today());
   const [workType, setWorkType] = useState<"Maintenance" | "Breakdown">("Maintenance");
@@ -101,6 +101,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const isAdmin = profile.role === "admin";
+  const canAdd = isAdmin || permissions?.can_add !== false;
+  const canEdit = isAdmin || permissions?.can_edit !== false;
   const activeSites = useMemo(() => sites.filter(s => s.is_active), [sites]);
   const selectedSite = sites.find(s => s.id === siteId);
   async function loadBreakdownHistory() {
@@ -175,7 +177,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (saveLock.current || !supabase || !["admin", "supervisor"].includes(profile.role)) return;
+    if (saveLock.current || !canAdd || !supabase || !["admin", "supervisor"].includes(profile.role)) return;
     saveLock.current = true;
     setSaving(true); setNotice(""); setError("");
     try {
