@@ -74,7 +74,31 @@ as $$
       from public.user_module_permissions
       where user_id = (select auth.uid())
         and module_key = p_module_key
-    ), true)
+    ), case public.current_app_role()
+      when 'supervisor' then
+        case p_action
+          when 'view' then p_module_key = any(array['vehicle-in','vehicle-out','vehicle-in-history','vehicle-out-history','parts-order','orders','parts-receive','receipts','general-stores','my-profile','help-guide'])
+          when 'add' then p_module_key = any(array['vehicle-in','parts-order','parts-receive','general-stores'])
+          when 'edit' then p_module_key = any(array['vehicle-out','vehicle-in-history','orders','general-stores'])
+          when 'delete' then p_module_key = 'general-stores'
+          else false
+        end
+      when 'manager' then
+        case p_action
+          when 'view' then p_module_key = any(array['manager-dashboard','notifications','my-profile','help-guide'])
+          when 'edit' then p_module_key = any(array['notifications','my-profile'])
+          else false
+        end
+      when 'project_manager' then
+        case p_action
+          when 'view' then p_module_key = any(array['breakdowns','ptc-assets','private-chat','tasks-projects','notifications'])
+          when 'add' then p_module_key = any(array['ptc-assets','private-chat','tasks-projects'])
+          when 'edit' then p_module_key = any(array['ptc-assets','tasks-projects','notifications'])
+          when 'delete' then p_module_key = any(array['private-chat','tasks-projects'])
+          else false
+        end
+      else false
+    end)
   end;
 $$;
 
