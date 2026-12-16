@@ -486,7 +486,7 @@ export default function Home() {
     setPartsLoading(false);
   }
   async function submitPartsOrder(e:React.FormEvent){
-    e.preventDefault();if(!supabase||!profile)return;
+    e.preventDefault();if(!supabase||!profile||!canModuleAction("parts-order","can_add"))return;
     const siteId=profile.role==="admin"?orderSiteId:profile.site_id, lines=partLines.filter(x=>x.part_name.trim());
     if(!siteId){setPartsMessage("Select a site / ask Admin to assign your site.");return;}
     if(!lines.length||lines.some(x=>!x.unit.trim()||!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0)){setPartsMessage("Enter a part name, unit and valid quantity greater than zero for each line.");return;}
@@ -505,7 +505,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function saveStoreRequest(id:string){
-    if(!supabase||!profile||profile.role!=="admin")return;const x=storeEdits[id];if(!x)return;
+    if(!supabase||!profile||profile.role!=="admin"||!canModuleAction("new-requests","can_edit"))return;const x=storeEdits[id];if(!x)return;
     const requestNumber=String(x.request_number||"").trim(),requestDate=String(x.request_date||"");
     if(!requestNumber||!requestDate){setPartsMessage("Enter both Request Number and Request Date before moving this request to Parts & Purchasing.");return;}
     setPartsSaving(true);setPartsMessage("");
@@ -514,7 +514,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function saveStoreOrder(id:string){
-    if(!supabase||!profile||profile.role!=="admin")return;const x=storeEdits[id];if(!x)return;const cost=String(x.invoice_cost||"").trim();
+    if(!supabase||!profile||profile.role!=="admin"||!canModuleAction("parts-purchasing","can_edit"))return;const x=storeEdits[id];if(!x)return;const cost=String(x.invoice_cost||"").trim();
     if(!String(x.supplier_company_name||"").trim()||!String(x.invoice_number||"").trim()||!String(x.invoice_date||"").trim()||!cost){setPartsMessage("Enter Supplier Company, Invoice Number, Invoice Date and Total Cost.");return;}
     if(cost&&(!Number.isFinite(Number(cost))||Number(cost)<0)){setPartsMessage("Enter a valid invoice cost.");return;}
     const payload:any={supplier_company_name:x.supplier_company_name.trim()||null,invoice_number:x.invoice_number.trim()||null,invoice_date:x.invoice_date||null,invoice_cost:cost?Number(cost):null,invoice_currency:x.invoice_currency||"AED"};
@@ -524,7 +524,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function savePartsReceipt(e:React.FormEvent, orderIdOverride?:string){
-    const targetOrderId=orderIdOverride||receiptOrderId;e.preventDefault();if(!supabase||!profile||!targetOrderId)return;const q=Number(receiptQty);
+    const targetOrderId=orderIdOverride||receiptOrderId;e.preventDefault();if(!supabase||!profile||!canModuleAction("parts-receive","can_add")||!targetOrderId)return;const q=Number(receiptQty);
     if(!Number.isFinite(q)||q<=0){setPartsMessage("Enter a valid received quantity.");return;}
     const selectedOrder=partOrders.find(o=>o.id===targetOrderId);
     const alreadyReceived=(selectedOrder?.receipts||[]).reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0);
