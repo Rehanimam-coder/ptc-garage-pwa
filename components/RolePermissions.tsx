@@ -41,7 +41,7 @@ const groups: ModuleGroup[] = [
 
 const actions = ["can_view", "can_add", "can_edit", "can_delete"] as const;
 const actionLabels = ["View", "Add", "Edit", "Delete"];
-const blank = (module_key: string): Permission => ({ module_key, can_view: false, can_add: false, can_edit: false, can_delete: false });
+const blank = (module_key: string, role = ""): Permission => { const supervisor = ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores"]; const projectManager = ["ptc-assets","private-chat","tasks-projects"]; const manager = ["manager-dashboard","notifications"]; const allowed = role === "supervisor" ? supervisor.includes(module_key) : role === "project_manager" ? projectManager.includes(module_key) : role === "manager" ? manager.includes(module_key) : false; const readOnly = role === "manager"; return { module_key, can_view: allowed, can_add: allowed && !readOnly, can_edit: allowed && !readOnly, can_delete: false }; };
 
 export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
@@ -95,7 +95,7 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
   async function save() {
     if (!supabase || !selectedUser || saving) return;
     setSaving(true); setMessage("");
-    const rows = modules.map(module => draft[module.key] || blank(module.key)).map(row => ({ user_id: selectedUser, ...row }));
+    const rows = modules.map(module => draft[module.key] || blank(module.key, selected?.role || "")).map(row => ({ user_id: selectedUser, ...row }));
     const { error } = await supabase.from("user_module_permissions").upsert(rows, { onConflict: "user_id,module_key" });
     if (error) setMessage("Could not save permissions: " + error.message);
     else { setSaved(draft); setMessage("Permissions saved. The user must sign out and sign in again to refresh access."); onUsersChanged?.(); }
@@ -127,7 +127,7 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
       {selected && <div className="siteFootnote" style={{marginTop:14}}><LockKeyhole size={15}/> {selected.role.replaceAll("_"," ")} · {selected.is_active ? "Active account" : "Inactive account"}</div>}
     </div>
     {selectedUser && <div className="siteFormCard" style={{marginTop:18}}>
-      <div className="siteListHeader"><div><h3>Module access matrix</h3><p>Tick each action independently. Untouched modules continue using the user's existing role access.</p></div><span className="siteCount">{modules.length} modules</span></div>
+      <div className="siteListHeader"><div><h3>Module access matrix</h3><p>Tick each action independently. Initial values reflect the existing role defaults; you can change each action individually.</p></div><span className="siteCount">{modules.length} modules</span></div>
       {groups.map(group => <div key={group.label} style={{marginTop:20}}>
         <h3 style={{fontSize:15,marginBottom:10}}>{group.label}</h3>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:620}}>
