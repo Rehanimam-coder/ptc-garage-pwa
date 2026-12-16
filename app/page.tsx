@@ -46,7 +46,8 @@ type Vehicle = { id: string; site_id: string; ptc_id: string | null; vehicle_typ
 export default function Home() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [profile, setProfile] = useState<Profile | null>(null);\n  const [modulePermissions, setModulePermissions] = useState<Record<string, {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}>>({});
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [modulePermissions, setModulePermissions] = useState<Record<string, {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}>>({});
   const [counts, setCounts] = useState<Counts>({ inGarage: 0, openOrders: 0, receivedToday: 0, users: 0 });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -358,7 +359,8 @@ export default function Home() {
   }
 
   useEffect(() => { void loadProfile(); }, []);
-  useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);\n  useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
+  useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
@@ -627,7 +629,8 @@ export default function Home() {
       ] : []),
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
     ];
-  const visibleNavGroups = navGroups.map(group => ({...group, items: group.items.filter(item => modulePermissions[item.id]?.can_view !== false)})).filter(group => group.items.length > 0);\n  const pageTitle = tr(visibleNavGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
+  const visibleNavGroups = navGroups.map(group => ({...group, items: group.items.filter(item => modulePermissions[item.id]?.can_view !== false)})).filter(group => group.items.length > 0);
+  const pageTitle = tr(visibleNavGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
   const filteredEmployees = employees.filter(employee => {
     const q = employeeSearch.trim().toLowerCase();
     const matchesSearch = !q || [employee.employee_code, employee.full_name, employee.department, employee.designation, employee.reporting_manager].some(value => (value || "").toLowerCase().includes(q));
