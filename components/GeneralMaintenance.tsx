@@ -101,7 +101,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const isAdmin = profile.role === "admin";
-  const canAdd = isAdmin || permissions?.can_add !== false;
+  const canAdd = isAdmin || (profile.role === "supervisor" && permissions?.can_add !== false);
   const canEdit = isAdmin || permissions?.can_edit !== false;
   const activeSites = useMemo(() => sites.filter(s => s.is_active), [sites]);
   const selectedSite = sites.find(s => s.id === siteId);
