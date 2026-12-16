@@ -78,7 +78,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
 }
 
 
-export default function GeneralMaintenance({ profile, sites, onNavigate, permissions }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void; permissions?: {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean} }) {
+export default function GeneralMaintenance({ profile, sites, onNavigate, permissions, vehicleAccess }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void; permissions?: {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}; vehicleAccess?: {can_view:boolean;can_add:boolean} }) {
   const [assignedSiteName, setAssignedSiteName] = useState("");
   const [date, setDate] = useState(today());
   const [workType, setWorkType] = useState<"Maintenance" | "Breakdown">("Maintenance");
@@ -192,9 +192,10 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
       let linkedVisitId: string | null = null;
       const dayStart = new Date(date + "T00:00:00+04:00").toISOString();
       const dayEnd = new Date(new Date(dayStart).getTime() + 86400000).toISOString();
-      const { data: sameDayVisits, error: visitLookupError } = await supabase.from("vehicle_visits")
-        .select("id,in_at").eq("site_id", siteId).ilike("ptc_id", ptcId.trim())
-        .gte("in_at", dayStart).lt("in_at", dayEnd).order("in_at", { ascending: true }).limit(10);
+      const { data: sameDayVisits, error: visitLookupError } = vehicleAccess?.can_view === false
+        ? { data: [], error: null }
+        : await supabase.from("vehicle_visits").select("id,in_at").eq("site_id", siteId).ilike("ptc_id", ptcId.trim())
+          .gte("in_at", dayStart).lt("in_at", dayEnd).order("in_at", { ascending: true }).limit(10);
       if (visitLookupError) throw visitLookupError;
       if (whatsAppTimes.inTime && whatsAppTimes.outTime) {
         let inIso = dubaiDateTimeIso(date, whatsAppTimes.inTime);
@@ -202,7 +203,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
         if (new Date(outIso).getTime() <= new Date(inIso).getTime()) outIso = new Date(new Date(outIso).getTime() + 86400000).toISOString();
         const exactVisit = (sameDayVisits || []).find(v => Math.abs(new Date(v.in_at).getTime() - new Date(inIso).getTime()) < 60000);
         if (exactVisit) linkedVisitId = exactVisit.id;
-        else {
+        else if (vehicleAccess?.can_add !== false) {
           const { data: { user } } = await supabase.auth.getUser();
           const visitPayload = {
             site_id: siteId, ptc_id: ptcId.trim(), vehicle_type: vehicleType.trim(),
