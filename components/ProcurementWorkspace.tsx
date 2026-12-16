@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {supabase} from "@/lib/supabase";
 import {RefreshCw,Save,Plus,Check,Download,Printer,ClipboardPaste,Pencil,Trash2} from "lucide-react";
-type P={user_id:string;role:"admin"|"supervisor"|"manager";full_name:string};
+type P={user_id:string;role: string;full_name:string};
 type T="Dashboard"|"Request Paper Upload"|"WhatsApp Import"|"Requests"|"Approvals"|"Suppliers"|"Purchases"|"Pending"|"Completed Register"|"History & Reports";
 const tabs:T[]=["Dashboard","Request Paper Upload","WhatsApp Import","Requests","Approvals","Suppliers","Purchases","Pending","Completed Register","History & Reports"];
 const style:Record<string,React.CSSProperties>={card:{background:"#fff",border:"1px solid #e4ebef",borderRadius:12,padding:15,marginBottom:12},input:{width:"100%",padding:10,border:"1px solid #d8e0e6",borderRadius:8,boxSizing:"border-box",fontSize:13},btn:{padding:"9px 12px",border:0,borderRadius:8,background:"#087a46",color:"#fff",fontWeight:700,cursor:"pointer",display:"inline-flex",gap:6,alignItems:"center"},alt:{padding:"8px 11px",border:"1px solid #d8e0e6",borderRadius:8,background:"#fff",cursor:"pointer"},grid:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10},table:{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:700},cell:{padding:9,borderBottom:"1px solid #edf1f4",textAlign:"left" as const}};
@@ -24,10 +24,10 @@ function parseRequestPaper(text:string){
  const parts:PaperPart[]=[];
  for(const line of lines){
   if(!/^\d{1,2}\s+/.test(line)) continue;
-  let body=line.replace(/^\d{1,2}\s+/,"").trim();
+  const body=line.replace(/^\d{1,2}\s+/,"").trim();
   const qtyMatch=body.match(/\s+(\d+(?:[.,]\d+)?)\s*([a-z]+)?\s*$/i);
   if(!qtyMatch) continue;
-  let before=body.slice(0,qtyMatch.index).trim();
+  const before=body.slice(0,qtyMatch.index).trim();
   const pn=before.match(/^([A-Z0-9-]{7,})\s+(.+)$/i);
   const partNumber=pn?pn[1]:"";
   const rawName=(pn?pn[2]:before).trim();

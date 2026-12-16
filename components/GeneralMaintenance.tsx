@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import DateInput from "@/components/DateInput";
 import { CalendarDays, Plus, Trash2, Save } from "lucide-react";
 
-type Profile = { user_id: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null; full_name?: string };
+type Profile = { user_id: string; role: string; site_id: string | null; full_name?: string };
 type Site = { id: string; name: string; is_active: boolean };
 type WorkLine = { work: string; mechanic: string; unit: string; quantity: string; reference: string; remarks: string };
 const blankLine = (): WorkLine => ({ work: "", mechanic: "", unit: "Pcs", quantity: "", reference: "", remarks: "" });
@@ -78,7 +78,7 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
 }
 
 
-export default function GeneralMaintenance({ profile, sites, onNavigate }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void }) {
+export default function GeneralMaintenance({ profile, sites, onNavigate, permissions, vehicleAccess }: { profile: Profile; sites: Site[]; onNavigate: (section: string) => void; permissions?: {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}; vehicleAccess?: {can_view:boolean;can_add:boolean} }) {
   const [assignedSiteName, setAssignedSiteName] = useState("");
   const [date, setDate] = useState(today());
   const [workType, setWorkType] = useState<"Maintenance" | "Breakdown">("Maintenance");
@@ -101,6 +101,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const isAdmin = profile.role === "admin";
+  const canAdd = isAdmin || (profile.role === "supervisor" && permissions?.can_add !== false);
+  const canEdit = isAdmin || permissions?.can_edit !== false;
   const activeSites = useMemo(() => sites.filter(s => s.is_active), [sites]);
   const selectedSite = sites.find(s => s.id === siteId);
   async function loadBreakdownHistory() {
@@ -116,7 +118,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     finally { setHistoryLoading(false); }
   }
   async function saveCompletedDate(id: string, value: string) {
-    if (!supabase) return;
+    if (!canEdit || !supabase) return;
     setHistorySaving(id); setError(""); setNotice("");
     try {
       const { error } = await supabase.from("maintenance_history").update({ work_completed_date: value || null }).eq("id", id).eq("source_sheet", "Daily Maintenance");
@@ -175,7 +177,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (saveLock.current || !supabase || !["admin", "supervisor"].includes(profile.role)) return;
+    if (saveLock.current || !canAdd || !supabase || !["admin", "supervisor"].includes(profile.role)) return;
     saveLock.current = true;
     setSaving(true); setNotice(""); setError("");
     try {
@@ -190,17 +192,18 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
       let linkedVisitId: string | null = null;
       const dayStart = new Date(date + "T00:00:00+04:00").toISOString();
       const dayEnd = new Date(new Date(dayStart).getTime() + 86400000).toISOString();
-      const { data: sameDayVisits, error: visitLookupError } = await supabase.from("vehicle_visits")
-        .select("id,in_at").eq("site_id", siteId).ilike("ptc_id", ptcId.trim())
-        .gte("in_at", dayStart).lt("in_at", dayEnd).order("in_at", { ascending: true }).limit(10);
+      const { data: sameDayVisits, error: visitLookupError } = vehicleAccess?.can_view === false
+        ? { data: [], error: null }
+        : await supabase.from("vehicle_visits").select("id,in_at").eq("site_id", siteId).ilike("ptc_id", ptcId.trim())
+          .gte("in_at", dayStart).lt("in_at", dayEnd).order("in_at", { ascending: true }).limit(10);
       if (visitLookupError) throw visitLookupError;
       if (whatsAppTimes.inTime && whatsAppTimes.outTime) {
-        let inIso = dubaiDateTimeIso(date, whatsAppTimes.inTime);
+        const inIso = dubaiDateTimeIso(date, whatsAppTimes.inTime);
         let outIso = dubaiDateTimeIso(date, whatsAppTimes.outTime);
         if (new Date(outIso).getTime() <= new Date(inIso).getTime()) outIso = new Date(new Date(outIso).getTime() + 86400000).toISOString();
         const exactVisit = (sameDayVisits || []).find(v => Math.abs(new Date(v.in_at).getTime() - new Date(inIso).getTime()) < 60000);
         if (exactVisit) linkedVisitId = exactVisit.id;
-        else {
+        else if (vehicleAccess?.can_add !== false) {
           const { data: { user } } = await supabase.auth.getUser();
           const visitPayload = {
             site_id: siteId, ptc_id: ptcId.trim(), vehicle_type: vehicleType.trim(),
@@ -278,8 +281,8 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
     <div className="siteIntro"><div><span className="eyebrow dark">WORKSHOP & MAINTENANCE</span><h1>Daily Maintenance</h1><p>Enter WhatsApp maintenance updates here. After saving, all entries are available in Daily Maintenance History.</p></div></div>
     {notice && <div className="siteSuccess">{notice}</div>}
     {error && <div className="siteError">{error}</div>}
-    <div className="siteFormCard">
-      <div className="siteFormTitle"><div className="siteIcon"><Save size={20}/></div><div><h3>Paste WhatsApp Update</h3><p>Paste one vehicle's maintenance message. The app converts it into editable work entries; the original message is not saved.</p></div></div>
+    {canAdd && <div className="siteFormCard">
+      <div className="siteFormTitle"><div className="siteIcon"><Save size={20}/></div><div><h3>Paste WhatsApp Update</h3><p>Paste one vehicle&apos;s maintenance message. The app converts it into editable work entries; the original message is not saved.</p></div></div>
       <div className="siteForm">
         <label className="siteAddress">WhatsApp message<textarea value={whatsAppText} onChange={e=>setWhatsAppText(e.target.value)} rows={7} placeholder={"323\nSteering box oil seal fixing new (1 nos)\nLower swing step hanger fixing (2 nos)\nRight side foot step repair\nAl Aweer\nWork done by Parkash & Sadik & Suthan"}/></label>
         <div className="siteFormActions"><button type="button" className="primaryBtn siteSave" onClick={convertWhatsAppMessage} disabled={!whatsAppText.trim()}>Convert to Work Entries <Save size={16}/></button></div>
@@ -288,11 +291,11 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
           <div><small style={{display:"block",color:"#475569",fontWeight:700}}>VEHICLE IN</small><b style={{fontSize:18,color:"#1e3a8a"}}>{whatsAppTimes.inTime}</b></div>
           <div><small style={{display:"block",color:"#475569",fontWeight:700}}>VEHICLE OUT</small><b style={{fontSize:18,color:"#1e3a8a"}}>{whatsAppTimes.outTime}</b></div>
           <div><small style={{display:"block",color:"#475569",fontWeight:700}}>TOTAL GARAGE DURATION</small><b style={{fontSize:18,color:"#166534"}}>{(()=>{const [ih,im]=whatsAppTimes.inTime.split(":").map(Number);const [oh,om]=whatsAppTimes.outTime.split(":").map(Number);let mins=oh*60+om-(ih*60+im);if(mins<=0)mins+=1440;return Math.floor(mins/60)>0?Math.floor(mins/60)+" hr "+(mins%60)+" min":mins+" min";})()}</b></div>
-          <div style={{gridColumn:"1 / -1",fontSize:12,color:"#475569"}}>Timing will be saved with the vehicle's garage visit and shown in Daily Maintenance History.</div>
+          <div style={{gridColumn:"1 / -1",fontSize:12,color:"#475569"}}>Timing will be saved with the vehicle&apos;s garage visit and shown in Daily Maintenance History.</div>
         </div>}
       </div>
-    </div>
-    <div className="siteFormCard">
+    </div>}
+    {canAdd && <div className="siteFormCard">
       <div className="siteFormTitle"><div className="siteIcon"><CalendarDays size={20}/></div><div><h3>New Work Entry</h3><p>Every work line is saved individually in Daily Maintenance history.</p></div></div>
       <form className="siteForm" onSubmit={save}>
         <div className="siteFields">
@@ -319,7 +322,7 @@ export default function GeneralMaintenance({ profile, sites, onNavigate }: { pro
         </div>)}
         <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving entries..." : "Save Daily Maintenance"} <Save size={16}/></button></div>
       </form>
-    </div>
+    </div>}
     
   </section>;
 }

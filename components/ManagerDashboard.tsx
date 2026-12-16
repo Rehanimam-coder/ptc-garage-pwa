@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/date-format";
 import DateInput from "@/components/DateInput";
 import { FileSpreadsheet, FileText, RefreshCw, CalendarDays, CarFront, AlertTriangle, Wrench, Package, DollarSign, MapPin, Clock3, ShieldCheck, ClipboardList, CircleCheck, FolderOpen, PackageSearch, Search, PackageCheck, Building2 } from "lucide-react";
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "manager" | "supervisor" | "project_manager"; site_id: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: string; site_id: string | null };
 type Site = { id: string; name: string; code: string; is_active?: boolean };
 type ReportData = {
   assets: any[]; vehicles: any[]; openVehicles: any[]; orders: any[]; allOrders: any[]; receipts: any[]; breakdowns: any[];
@@ -128,6 +128,7 @@ function BreakdownDonut({ title, completed, pending, total, subtitle }: Breakdow
 }
 
 export default function ManagerDashboard({ profile, showExports = false }: { profile: Profile; showExports?: boolean }) {
+  const [nowMs] = useState(() => Date.now());
   const [from, setFrom] = useState("2020-01-01");
   const [to, setTo] = useState(localToday);
   const [toDateManuallyEdited, setToDateManuallyEdited] = useState(false);
@@ -272,7 +273,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const overdueSchedules = data.schedules.filter(m => m.expected_due_date && String(m.expected_due_date).slice(0,10) < todayKey && !["completed","done","closed"].includes(String(m.status||"").toLowerCase()));
   const pendingAgeRows = data.orders.filter(o => !["received","completed","cancelled","closed"].includes(String(o.status||"").toLowerCase())).map(o => {
     const base = o.request_date || o.created_at;
-    const age = base ? Math.max(0, Math.floor((Date.now()-new Date(base).getTime())/86400000)) : null;
+    const age = base ? Math.max(0, Math.floor((nowMs-new Date(base).getTime())/86400000)) : null;
     return { "Request Number": o.request_number || "—", "PTC ID": o.vehicle_ptc_id || "—", "Site": siteName(sites,o.site_id), "Part": o.part_name || "—", "Status": o.status || "—", "Pending Days": age ?? "—" };
   });
   const sitesSummary = useMemo(() => sites.map(site => {

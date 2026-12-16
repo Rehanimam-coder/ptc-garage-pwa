@@ -15,6 +15,7 @@ import ReferencePages from "@/components/ReferencePages";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import ArabicTranslator from "@/components/ArabicTranslator";
 import PettyCashTracker from "@/components/PettyCashTracker";
+import RolePermissions from "@/components/RolePermissions";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History, Trash2, Wallet } from "lucide-react";
 
 function formatPartsWaitDuration(startAt: string | null | undefined, receipts: any[], orderedQty: number) {
@@ -33,7 +34,7 @@ function formatPartsWaitDuration(startAt: string | null | undefined, receipts: a
   return completed ? duration : `Waiting · ${duration}`;
 }
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null; is_active: boolean; avatar_url?: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: string; site_id: string | null; is_active: boolean; avatar_url?: string | null };
 type Counts = { inGarage: number; openOrders: number; receivedToday: number; users: number };
 type Site = { id: string; name: string; code: string; address: string | null; is_active: boolean; created_at?: string };
 type WorkDetail = { name: string; designation: string; work_done: string };
@@ -46,6 +47,7 @@ export default function Home() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [modulePermissions, setModulePermissions] = useState<Record<string, {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}>>({});
   const [counts, setCounts] = useState<Counts>({ inGarage: 0, openOrders: 0, receivedToday: 0, users: 0 });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -128,7 +130,8 @@ export default function Home() {
   const [newUserPassword,setNewUserPassword]=useState("");
   const [showNewUserPassword,setShowNewUserPassword]=useState(false);
   const [createdCredentials,setCreatedCredentials]=useState<{userId:string;password:string;fullName:string}|null>(null);
-  const [newUserRole,setNewUserRole]=useState<"supervisor"|"manager"|"project_manager">("supervisor");
+  const [newUserRole,setNewUserRole]=useState<"supervisor"|"manager"|"project_manager"|"custom">("supervisor");
+  const [newCustomRole,setNewCustomRole]=useState("");
   const [newUserSiteId,setNewUserSiteId]=useState("");
   const [supervisorSiteSelections,setSupervisorSiteSelections]=useState<Record<string,string>>({});
   const todayISO = new Date().toISOString().slice(0,10);
@@ -144,11 +147,34 @@ export default function Home() {
 
   const configured = Boolean(supabase);
   const greeting = useMemo(() => profile?.full_name?.split(" ")[0] || profile?.username || "Team", [profile]);
+  const roleDefaultAction = (role: Profile["role"] | undefined, moduleKey: string, action: "can_view" | "can_add" | "can_edit" | "can_delete") => {
+    const defaults: Record<string, Record<string, string[]>> = {
+      supervisor: {
+        can_view: ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"],
+        can_add: ["vehicle-in","parts-order","parts-receive","general-stores"],
+        can_edit: ["vehicle-out","vehicle-in-history","orders","general-stores"],
+        can_delete: ["general-stores"]
+      },
+      manager: {
+        can_view: ["manager-dashboard","notifications","my-profile","help-guide"],
+        can_edit: ["notifications","my-profile"]
+      },
+      project_manager: {
+        can_view: ["breakdowns","ptc-assets","private-chat","tasks-projects","notifications"],
+        can_add: ["ptc-assets","private-chat","tasks-projects"],
+        can_edit: ["ptc-assets","tasks-projects","notifications"],
+        can_delete: ["private-chat","tasks-projects"]
+      }
+    };
+    return Boolean(role && defaults[role]?.[action]?.includes(moduleKey));
+  };
+  const canModuleAction = (moduleKey: string, action: "can_view" | "can_add" | "can_edit" | "can_delete") =>
+    profile?.role === "admin" || (modulePermissions[moduleKey] ? modulePermissions[moduleKey][action] : roleDefaultAction(profile?.role, moduleKey, action));
 
   async function loadProfile() {
     if (!supabase) { setChecking(false); return; }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setProfile(null); setChecking(false); return; }
+    if (!user) { setProfile(null); setModulePermissions({}); setChecking(false); return; }
     const { data, error } = await supabase.from("profiles").select("user_id,username,full_name,role,site_id,is_active,avatar_url").eq("user_id", user.id).single();
     if (error || !data || !data.is_active) {
       await supabase.auth.signOut();
@@ -156,6 +182,10 @@ export default function Home() {
       setMessage(error?.message || "This account is inactive. Please contact Admin.");
     } else {
       setProfile(data as Profile);
+      if (data.role !== "admin") {
+        const { data: permissionRows, error: permissionError } = await supabase.from("user_module_permissions").select("module_key,can_view,can_add,can_edit,can_delete").eq("user_id", user.id);
+        if (!permissionError && permissionRows) setModulePermissions(Object.fromEntries(permissionRows.map((row:any) => [row.module_key, row])));
+      } else { setModulePermissions({}); }
       await loadCounts(data as Profile);
     }
     setChecking(false);
@@ -263,12 +293,15 @@ export default function Home() {
   async function createTeamUser(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    if (newUserRole === "supervisor" && !newUserSiteId) { setUserMessage("Please assign a site to this Supervisor."); return; }
+    const customRoleKey = newCustomRole.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32);
+    const roleToCreate = newUserRole === "custom" ? customRoleKey : newUserRole;
+    if (newUserRole === "custom" && (!/^[a-z][a-z0-9_]{2,31}$/.test(roleToCreate) || ["admin","supervisor","manager","project_manager"].includes(roleToCreate))) { setUserMessage("Enter a custom role name with at least 3 letters (e.g. Storekeeper, Electrician or Mechanic)."); return; }
+    if (roleToCreate === "supervisor" && !newUserSiteId) { setUserMessage("Please assign a site to this Supervisor."); return; }
     setUserSaving(true); setUserMessage(""); setCreatedCredentials(null);
     const credentials = { userId: newUserId.trim().toLowerCase(), password: newUserPassword, fullName: newUserName.trim() };
     const { data, error } = await supabase.functions.invoke("manage-user", { body: {
       action: "create", userId: credentials.userId, fullName: credentials.fullName, password: credentials.password,
-      role: newUserRole, siteId: newUserRole === "supervisor" ? newUserSiteId : null
+      role: roleToCreate, siteId: (roleToCreate === "supervisor" || newUserRole === "custom") && newUserSiteId ? newUserSiteId : null
     }});
     let detail = data?.error || error?.message || "Unknown error";
     if (error && "context" in error && error.context instanceof Response) {
@@ -278,7 +311,7 @@ export default function Home() {
     else {
       setCreatedCredentials(credentials);
       setUserMessage("Account created. Copy and securely share these credentials now; the password will not be shown again after you leave this page.");
-      setNewUserId(""); setNewUserName(""); setNewUserPassword(""); setShowNewUserPassword(false); setNewUserRole("supervisor"); setNewUserSiteId("");
+      setNewUserId(""); setNewUserName(""); setNewUserPassword(""); setShowNewUserPassword(false); setNewUserRole("supervisor"); setNewCustomRole(""); setNewUserSiteId("");
       await loadTeamUsers(); await loadCounts(profile!);
     }
     setUserSaving(false);
@@ -354,9 +387,10 @@ export default function Home() {
 
   useEffect(() => { void loadProfile(); }, []);
   useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
-  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","roles-permissions","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile?.role === "project_manager" && ["ptc-assets","breakdowns"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(()=>{if(profile&&["parts-order","orders","parts-receive","receipts"].includes(section)){void loadPartsOrders();void loadVehicles();if(profile.role==="admin")void loadSites();}},[profile,section]);
   useEffect(() => {
@@ -378,7 +412,7 @@ export default function Home() {
     setLoading(false);
   }
 
-  async function logout() { if (supabase) await supabase.auth.signOut(); setProfile(null); setPassword(""); setSection("overview"); }
+  async function logout() { if (supabase) await supabase.auth.signOut(); setModulePermissions({}); setProfile(null); setPassword(""); setSection("overview"); }
 
   function resetSiteForm() { setEditingSite(null); setSiteName(""); setSiteCode(""); setSiteAddress(""); setSiteMessage(""); }
   function startEdit(site: Site) { setEditingSite(site); setSiteName(site.name); setSiteCode(site.code); setSiteAddress(site.address || ""); setSiteMessage(""); window.scrollTo({top:0,behavior:"smooth"}); }
@@ -477,7 +511,7 @@ export default function Home() {
     setPartsLoading(false);
   }
   async function submitPartsOrder(e:React.FormEvent){
-    e.preventDefault();if(!supabase||!profile)return;
+    e.preventDefault();if(!supabase||!profile||!canModuleAction("parts-order","can_add"))return;
     const siteId=profile.role==="admin"?orderSiteId:profile.site_id, lines=partLines.filter(x=>x.part_name.trim());
     if(!siteId){setPartsMessage("Select a site / ask Admin to assign your site.");return;}
     if(!lines.length||lines.some(x=>!x.unit.trim()||!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0)){setPartsMessage("Enter a part name, unit and valid quantity greater than zero for each line.");return;}
@@ -496,7 +530,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function saveStoreRequest(id:string){
-    if(!supabase||!profile||profile.role!=="admin")return;const x=storeEdits[id];if(!x)return;
+    if(!supabase||!profile||profile.role!=="admin"||!canModuleAction("new-requests","can_edit"))return;const x=storeEdits[id];if(!x)return;
     const requestNumber=String(x.request_number||"").trim(),requestDate=String(x.request_date||"");
     if(!requestNumber||!requestDate){setPartsMessage("Enter both Request Number and Request Date before moving this request to Parts & Purchasing.");return;}
     setPartsSaving(true);setPartsMessage("");
@@ -505,7 +539,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function saveStoreOrder(id:string){
-    if(!supabase||!profile||profile.role!=="admin")return;const x=storeEdits[id];if(!x)return;const cost=String(x.invoice_cost||"").trim();
+    if(!supabase||!profile||profile.role!=="admin"||!canModuleAction("parts-purchasing","can_edit"))return;const x=storeEdits[id];if(!x)return;const cost=String(x.invoice_cost||"").trim();
     if(!String(x.supplier_company_name||"").trim()||!String(x.invoice_number||"").trim()||!String(x.invoice_date||"").trim()||!cost){setPartsMessage("Enter Supplier Company, Invoice Number, Invoice Date and Total Cost.");return;}
     if(cost&&(!Number.isFinite(Number(cost))||Number(cost)<0)){setPartsMessage("Enter a valid invoice cost.");return;}
     const payload:any={supplier_company_name:x.supplier_company_name.trim()||null,invoice_number:x.invoice_number.trim()||null,invoice_date:x.invoice_date||null,invoice_cost:cost?Number(cost):null,invoice_currency:x.invoice_currency||"AED"};
@@ -515,7 +549,7 @@ export default function Home() {
     setPartsSaving(false);
   }
   async function savePartsReceipt(e:React.FormEvent, orderIdOverride?:string){
-    const targetOrderId=orderIdOverride||receiptOrderId;e.preventDefault();if(!supabase||!profile||!targetOrderId)return;const q=Number(receiptQty);
+    const targetOrderId=orderIdOverride||receiptOrderId;e.preventDefault();if(!supabase||!profile||!canModuleAction("parts-receive","can_add")||!targetOrderId)return;const q=Number(receiptQty);
     if(!Number.isFinite(q)||q<=0){setPartsMessage("Enter a valid received quantity.");return;}
     const selectedOrder=partOrders.find(o=>o.id===targetOrderId);
     const alreadyReceived=(selectedOrder?.receipts||[]).reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0);
@@ -564,7 +598,8 @@ export default function Home() {
   const managerSections = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
   const projectManagerSections = new Set(["breakdowns","ptc-assets","private-chat","tasks-projects","notifications"]);
   const supervisorSections = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
-  const sectionAllowed = !profile || profile.role === "admin" || (profile.role === "project_manager" ? projectManagerSections.has(section) : profile.role === "manager" ? managerSections.has(section) : supervisorSections.has(section));
+  const roleDefaultSectionAccess = profile?.role === "project_manager" ? projectManagerSections.has(section) : profile?.role === "manager" ? managerSections.has(section) : profile?.role === "supervisor" ? supervisorSections.has(section) : false;
+  const sectionAllowed = !profile || profile.role === "admin" || (modulePermissions[section] ? modulePermissions[section].can_view : roleDefaultSectionAccess);
   useEffect(() => {
     if (profile && !sectionAllowed) setSection(profile.role === "supervisor" ? "vehicle-in" : profile.role === "manager" ? "manager-dashboard" : profile.role === "project_manager" ? "breakdowns" : "overview");
   }, [profile, section, sectionAllowed]);
@@ -622,7 +657,19 @@ export default function Home() {
       ] : []),
       {label:"SUPPORT",items:[{id:"help-guide",label:"Help and user guide",icon:HelpCircle}]}
     ];
-  const pageTitle = tr(navGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
+  const knownNavIds = new Set(navGroups.flatMap(group => group.items.map(item => item.id)));
+  const grantableNavGroups = [
+    {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC Assets",icon:Truck}]},
+    {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:ClipboardList},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock}]},
+    {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"parts-receive",label:"Parts Received",icon:Boxes},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
+    {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks & Projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private Chat",icon:MessageCircle},{id:"notifications",label:"Notifications",icon:Bell}]},
+    {label:"INSIGHTS & FINANCE",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2},{id:"centralized-reports",label:"Centralized Reports",icon:BarChart3},{id:"petty-cash",label:"Petty Cash Tracker",icon:Wallet},{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard}]},
+    {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee Directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit},{id:"vehicle-cards",label:"Vehicle Cards",icon:CarFront}]},
+    {label:"SUPPORT",items:[{id:"my-profile",label:"My profile",icon:UserRound},{id:"help-guide",label:"Help and user guide",icon:HelpCircle},{id:"home",label:"Home",icon:HomeIcon},{id:"my-actions",label:"My actions",icon:ClipboardCheck}]}
+  ];
+  const extraGrantedGroups = grantableNavGroups.map(group => ({...group,items:group.items.filter(item => !knownNavIds.has(item.id) && modulePermissions[item.id]?.can_view === true)})).filter(group => group.items.length > 0);
+  const visibleNavGroups = [...navGroups,...extraGrantedGroups].map(group => ({...group, items: group.items.filter(item => canModuleAction(item.id, "can_view"))})).filter(group => group.items.length > 0);
+  const pageTitle = tr(visibleNavGroups.flatMap(group=>group.items).find(item=>item.id===section)?.label || (section==="overview"?"Dashboard":section));
   const filteredEmployees = employees.filter(employee => {
     const q = employeeSearch.trim().toLowerCase();
     const matchesSearch = !q || [employee.employee_code, employee.full_name, employee.department, employee.designation, employee.reporting_manager].some(value => (value || "").toLowerCase().includes(q));
@@ -642,7 +689,7 @@ export default function Home() {
     <aside className="sidebar"><div className="brand sideBrand"><img className="ptcLogo" src="/ptc-logo.svg" alt="PTC Since 1969"/></div>
       <div className="sideLabel">{tr("WORKSPACE")}</div>
       <nav className="sideNav">
-        {navGroups.map(group=><div className="navGroup" key={group.label}>
+        {visibleNavGroups.map(group=><div className="navGroup" key={group.label}>
           <div className="navGroupTitle"><span>{tr(group.label)}</span></div>
           <div className="navGroupItems">
             {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>setSection(item.id)}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
@@ -657,7 +704,7 @@ export default function Home() {
         {["parts-order","orders","new-requests","parts-purchasing"].includes(section)&&<section className="sitePage partsPage">
           <div className="siteIntro"><div><span className="eyebrow dark">PARTS MANAGEMENT</span><h1>{section==="parts-order"?"New Parts Request":section==="orders"?("Parts Order"):section==="new-requests"?"New Request":"Parts and purchasing"}</h1><p>{section==="parts-order"?"Create a new parts request with multiple part lines.":section==="orders"?("Each part is listed separately. Record every delivery against that part; partial quantities stay open and can be received again on later dates."):section==="new-requests"?"Register the official Request Number and Request Date for new orders received from Supervisors.":"Admin enters supplier and invoice details after Request Number and Date are registered. Supervisors manage physical receiving and site stock."}</p></div><button className="refreshBtn" onClick={loadPartsOrders}><RefreshCw size={16}/> Refresh</button></div>
           {partsMessage&&<div className={partsMessage.toLowerCase().includes("successfully")?"siteSuccess":"siteError"}>{partsMessage}</div>}
-          {section==="parts-order"&&profile.role==="supervisor"&&<div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Package size={20}/></div><div><h3>Create parts request</h3><p>Each part is stored as a separate order under the same vehicle visit.</p></div></div><form className="siteForm" onSubmit={submitPartsOrder}>
+          {section==="parts-order"&&profile.role==="supervisor"&&canModuleAction("parts-order","can_add")&&<div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Package size={20}/></div><div><h3>Create parts request</h3><p>Each part is stored as a separate order under the same vehicle visit.</p></div></div><form className="siteForm" onSubmit={submitPartsOrder}>
             <div className="siteFields">
             <label className="siteAddress">Select vehicle currently in garage<select value={orderVehicleId} onChange={e=>setOrderVehicleId(e.target.value)}><option value="">General parts request (not linked to a vehicle)</option>{vehicles.filter(v=>v.status==="IN"&&v.site_id===profile.site_id).map(v=><option key={v.id} value={v.id}>{(v.ptc_id||"No PTC ID")+" · "+v.vehicle_type+" · "+v.complaint}</option>)}</select></label></div>
             {orderVehicleId&&vehicles.find(v=>v.id===orderVehicleId)&&(()=>{const v=vehicles.find(x=>x.id===orderVehicleId)!;return <div className="selectedVehiclePanel"><div className="selectedVehicleHeader"><b>Vehicle IN details</b><span className="statusActive">Currently IN</span></div><div className="selectedVehicleGrid"><div><small>PTC ID</small><strong>{v.ptc_id||"Not entered"}</strong></div><div><small>Vehicle Type</small><strong>{v.vehicle_type}</strong></div><div><small>Purpose</small><strong>{v.purpose_of_visit||"—"}</strong></div><div><small>Garage IN</small><strong>{formatDateTime(v.in_at)}</strong></div><div className="selectedVehicleWide"><small>Complaint / Problem</small><strong>{v.complaint}</strong></div><div className="selectedVehicleWide"><small>Work Description</small><strong>{v.work_description||"—"}</strong></div><div className="selectedVehicleWide"><small>IN Remarks</small><strong>{v.in_remark||"—"}</strong></div></div></div>;})()}
@@ -674,11 +721,11 @@ export default function Home() {
             <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={partsSaving}>{partsSaving?"Submitting...":"Submit parts request"} <ArrowUpRight size={17}/></button></div></form></div>}
           <div className="siteListHeader"><div><h3>{section==="new-requests"?"Requests waiting for registration":section==="parts-purchasing"?"Registered requests for purchasing":section==="orders"?"Open and partially received requests":"Parts order history"}</h3><p>{filteredPartOrders.length} order line(s) · existing records retained</p></div></div>
           {section!=="new-requests"&&<div className="vehicleFilters">{orderStatusFilters.map(v=><button key={v} className={partsFilter===v?"filterActive":"filterBtn"} onClick={()=>setPartsFilter(v)}>{v==="all"?"All":v==="partially_received"?"Part received":v==="purchased"?"Purchased":v==="received"?"Completed":"Ordered"}</button>)}</div>}
-          {partsLoading?<div className="siteEmpty">Loading parts orders...</div>:<div className="recordCardGrid">{filteredPartOrders.map(o=>{const canEditPurchasing=profile.role==="admin";return <article className="recordCard" key={o.id}>
+          {partsLoading?<div className="siteEmpty">Loading parts orders...</div>:<div className="recordCardGrid">{filteredPartOrders.map(o=>{const canEditPurchasing=profile.role==="admin"&&canModuleAction("parts-purchasing","can_edit");return <article className="recordCard" key={o.id}>
             <div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{o.site_name+" · "+(o.vehicle?.ptc_id||o.vehicle_ptc_id||"General request")}</span><h3>{o.part_name}</h3><small>{o.part_number||"No part number"}{" · "+(o.vehicle?.vehicle_type||o.vehicle_type||"Not linked to vehicle")}{(o.length_mm||o.width_mm)&&<span style={{display:"block",marginTop:3,color:"#64748b"}}>{o.length_mm?`L ${o.length_mm} mm `:""}{o.width_mm?`W ${o.width_mm} mm`:""}</span>}</small></div><span className="recordStatus">{o.status}</span></div>
             <div className="recordCardFields"><div className="recordCardField"><small>Quantity ordered</small><b>{o.quantity} {o.unit}</b></div><div className="recordCardField"><small>Received quantity</small><b>{o.receipts.reduce((a:number,r:any)=>a+Number(r.quantity_received),0)} / {o.quantity}</b></div><div className="recordCardField"><small>Parts waiting time</small><b>{formatPartsWaitDuration(o.ordered_at||o.created_at,o.receipts,Number(o.quantity))}</b></div><div className="recordCardField"><small>Request number</small><b>{o.request_number||"Pending"}</b></div><div className="recordCardField"><small>Request date</small><b>{o.request_date?formatDate(o.request_date):"Pending"}</b></div><div className="recordCardField"><small>Supplier company</small><b>{o.supplier_company_name||"—"}</b></div><div className="recordCardField"><small>Invoice number</small><b>{o.invoice_number||"—"}</b></div><div className="recordCardField"><small>Total Cost</small><b>{o.invoice_cost==null?"Cost pending":(o.invoice_currency||"AED")+" "+Number(o.invoice_cost).toFixed(2)}</b></div></div>
             {o.notes&&<p className="recordCardNote">{o.notes}</p>}
-            {section==="new-requests"&&profile.role==="admin"&&<div className="storeEditForm recordCardStoreEdit"><div className="storeEditHeading"><div><b>Request registration</b><small>Enter the manually generated request reference</small></div><span>NEW REQUEST</span></div>
+            {section==="new-requests"&&profile.role==="admin"&&canModuleAction("new-requests","can_edit")&&<div className="storeEditForm recordCardStoreEdit"><div className="storeEditHeading"><div><b>Request registration</b><small>Enter the manually generated request reference</small></div><span>NEW REQUEST</span></div>
               <section className="storeEditSection"><label>Request Number<input type="text" placeholder="Enter request number" value={storeEdits[o.id]?.request_number??""} onChange={e=>setStoreEdits(p=>({...p,[o.id]:{...(p[o.id]||{}),request_number:e.target.value}}))}/></label><label>Request Date<DateInput value={storeEdits[o.id]?.request_date??""} onChange={value=>setStoreEdits(p=>({...p,[o.id]:{...(p[o.id]||{}),request_date:value}}))}/></label></section>
               <button type="button" className="primaryBtn siteSave" disabled={partsSaving} onClick={()=>saveStoreRequest(o.id)}>{partsSaving?"Saving...":"Save Request Number & Date"}</button></div>}
             {section==="parts-purchasing"&&canEditPurchasing&&<div className="storeEditForm recordCardStoreEdit"><div className="storeEditHeading"><div><b>Purchasing information</b><small>{profile.role==="admin"?"Admin enters supplier and invoice details here.":"Invoice details"}</small></div><span>{profile.role==="admin"?"ADMIN ONLY":"PURCHASING"}</span></div>
@@ -692,13 +739,13 @@ export default function Home() {
               </section>
               {o.status!=="ordered"&&<button type="button" className="primaryBtn siteSave" disabled={partsSaving} onClick={()=>saveStoreOrder(o.id)}>{partsSaving?"Saving...":"Save invoice details"}</button>}
             </div>}
-            {section==="orders"&&profile.role==="supervisor"&&["purchased","partially_received"].includes(o.status)&&<div className="storeEditForm recordCardStoreEdit"><div className="storeEditHeading"><div><b>Confirm physical receipt</b><small>Record each delivery. Remaining: {Math.max(0,Number(o.quantity)-o.receipts.reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0))} {o.unit}</small></div><span>RECEIVING</span></div><form className="siteForm" onSubmit={e=>void savePartsReceipt(e,o.id)}><div className="siteFields"><label>Quantity received<input type="number" min="0.01" step="0.01" value={receiptQty} onChange={e=>setReceiptQty(e.target.value)} required/></label><label>Remarks<input value={receiptRemarks} onChange={e=>setReceiptRemarks(e.target.value)}/></label></div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={receiptSaving}>{receiptSaving?"Saving...":"Confirm received quantity"}</button></div></form></div>}<details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Order ID</small><b>{o.id}</b></div><div className="recordCardField"><small>Remarks</small><b>{o.notes||"—"}</b></div><div className="recordCardField"><small>Created</small><b>{o.created_at?formatDateTime(o.created_at):"—"}</b></div>{o.receipts.map((r:any)=><div className="recordCardField" key={r.id}><small>Receipt · {formatDateTime(r.received_at)}</small><b>{r.quantity_received} {o.unit} · {r.remarks||"No remarks"}</b></div>)}</div></details>
+            {section==="orders"&&profile.role==="supervisor"&&canModuleAction("parts-receive","can_add")&&["purchased","partially_received"].includes(o.status)&&<div className="storeEditForm recordCardStoreEdit"><div className="storeEditHeading"><div><b>Confirm physical receipt</b><small>Record each delivery. Remaining: {Math.max(0,Number(o.quantity)-o.receipts.reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0))} {o.unit}</small></div><span>RECEIVING</span></div><form className="siteForm" onSubmit={e=>void savePartsReceipt(e,o.id)}><div className="siteFields"><label>Quantity received<input type="number" min="0.01" step="0.01" value={receiptQty} onChange={e=>setReceiptQty(e.target.value)} required/></label><label>Remarks<input value={receiptRemarks} onChange={e=>setReceiptRemarks(e.target.value)}/></label></div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={receiptSaving}>{receiptSaving?"Saving...":"Confirm received quantity"}</button></div></form></div>}<details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Order ID</small><b>{o.id}</b></div><div className="recordCardField"><small>Remarks</small><b>{o.notes||"—"}</b></div><div className="recordCardField"><small>Created</small><b>{o.created_at?formatDateTime(o.created_at):"—"}</b></div>{o.receipts.map((r:any)=><div className="recordCardField" key={r.id}><small>Receipt · {formatDateTime(r.received_at)}</small><b>{r.quantity_received} {o.unit} · {r.remarks||"No remarks"}</b></div>)}</div></details>
           </article>;})}{filteredPartOrders.length===0&&<div className="siteEmpty">{section==="new-requests"?"No new requests are waiting for registration.":"No parts orders found for this section."}</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/>{section==="new-requests"?"After Request Number and Date are saved, the order moves automatically to Parts and Purchasing.":section==="parts-purchasing"?"Admin enters invoice details after Request Number and Date are registered. Supervisors handle physical receiving and site stock.":"Record each physical delivery in Parts Order. Partial quantities remain open; fully received orders move to Received History."}</div>
         </section>}
         {(section==="parts-receive"||section==="receipts")&&<section className="sitePage partsPage"><div className="siteIntro"><div><span className="eyebrow dark">PARTS MANAGEMENT</span><h1>{section==="parts-receive"?"Parts Received":"Parts Received History"}</h1><p>{section==="parts-receive"?"Select one part at a time and enter the quantity received today. The same part can be received again on another date.":"Review every part-wise receipt entry with its date and quantity."}</p></div><button className="refreshBtn" onClick={loadPartsOrders}><RefreshCw size={16}/> Refresh</button></div>
           {partsMessage&&<div className={partsMessage.includes("successfully")?"siteSuccess":"siteError"}>{partsMessage}</div>}
-          {section==="parts-receive"&&profile.role==="supervisor"&&<div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Boxes size={20}/></div><div><h3>Confirm part-wise receipt</h3><p>Select the exact part line. You can record multiple deliveries on different dates until its remaining quantity reaches zero.</p></div></div><form className="siteForm" onSubmit={savePartsReceipt}><div className="siteFields">
+          {section==="parts-receive"&&profile.role==="supervisor"&&canModuleAction("parts-receive","can_add")&&<div className="siteFormCard"><div className="siteFormTitle"><div className="siteIcon"><Boxes size={20}/></div><div><h3>Confirm part-wise receipt</h3><p>Select the exact part line. You can record multiple deliveries on different dates until its remaining quantity reaches zero.</p></div></div><form className="siteForm" onSubmit={savePartsReceipt}><div className="siteFields">
             <label className="siteAddress">Parts order<select required value={receiptOrderId} onChange={e=>setReceiptOrderId(e.target.value)}><option value="">Select open order</option>{partOrders.filter(o=>["purchased","partially_received"].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.site_name+" · "+(o.vehicle?.ptc_id||o.vehicle_ptc_id||"Not Linked")+" · "+o.part_name+" · Ordered "+o.quantity+" "+o.unit+" · Received "+o.receipts.reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0)+" · Remaining "+Math.max(0,Number(o.quantity)-o.receipts.reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0))}</option>)}</select></label>
             <label>Quantity received (remaining: {selectedReceiptRemaining} {selectedReceiptOrder?.unit||""})<input type="number" min="0.01" max={selectedReceiptRemaining||undefined} step="0.01" value={receiptQty} onChange={e=>setReceiptQty(e.target.value)} disabled={!receiptOrderId||selectedReceiptRemaining<=0}/></label><label>Remarks<input value={receiptRemarks} onChange={e=>setReceiptRemarks(e.target.value)}/></label></div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={receiptSaving||!receiptOrderId}>{receiptSaving?"Saving...":"Confirm receipt"}</button></div></form></div>}
           {section==="receipts"&&<>
@@ -709,14 +756,14 @@ export default function Home() {
         </section>}
 
         {section==="breakdowns"&&profile.role==="project_manager"&&<ManagerDashboard profile={profile}/>} 
-         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "manager"&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
-        {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection}/>}
-        {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
+         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
+        {section==="general-maintenance"&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions["general-maintenance"]} vehicleAccess={{can_view:canModuleAction("vehicle-in-history","can_view")||canModuleAction("vehicle-out-history","can_view"),can_add:canModuleAction("vehicle-in","can_add")}}/>}
+        {section==="maintenance-history"&&<MaintenanceHistory profile={profile} sites={sites} permissions={modulePermissions["maintenance-history"]}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
         {section==="vehicle-cards"&&profile.role==="admin"&&<VehicleCards profile={profile} sites={sites}/>}
         {section==="petty-cash"&&profile.role==="admin"&&<PettyCashTracker profile={profile}/> }
-        {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && profile.role !== "manager" && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} />}
+        {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} permissions={modulePermissions[section]} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Employee Directory</h1><p>Manage every garage and support employee, whether they have an app login or not.</p></div><div className="siteActions"><button className="refreshBtn" onClick={()=>{setEmployeeMessage("");void loadEmployeeDirectory();void loadTeamUsers();}}><RefreshCw size={16}/> Refresh</button><button className="primaryBtn siteSave" onClick={startNewEmployee}><Plus size={16}/> Add Employee</button></div></div>
@@ -755,16 +802,17 @@ export default function Home() {
           <div className="siteFootnote"><LockKeyhole size={15}/> Employee records are separate from login accounts. Creating, editing or deactivating a directory record does not create or disable a sign-in account.</div>
         </section>}
         {section==="users" && profile.role==="admin" && <section className="sitePage">
-          <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create Supervisor, read-only Manager and Project Manager accounts and control access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
+          <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>User Management</h1><p>Create standard or custom team roles and control each account’s module access.</p></div><button className="refreshBtn" onClick={loadTeamUsers}><RefreshCw size={16}/> Refresh</button></div>
           <div className="siteFormCard">
-            <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>Create a team account</h3><p>Supervisor manages vehicle and parts operations for one assigned site. Manager is read-only. Project Manager gets Breakdown Dashboard (view only), PTC Assets, Private Chat and Tasks & Projects.</p></div></div>
+            <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>Create a team account</h3><p>Create standard accounts or name a custom role such as Storekeeper, Electrician or Mechanic. Configure its View, Add, Edit and Delete rights in Roles & Permissions.</p></div></div>
             <form className="siteForm" onSubmit={createTeamUser}>
               <div className="siteFields">
                 <label>User ID<input value={newUserId} onChange={e=>setNewUserId(e.target.value)} placeholder="e.g. SUP001" minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" required/></label>
                 <label>Full name<input value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="Employee full name" minLength={2} maxLength={100} required/></label>
                 <label>Password<div className="passwordInputWrap"><input type={showNewUserPassword?"text":"password"} value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="At least 12 characters" minLength={12} required autoComplete="new-password"/><button type="button" className="iconAction" onClick={()=>setShowNewUserPassword(v=>!v)}>{showNewUserPassword?"Hide":"Show"}</button></div></label>
-                <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"manager"|"project_manager")}><option value="supervisor">Supervisor</option><option value="manager">Manager (Read only)</option><option value="project_manager">Project Manager</option></select></label>
-                {newUserRole==="supervisor" && <label>Assigned site<select value={newUserSiteId} onChange={e=>setNewUserSiteId(e.target.value)} required><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
+                <label>Role<select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as "supervisor"|"manager"|"project_manager"|"custom")}><option value="supervisor">Supervisor</option><option value="manager">Manager (Read only)</option><option value="project_manager">Project Manager</option><option value="custom">Create custom role…</option></select></label>
+                {newUserRole==="custom" && <label>Custom role name<input value={newCustomRole} onChange={e=>setNewCustomRole(e.target.value)} placeholder="e.g. Storekeeper, Electrician, Mechanic" minLength={3} maxLength={32} required/></label>}
+                {(newUserRole==="supervisor" || newUserRole==="custom") && <label>{newUserRole==="supervisor"?"Assigned site":"Assigned site (optional — blank means all sites)"}<select value={newUserSiteId} onChange={e=>setNewUserSiteId(e.target.value)} required={newUserRole==="supervisor"}><option value="">Select site / all sites</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
               </div>
               {userMessage && <div className={userMessage.includes("successfully")||userMessage.includes("created")?"siteSuccess":"siteError"}>{userMessage}</div>}
               {createdCredentials && <div className="siteFormCard credentialReveal"><div className="siteFormTitle"><div className="siteIcon"><LockKeyhole size={20}/></div><div><h3>New account credentials — shown once</h3><p>Save these details now. For security, the app will not store or retrieve this password later.</p></div></div><div className="siteFields"><label>User ID<input readOnly value={createdCredentials.userId}/></label><label>Password<input readOnly type="text" value={createdCredentials.password}/></label></div><div className="siteFormActions"><button type="button" className="secondaryBtn" onClick={()=>void navigator.clipboard.writeText("User ID: "+createdCredentials.userId+"\\nPassword: "+createdCredentials.password)}>Copy credentials</button><button type="button" className="secondaryBtn" onClick={()=>setCreatedCredentials(null)}>Hide credentials</button></div></div>}
@@ -772,9 +820,10 @@ export default function Home() {
             </form>
           </div>
           <div className="siteListHeader"><div><h3>Team accounts</h3><p>{teamUsers.filter(u=>u.is_active).length} active · {teamUsers.length} total accounts</p></div><span className="siteCount">{teamUsers.length} Users</span></div>
-          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="project_manager"?"Project Manager":"Manager (Read only)"}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.role==="supervisor"?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="project_manager"?"All sites (project workspace)":"All sites (reports only)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div>{user.role==="supervisor" && <div className="siteFormCard" style={{marginTop:14,padding:16}}><label>Change supervisor site<select style={{display:"block",width:"100%",marginTop:8}} value={supervisorSiteSelections[user.user_id] ?? user.site_id ?? ""} onChange={e=>setSupervisorSiteSelections(current=>({...current,[user.user_id]:e.target.value}))}><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}{site.id===user.site_id?" (Current)":""}</option>)}</select></label><button type="button" className="secondaryBtn" style={{marginTop:10}} disabled={userSaving || !(supervisorSiteSelections[user.user_id] ?? user.site_id)} onClick={()=>void transferSupervisorSite(user)}><MapPin size={15}/> {userSaving?"Updating...":(supervisorSiteSelections[user.user_id] ?? user.site_id)===user.site_id?"Sync site access":"Transfer site"}</button></div>}<div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<><button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button><button type="button" className="iconAction deactivate" disabled={userSaving} onClick={()=>void deleteTeamUser(user)}><Trash2 size={15}/> Delete login</button></>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
+          {usersLoading?<div className="siteEmpty">Loading team accounts...</div>:<div className="recordCardGrid">{teamUsers.map(user=><article className="recordCard" key={user.user_id}><div className="recordCardHead"><div style={{display:"flex",alignItems:"center",gap:12}}><ProfileAvatar path={user.avatar_url} name={user.full_name} size={42}/><div className="recordCardTitle"><span className="recordCardEyebrow">{user.username||"No user ID"}</span><h3>{user.full_name}</h3><small>{user.role==="admin"?"Admin":user.role==="supervisor"?"Supervisor":user.role==="project_manager"?"Project Manager":user.role==="manager"?"Manager (Read only)":user.role.split("_").map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(" ")}</small></div></div><span className={user.is_active?"statusActive":"statusInactive"}>{user.is_active?"Active":"Inactive"}</span></div><div className="recordCardFields"><div className="recordCardField"><small>Assigned site</small><b>{user.site_id?(sites.find(site=>site.id===user.site_id)?.name||"—"):user.role==="project_manager"?"All sites (project workspace)":user.role==="manager"?"All sites (reports only)":"All sites (permission-controlled)"}</b></div><div className="recordCardField"><small>Access role</small><b>{user.role}</b></div></div>{user.role==="supervisor" && <div className="siteFormCard" style={{marginTop:14,padding:16}}><label>Change supervisor site<select style={{display:"block",width:"100%",marginTop:8}} value={supervisorSiteSelections[user.user_id] ?? user.site_id ?? ""} onChange={e=>setSupervisorSiteSelections(current=>({...current,[user.user_id]:e.target.value}))}><option value="">Select site</option>{sites.filter(site=>site.is_active).map(site=><option key={site.id} value={site.id}>{site.name}{site.id===user.site_id?" (Current)":""}</option>)}</select></label><button type="button" className="secondaryBtn" style={{marginTop:10}} disabled={userSaving || !(supervisorSiteSelections[user.user_id] ?? user.site_id)} onClick={()=>void transferSupervisorSite(user)}><MapPin size={15}/> {userSaving?"Updating...":(supervisorSiteSelections[user.user_id] ?? user.site_id)===user.site_id?"Sync site access":"Transfer site"}</button></div>}<div className="recordCardFoot">{user.role==="admin"?<span className="siteFootnote">Protected administrator account</span>:<><button type="button" className="iconAction" onClick={()=>resetTeamUserPassword(user)}><LockKeyhole size={15}/> Reset password</button><button type="button" className={user.is_active?"iconAction deactivate":"iconAction activate"} onClick={()=>toggleUserActive(user)}><Power size={15}/>{user.is_active?"Deactivate":"Activate"}</button><button type="button" className="iconAction deactivate" disabled={userSaving} onClick={()=>void deleteTeamUser(user)}><Trash2 size={15}/> Delete login</button></>}</div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Username</small><b>{user.username||"—"}</b></div><div className="recordCardField"><small>Role</small><b>{user.role}</b></div></div></details></article>)}{teamUsers.length===0&&<div className="siteEmpty">No user accounts found.</div>}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> New passwords are shown once at account creation. Use Reset password to set a new password; existing passwords cannot be viewed. To test a team account, sign in from a separate browser or Incognito window so your Admin session stays open.</div>
         </section>}
+        {section==="roles-permissions" && profile.role==="admin" && <RolePermissions />}
         {section==="sites" && profile.role==="admin" && <section className="sitePage">
           <div className="siteIntro"><div><span className="eyebrow dark">ADMINISTRATION</span><h1>Manage your garage locations</h1><p>Add new sites, update details and control which locations are active.</p></div><button className="refreshBtn" onClick={loadSites}><RefreshCw size={16}/> Refresh</button></div>
           <div className="siteFormCard">
@@ -793,7 +842,7 @@ export default function Home() {
           {sitesLoading?<div className="siteEmpty"><div className="spinner"/> Loading sites...</div>:sites.length===0?<div className="siteEmpty">No sites found. Add your first site using the form above.</div>:<div className="recordCardGrid">{sites.map(site=><article className="recordCard" key={site.id}><div className="recordCardHead"><div className="recordCardTitle"><span className="recordCardEyebrow">{site.code}</span><h3>{site.name}</h3><small>{site.address||"No address provided"}</small></div><span className={site.is_active?"statusActive":"statusInactive"}>{site.is_active?"Active":"Inactive"}</span></div><div className="recordCardFoot"><div className="siteActions"><button type="button" className="iconAction" title="Edit site" onClick={()=>startEdit(site)}><Pencil size={15}/> Edit</button><button type="button" className={site.is_active?"iconAction deactivate":"iconAction activate"} title={site.is_active?"Deactivate site":"Activate site"} onClick={()=>toggleSite(site)}><Power size={15}/>{site.is_active?"Deactivate":"Activate"}</button></div></div><details className="recordCardDetails"><summary>View complete details <span>→</span></summary><div className="recordCardFields expanded"><div className="recordCardField"><small>Site code</small><b>{site.code}</b></div><div className="recordCardField"><small>Address</small><b>{site.address||"—"}</b></div><div className="recordCardField"><small>Created</small><b>{site.created_at?formatDateTime(site.created_at):"—"}</b></div></div></details></article>)}</div>}
           <div className="siteFootnote"><LockKeyhole size={15}/> Deactivating a site does not delete its existing vehicle, parts or history records.</div>
         </section>}
-        {!["overview","home","my-actions","my-profile","sites","users","employee-directory","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","new-requests","parts-purchasing","parts-receive","receipts","breakdowns","maintenance","general-maintenance","maintenance-history","reports","vehicle-cards","petty-cash"].includes(section) && <ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+        {!["overview","home","my-actions","my-profile","sites","users","employee-directory","vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","new-requests","parts-purchasing","parts-receive","receipts","breakdowns","maintenance","general-maintenance","maintenance-history","reports","vehicle-cards","petty-cash","roles-permissions"].includes(section) && <ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
 
       </div>
     </section>
