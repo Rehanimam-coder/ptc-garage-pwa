@@ -92,13 +92,14 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
     setLoading(true); setMessage("");
     const { data, error } = await supabase.from("user_module_permissions")
       .select("module_key,can_view,can_add,can_edit,can_delete").eq("user_id", userId);
+    const role = users.find(user => user.user_id === userId)?.role || "";
+    const defaults: Record<string, Permission> = {};
+    modules.forEach(module => { defaults[module.key] = blank(module.key, role); });
     if (error) {
       setMessage("Permissions table is not ready yet. Apply the included database migration first. " + error.message);
-      setSaved({}); setDraft({});
+      setSaved(defaults); setDraft(defaults);
     } else {
-      const rows: Record<string, Permission> = {};
-      const role = users.find(user => user.user_id === userId)?.role || "";
-      modules.forEach(module => { rows[module.key] = blank(module.key, role); });
+      const rows: Record<string, Permission> = { ...defaults };
       (data || []).forEach((row: Permission) => { rows[row.module_key] = row; });
       setSaved(rows); setDraft(rows);
     }
@@ -128,7 +129,14 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
     setSaving(true); setMessage("");
     const { error } = await supabase.from("user_module_permissions").delete().eq("user_id", selectedUser);
     if (error) setMessage("Could not reset permissions: " + error.message);
-    else { setSaved({}); setDraft({}); setMessage("Custom permissions removed. Existing role defaults will apply."); }
+    else {
+      const role = selected?.role || "";
+      const defaults: Record<string, Permission> = {};
+      modules.forEach(module => { defaults[module.key] = blank(module.key, role); });
+      setSaved(defaults); setDraft(defaults);
+      setMessage("Custom permissions removed. The matrix has been restored to this user's role defaults.");
+      onUsersChanged?.();
+    }
     setSaving(false);
   }
 
