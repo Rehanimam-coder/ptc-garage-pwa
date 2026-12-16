@@ -149,7 +149,7 @@ export default function Home() {
   async function loadProfile() {
     if (!supabase) { setChecking(false); return; }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setProfile(null); setChecking(false); return; }
+    if (!user) { setProfile(null); setModulePermissions({}); setChecking(false); return; }
     const { data, error } = await supabase.from("profiles").select("user_id,username,full_name,role,site_id,is_active,avatar_url").eq("user_id", user.id).single();
     if (error || !data || !data.is_active) {
       await supabase.auth.signOut();
