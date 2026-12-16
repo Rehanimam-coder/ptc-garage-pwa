@@ -79,6 +79,8 @@ export default function RolePermissions({ onUsersChanged }: { onUsersChanged?: (
       setSaved({}); setDraft({});
     } else {
       const rows: Record<string, Permission> = {};
+      const role = users.find(user => user.user_id === userId)?.role || "";
+      modules.forEach(module => { rows[module.key] = blank(module.key, role); });
       (data || []).forEach((row: Permission) => { rows[row.module_key] = row; });
       setSaved(rows); setDraft(rows);
     }
