@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/date-format";
 import GeneralStoreHistory from "@/components/GeneralStoreHistory";
 import DateInput from "@/components/DateInput";
 
-type Profile = { user_id: string; username: string | null; full_name: string; role: "admin" | "supervisor" | "manager" | "project_manager"; site_id: string | null };
+type Profile = { user_id: string; username: string | null; full_name: string; role: string; site_id: string | null };
 type Site = { id: string; name: string; is_active: boolean };
 type Field = { key: string; label: string; type?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select"; required?: boolean; options?: string[] };
 type Config = { table: string; title: string; description: string; fields: Field[]; adminOnly?: boolean };
