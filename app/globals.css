@@ -1225,3 +1225,8 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .appShell .statTop i,.appShell .quickCard i{background:color-mix(in srgb,var(--accent) 13%,#fff)!important;color:var(--accent)!important}
 .appShell .statCard{border-top:3px solid color-mix(in srgb,var(--accent) 58%,#fff)}
 .appShell .ptcIdTag{background:color-mix(in srgb,var(--accent) 10%,#fff)!important;border-color:color-mix(in srgb,var(--accent) 28%,#fff)!important;color:var(--accent)!important}
+
+/* Keep the dashboard's multi-colour metric palette; use the selected accent for interaction states. */
+.appShell .managerMetricCard:hover{border-color:color-mix(in srgb,var(--accent) 42%,#fff)!important}
+.appShell .managerMetricCard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.appShell .managerMetricCard[aria-pressed="true"]{border-color:var(--accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent),0 4px 12px rgba(15,23,42,.045)!important}
