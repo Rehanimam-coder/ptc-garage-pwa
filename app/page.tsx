@@ -47,6 +47,7 @@ export default function Home() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [themeColor, setThemeColor] = useState("#087a46");
   const [modulePermissions, setModulePermissions] = useState<Record<string, {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}>>({});
   const [counts, setCounts] = useState<Counts>({ inGarage: 0, openOrders: 0, receivedToday: 0, users: 0 });
   const [loading, setLoading] = useState(false);
@@ -386,6 +387,18 @@ export default function Home() {
   }
 
   useEffect(() => { void loadProfile(); }, []);
+  useEffect(() => {
+    if (!profile || !supabase) return;
+    let active = true;
+    const applyTheme = (value: unknown) => {
+      if (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)) setThemeColor(value);
+    };
+    const handleThemeUpdate = (event: Event) => applyTheme((event as CustomEvent<string>).detail);
+    window.addEventListener("ptc-theme-updated", handleThemeUpdate);
+    void supabase.from("app_settings").select("setting_value").eq("setting_key", "primary_color").maybeSingle()
+      .then(({ data }) => { if (active) applyTheme(data?.setting_value?.value); });
+    return () => { active = false; window.removeEventListener("ptc-theme-updated", handleThemeUpdate); };
+  }, [profile?.user_id]);
   useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
@@ -685,7 +698,7 @@ export default function Home() {
   const selectedReceiptTotal=(selectedReceiptOrder?.receipts||[]).reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0);
   const selectedReceiptRemaining=Math.max(0,Number(selectedReceiptOrder?.quantity||0)-selectedReceiptTotal);
 
-  return <ArabicTranslator language={language}><main className="appShell">
+  return <ArabicTranslator language={language}><main className="appShell" style={{ "--accent": themeColor } as React.CSSProperties}>
     <aside className="sidebar"><div className="brand sideBrand"><img className="ptcLogo" src="/ptc-logo.svg" alt="PTC Since 1969"/></div>
       <div className="sideLabel">{tr("WORKSPACE")}</div>
       <nav className="sideNav">
