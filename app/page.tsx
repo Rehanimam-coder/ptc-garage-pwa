@@ -354,7 +354,7 @@ export default function Home() {
   }
 
   useEffect(() => { void loadProfile(); }, []);
-  useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);\n  useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
@@ -710,7 +710,7 @@ export default function Home() {
         </section>}
 
         {section==="breakdowns"&&profile.role==="project_manager"&&<ManagerDashboard profile={profile}/>} 
-         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "manager"&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection}/>}
+         {(section==="breakdowns"||section==="maintenance")&&profile.role !== "manager"&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
         {section==="general-maintenance"&&(profile.role==="admin"||profile.role==="supervisor")&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection}/>}
         {section==="maintenance-history"&&(profile.role==="admin"||profile.role==="supervisor")&&<MaintenanceHistory profile={profile} sites={sites}/>}
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
