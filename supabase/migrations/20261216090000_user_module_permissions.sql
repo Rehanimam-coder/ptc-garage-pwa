@@ -22,6 +22,13 @@ create policy user_module_permissions_admin_select
   on public.user_module_permissions for select
   using (public.current_app_role() = 'admin');
 
+-- Authenticated users may read only their own overrides so the app can apply
+-- the saved navigation and action settings after sign-in.
+drop policy if exists user_module_permissions_self_select on public.user_module_permissions;
+create policy user_module_permissions_self_select
+  on public.user_module_permissions for select
+  using (user_id = auth.uid());
+
 drop policy if exists user_module_permissions_admin_insert on public.user_module_permissions;
 create policy user_module_permissions_admin_insert
   on public.user_module_permissions for insert
