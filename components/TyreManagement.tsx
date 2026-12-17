@@ -86,7 +86,9 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
     if (!supabase) return;
     if (!fitForm.invoice_item_id || !fitForm.tyre_serial_number.trim() || !fitForm.ptc_id.trim() || !fitForm.site_id) { setMessage("Select an invoice item and enter tyre serial number, PTC ID and site."); return; }
     setSaving(true); setMessage("");
-    const { error } = await supabase.from("tyre_fittings").insert({ ...fitForm, tyre_serial_number: fitForm.tyre_serial_number.trim(), ptc_id: fitForm.ptc_id.trim(), remarks: fitForm.remarks.trim() || null, created_by: profile.user_id });
+    const selectedItem = invoices.flatMap(invoice => (invoice.items || []).map((item: any) => ({ ...item, invoice_id: invoice.id }))).find(item => item.id === fitForm.invoice_item_id);
+    if (!selectedItem) { setMessage("Selected invoice item could not be found. Refresh and try again."); setSaving(false); return; }
+    const { error } = await supabase.from("tyre_fittings").insert({ ...fitForm, invoice_id: selectedItem.invoice_id, tyre_serial_number: fitForm.tyre_serial_number.trim(), ptc_id: fitForm.ptc_id.trim(), remarks: fitForm.remarks.trim() || null, created_by: profile.user_id });
     if (error) setMessage("Could not save fitting: " + error.message);
     else { setMessage("Tyre fitting saved successfully."); setFitForm({ invoice_item_id: "", tyre_serial_number: "", ptc_id: "", site_id: "", fitting_date: today(), remarks: "" }); await load(); }
     setSaving(false);
