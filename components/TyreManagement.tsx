@@ -8,11 +8,11 @@ import { Plus, RefreshCw, Search, Download, FileSpreadsheet, Truck, CircleCheck,
 
 type Site = { id: string; name: string; is_active: boolean };
 type Profile = { user_id: string; full_name: string; role: string };
-type ItemDraft = { brand: string; tyre_type: string; quantity: string; unit_price: string };
+type ItemDraft = { brand: string; quantity: string };
 type Invoice = { id: string; supplier_company: string; invoice_number: string; invoice_date: string; received_date: string; remarks: string | null; created_at: string; items: any[] };
-type Fitting = { id: string; invoice_id: string; invoice_item_id: string; tyre_serial_number: string; ptc_id: string; site_id: string; fitting_date: string; remarks: string | null; brand?: string; tyre_type?: string; invoice_number?: string; supplier_company?: string; site_name?: string };
+type Fitting = { id: string; invoice_id: string; invoice_item_id: string; tyre_serial_number: string; ptc_id: string; site_id: string; fitting_date: string; remarks: string | null; brand?: string; invoice_number?: string; supplier_company?: string; site_name?: string };
 
-const blankItem = (): ItemDraft => ({ brand: "", tyre_type: "", quantity: "1", unit_price: "" });
+const blankItem = (): ItemDraft => ({ brand: "", quantity: "1" });
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function TyreManagement({ profile, sites }: { profile: Profile; sites: Site[] }) {
@@ -43,7 +43,7 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
     setInvoices((inv.data || []) as Invoice[]);
     setFittings((fit.data || []).map((row: any) => {
       const item = itemMap.get(row.invoice_item_id);
-      return { ...row, brand: item?.brand, tyre_type: item?.tyre_type, invoice_number: item?.invoice?.invoice_number, supplier_company: item?.invoice?.supplier_company, site_name: siteMap.get(row.site_id) || "—" };
+      return { ...row, brand: item?.brand, invoice_number: item?.invoice?.invoice_number, supplier_company: item?.invoice?.supplier_company, site_name: siteMap.get(row.site_id) || "—" };
     }) as Fitting[]);
     setLoading(false);
   }, [sites]);
@@ -62,19 +62,19 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
   const totalReceived = [...itemStats.values()].reduce((n, x) => n + x.total, 0);
   const totalFitted = [...itemStats.values()].reduce((n, x) => n + x.fitted, 0);
   const pending = Math.max(0, totalReceived - totalFitted);
-  const filteredInvoices = invoices.filter(invoice => [invoice.invoice_number, invoice.supplier_company, ...(invoice.items || []).flatMap((x: any) => [x.brand, x.tyre_type])].some(v => String(v || "").toLowerCase().includes(search.toLowerCase())));
+  const filteredInvoices = invoices.filter(invoice => [invoice.invoice_number, invoice.supplier_company, ...(invoice.items || []).flatMap((x: any) => [x.brand])].some(v => String(v || "").toLowerCase().includes(search.toLowerCase())));
   const selectableItems = invoices.flatMap(invoice => (invoice.items || []).map(item => ({ ...item, invoice, remaining: Math.max(0, Number(item.quantity || 0) - fittings.filter(f => f.invoice_item_id === item.id).length) }))).filter(item => item.remaining > 0);
 
   async function createInvoice(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    const clean = items.filter(x => x.brand.trim() && x.tyre_type.trim() && Number(x.quantity) > 0);
+    const clean = items.filter(x => x.brand.trim() && Number(x.quantity) > 0);
     if (!invoiceForm.supplier_company.trim() || !invoiceForm.invoice_number.trim() || !clean.length) { setMessage("Enter supplier, invoice number and at least one complete tyre item."); return; }
     setSaving(true); setMessage("");
     const { data: invoice, error } = await supabase.from("tyre_invoices").insert({ ...invoiceForm, supplier_company: invoiceForm.supplier_company.trim(), invoice_number: invoiceForm.invoice_number.trim(), remarks: invoiceForm.remarks.trim() || null, created_by: profile.user_id }).select().single();
     if (error || !invoice) setMessage("Could not save invoice: " + (error?.message || "No invoice returned."));
     else {
-      const { error: itemError } = await supabase.from("tyre_invoice_items").insert(clean.map(x => ({ invoice_id: invoice.id, brand: x.brand.trim(), tyre_type: x.tyre_type.trim(), quantity: Number(x.quantity), unit_price: x.unit_price ? Number(x.unit_price) : null })));
+      const { error: itemError } = await supabase.from("tyre_invoice_items").insert(clean.map(x => ({ invoice_id: invoice.id, brand: x.brand.trim(), quantity: Number(x.quantity) })));
       if (itemError) { setMessage("Invoice saved, but tyre items failed: " + itemError.message); }
       else { setMessage("Invoice and tyre items saved successfully."); setInvoiceForm({ supplier_company: "", invoice_number: "", invoice_date: today(), received_date: today(), remarks: "" }); setItems([blankItem()]); await load(); }
     }
@@ -103,8 +103,8 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
   }
 
   function exportRows(rows: Fitting[], fileName: string) {
-    const headers = ["Supplier Company", "Invoice Number", "Brand", "Tyre Type", "Tyre Serial Number", "PTC ID", "Site", "Fitting Date", "Remarks"];
-    const csv = [headers, ...rows.map(r => [r.supplier_company, r.invoice_number, r.brand, r.tyre_type, r.tyre_serial_number, r.ptc_id, r.site_name, r.fitting_date, r.remarks])].map(row => row.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const headers = ["Supplier Company", "Invoice Number", "Brand", "Tyre Serial Number", "PTC ID", "Site", "Fitting Date", "Remarks"];
+    const csv = [headers, ...rows.map(r => [r.supplier_company, r.invoice_number, r.brand, r.tyre_serial_number, r.ptc_id, r.site_name, r.fitting_date, r.remarks])].map(row => row.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = fileName; a.click(); URL.revokeObjectURL(url);
   }
@@ -135,8 +135,8 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
           <label>Tyre Received Date<DateInput value={invoiceForm.received_date} onChange={v => setInvoiceForm({ ...invoiceForm, received_date: v })}/></label>
           <label className="siteAddress">Remarks<input value={invoiceForm.remarks} onChange={e => setInvoiceForm({ ...invoiceForm, remarks: e.target.value })} placeholder="Optional notes"/></label>
         </div>
-        <div className="tyreItemsHeading"><div><h3>Tyre items received</h3><p>One invoice can contain different brands and tyre types.</p></div><button type="button" className="secondaryBtn" onClick={() => setItems([...items, blankItem()])}><Plus size={15}/> Add brand / type</button></div>
-        {items.map((item, i) => <div className="tyreItemRow" key={i}><b>Item {i + 1}</b><label>Brand<input value={item.brand} onChange={e => setItems(items.map((x,j) => j===i?{...x,brand:e.target.value}:x))} required placeholder="Brand"/></label><label>Tyre Type<input value={item.tyre_type} onChange={e => setItems(items.map((x,j) => j===i?{...x,tyre_type:e.target.value}:x))} required placeholder="Type / pattern"/></label><label>Quantity<input type="number" min="1" step="1" value={item.quantity} onChange={e => setItems(items.map((x,j) => j===i?{...x,quantity:e.target.value}:x))} required/></label><label>Unit Price (AED)<input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => setItems(items.map((x,j) => j===i?{...x,unit_price:e.target.value}:x))} placeholder="Optional"/></label>{items.length>1&&<button type="button" className="iconAction deactivate" onClick={() => setItems(items.filter((_,j)=>j!==i))} aria-label="Remove item"><X size={15}/></button>}</div>)}
+        <div className="tyreItemsHeading"><div><h3>Tyre items received</h3><p>One invoice can contain multiple tyre brands.</p></div><button type="button" className="secondaryBtn" onClick={() => setItems([...items, blankItem()])}><Plus size={15}/> Add brand</button></div>
+        {items.map((item, i) => <div className="tyreItemRow" key={i}><b>Item {i + 1}</b><label>Brand<input value={item.brand} onChange={e => setItems(items.map((x,j) => j===i?{...x,brand:e.target.value}:x))} required placeholder="Brand"/></label><label>Quantity<input type="number" min="1" step="1" value={item.quantity} onChange={e => setItems(items.map((x,j) => j===i?{...x,quantity:e.target.value}:x))} required/></label>{items.length>1&&<button type="button" className="iconAction deactivate" onClick={() => setItems(items.filter((_,j)=>j!==i))} aria-label="Remove item"><X size={15}/></button>}</div>)}
         <div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving}>{saving ? "Saving..." : "Save tyre invoice"} <Save size={16}/></button></div></form>
       </div>
       <div className="siteListHeader"><div><h3>Invoice history</h3><p>{invoiceRows.length} invoice(s) · quantity and fitting balance calculated automatically</p></div><div className="tyreSearch"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search invoice, supplier, brand..."/></div></div>
@@ -144,13 +144,13 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
         <div className="tyreInvoiceTop"><div><small>{invoice.supplier_company}</small><h3>{invoice.invoice_number}</h3><span>Invoice date {formatDate(invoice.invoice_date)} · Received {formatDate(invoice.received_date)}</span></div><span className={complete?"tyreStatus complete":"tyreStatus pending"}>{complete?"Completed":"In progress"}</span></div>
         {editingInvoice===invoice.id ? <div className="tyreEditGrid">{["supplier_company","invoice_number","invoice_date","received_date","remarks"].map(k=><label key={k}>{k.replaceAll("_"," ")}<input type={k.includes("date")?"date":"text"} value={editDraft[k]||""} onChange={e=>setEditDraft({...editDraft,[k]:e.target.value})}/></label>)}<button className="primaryBtn" onClick={()=>void saveInvoiceEdit(invoice.id)} disabled={saving}>Save</button><button className="secondaryBtn" onClick={()=>setEditingInvoice(null)}>Cancel</button></div> : <button className="iconAction" onClick={()=>{setEditingInvoice(invoice.id);setEditDraft({supplier_company:invoice.supplier_company,invoice_number:invoice.invoice_number,invoice_date:invoice.invoice_date,received_date:invoice.received_date,remarks:invoice.remarks||""});}}><Pencil size={14}/> Edit invoice</button>}
         <div className="tyreInvoiceStats"><div><small>Total quantity</small><b>{total}</b></div><div><small>Fitted</small><b>{fitted}</b></div><div><small>Remaining</small><b>{remaining}</b></div><div className="tyreProgress"><div><span style={{width:(total?Math.min(100,fitted/total*100):0)+"%"}}/></div><small>{total?Math.round(fitted/total*100):0}% fitted</small></div></div>
-        <div className="tyreItemTable"><div className="tyreItemHeader"><span>Brand</span><span>Tyre Type</span><span>Received</span><span>Fitted</span><span>Pending</span></div>{(invoice.items||[]).map((item:any)=><div className="tyreItemData" key={item.id}><b>{item.brand}</b><span>{item.tyre_type}</span><span>{item.quantity}</span><span>{fittings.filter(f=>f.invoice_item_id===item.id).length}</span><span>{Math.max(0,Number(item.quantity)-fittings.filter(f=>f.invoice_item_id===item.id).length)}</span></div>)}</div>
+        <div className="tyreItemTable"><div className="tyreItemHeader"><span>Brand</span><span>Received</span><span>Fitted</span><span>Pending</span></div>{(invoice.items||[]).map((item:any)=><div className="tyreItemData" key={item.id}><b>{item.brand}</b><span>{item.quantity}</span><span>{fittings.filter(f=>f.invoice_item_id===item.id).length}</span><span>{Math.max(0,Number(item.quantity)-fittings.filter(f=>f.invoice_item_id===item.id).length)}</span></div>)}</div>
       </article>)}{invoiceRows.length===0&&<div className="siteEmpty">No tyre invoices found.</div>}</div>}
     </>}
     {tab === "fitting" && <>
       <div className="siteFormCard tyreFormCard"><div className="siteFormTitle"><div className="siteIcon"><Truck size={20}/></div><div><h3>Record tyre fitting</h3><p>Enter the company serial number only after fitting, along with PTC ID, site and date.</p></div></div>
         <form className="siteForm" onSubmit={addFitting}><div className="siteFields">
-          <label className="siteAddress">Invoice tyre item<select value={fitForm.invoice_item_id} onChange={e=>setFitForm({...fitForm,invoice_item_id:e.target.value})} required><option value="">Select supplier · invoice · brand · type</option>{selectableItems.map(x=><option key={x.id} value={x.id}>{x.invoice.supplier_company} · {x.invoice.invoice_number} · {x.brand} · {x.tyre_type} · {x.remaining} pending</option>)}</select></label>
+          <label className="siteAddress">Invoice tyre item<select value={fitForm.invoice_item_id} onChange={e=>setFitForm({...fitForm,invoice_item_id:e.target.value})} required><option value="">Select supplier · invoice · brand</option>{selectableItems.map(x=><option key={x.id} value={x.id}>{x.invoice.supplier_company} · {x.invoice.invoice_number} · {x.brand} · {x.remaining} pending</option>)}</select></label>
           <label>Company Tyre Serial Number<input value={fitForm.tyre_serial_number} onChange={e=>setFitForm({...fitForm,tyre_serial_number:e.target.value})} required placeholder="Enter serial printed on tyre"/></label>
           <label>PTC ID<input value={fitForm.ptc_id} onChange={e=>setFitForm({...fitForm,ptc_id:e.target.value})} required placeholder="e.g. PTC 255"/></label>
           <label>Site<select value={fitForm.site_id} onChange={e=>setFitForm({...fitForm,site_id:e.target.value})} required><option value="">Select site</option>{sites.filter(s=>s.is_active).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -159,7 +159,7 @@ export default function TyreManagement({ profile, sites }: { profile: Profile; s
         </div><div className="siteFormActions"><button className="primaryBtn siteSave" disabled={saving||selectableItems.length===0}>{saving?"Saving...":"Save fitting details"} <Save size={16}/></button></div>{selectableItems.length===0&&<p className="muted">No pending invoice quantities available for fitting.</p>}</form>
       </div>
       <div className="siteListHeader"><div><h3>Recent fitting entries</h3><p>{fittings.length} tyre(s) recorded against PTC vehicles</p></div></div>
-      <div className="tyreFitTable"><div className="tyreFitHead"><span>Serial Number</span><span>PTC ID</span><span>Brand / Type</span><span>Site</span><span>Fitting Date</span><span>Invoice</span></div>{fittings.map(f=><div className="tyreFitRow" key={f.id}><b>{f.tyre_serial_number}</b><b>{f.ptc_id}</b><span>{f.brand} · {f.tyre_type}</span><span>{f.site_name}</span><span>{formatDate(f.fitting_date)}</span><span>{f.invoice_number}</span></div>)}{fittings.length===0&&<div className="siteEmpty">No fitting records yet.</div>}</div>
+      <div className="tyreFitTable"><div className="tyreFitHead"><span>Serial Number</span><span>PTC ID</span><span>Brand</span><span>Site</span><span>Fitting Date</span><span>Invoice</span></div>{fittings.map(f=><div className="tyreFitRow" key={f.id}><b>{f.tyre_serial_number}</b><b>{f.ptc_id}</b><span>{f.brand}</span><span>{f.site_name}</span><span>{formatDate(f.fitting_date)}</span><span>{f.invoice_number}</span></div>)}{fittings.length===0&&<div className="siteEmpty">No fitting records yet.</div>}</div>
     </>}
     {tab === "reports" && <>
       <div className="siteFormCard tyreReportCard"><div className="siteFormTitle"><div className="siteIcon"><Download size={20}/></div><div><h3>Accounts report</h3><p>Export invoice-wise tyre fitting details with supplier, brand, serial number, PTC ID, site and fitting date.</p></div></div>
