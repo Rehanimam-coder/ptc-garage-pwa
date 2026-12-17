@@ -55,3 +55,28 @@ create policy tyre_items_admin_all on public.tyre_invoice_items for all to authe
 drop policy if exists tyre_fittings_admin_all on public.tyre_fittings;
 create policy tyre_fittings_admin_all on public.tyre_fittings for all to authenticated
   using (public.current_app_role() = 'admin') with check (public.current_app_role() = 'admin');
+
+create or replace function public.validate_tyre_fitting()
+returns trigger language plpgsql set search_path = public as $$
+declare
+  item_invoice_id uuid;
+  item_quantity integer;
+  current_fitted integer;
+begin
+  select invoice_id, quantity into item_invoice_id, item_quantity
+  from public.tyre_invoice_items where id = new.invoice_item_id;
+  if item_invoice_id is null or item_invoice_id <> new.invoice_id then
+    raise exception 'Selected tyre item does not belong to this invoice.';
+  end if;
+  select count(*) into current_fitted from public.tyre_fittings
+  where invoice_item_id = new.invoice_item_id and id <> coalesce(new.id, gen_random_uuid());
+  if current_fitted >= item_quantity then
+    raise exception 'All tyres for this invoice item have already been fitted.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists tyre_fitting_validate_before_write on public.tyre_fittings;
+create trigger tyre_fitting_validate_before_write
+before insert or update on public.tyre_fittings
+for each row execute function public.validate_tyre_fitting();
