@@ -1206,3 +1206,159 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 @media(max-width:1100px){.rolePermissionStats{grid-template-columns:repeat(2,minmax(0,1fr))}.roleGroupsGrid{grid-template-columns:1fr}}
 @media(max-width:700px){.rolePermissionsHero{padding:20px!important;min-height:unset}.rolePermissionsHero h1{font-size:24px!important}.rolePermissionsHero .refreshBtn{margin-top:13px}.rolePermissionStats{gap:8px}.rolePermissionStat{padding:12px;min-height:88px;gap:9px}.rolePermissionStat>span{width:33px;height:33px;flex-basis:33px}.rolePermissionStat strong{font-size:21px}.rolePermissionStat small{font-size:8px}.rolePermissionStat em{font-size:8px}.roleMemberCard,.roleMatrixCard{padding:15px}.roleMemberControls{grid-template-columns:1fr;gap:11px}.roleSelectedIdentity{flex-wrap:wrap}.roleSelectedIdentity .roleRoleTag{margin-left:auto}.roleMatrixHeading{align-items:flex-start}.roleMatrixHeading h3{font-size:17px}.roleGroupsGrid{gap:10px}.roleModuleRow{align-items:flex-start;flex-direction:column;gap:7px;padding:9px 2px}.roleActionChecks{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.roleActionToggle{min-width:0}.roleMatrixFooter{align-items:stretch;flex-direction:column}.roleFooterActions{display:grid;grid-template-columns:1fr 1.2fr}.roleFooterHint{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.roleActionToggle,.roleSaveBtn{transition:none}}
+
+
+/* User-selected workspace accent theme. Dashboard category/status colours remain distinct. */
+.appShell{--accent:#087a46}
+.appShell .primaryBtn,.appShell .siteSave{background:var(--accent)!important}
+.appShell .primaryBtn:hover{background:color-mix(in srgb,var(--accent) 82%,#000)!important}
+.appShell .eyebrow.dark,.appShell .welcome .eyebrow,.appShell .topbar .eyebrow{color:var(--accent)!important}
+.appShell .navItem.active{background:color-mix(in srgb,var(--accent) 11%,#fff)!important;color:color-mix(in srgb,var(--accent) 88%,#10243e)!important;border-color:color-mix(in srgb,var(--accent) 38%,#fff)!important;box-shadow:inset 3px 0 var(--accent),0 2px 5px color-mix(in srgb,var(--accent) 12%,transparent)!important}
+.appShell .navItem.active svg{background:var(--accent)!important;color:#fff!important}
+.appShell .navItem:hover{color:var(--accent)!important}
+.appShell .navGroupTitle:hover,.appShell .logoutBtn:hover{color:var(--accent)!important}
+.appShell .sideBrand{color:var(--accent)!important}
+.appShell .siteIcon,.appShell .comingIcon,.appShell .siteRowIcon{background:color-mix(in srgb,var(--accent) 12%,#fff)!important;color:var(--accent)!important}
+.appShell .siteFields input:focus,.appShell .siteFields select:focus,.appShell .moduleFields input:focus,.appShell .moduleFields select:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)!important}
+.appShell .filterActive{background:color-mix(in srgb,var(--accent) 11%,#fff)!important;border-color:color-mix(in srgb,var(--accent) 35%,#fff)!important;color:var(--accent)!important}
+.appShell .quickCard:hover,.appShell .statCard:hover,.appShell .siteFormCard:hover{border-color:color-mix(in srgb,var(--accent) 38%,#fff)!important}
+.appShell .statTop i,.appShell .quickCard i{background:color-mix(in srgb,var(--accent) 13%,#fff)!important;color:var(--accent)!important}
+.appShell .statCard{border-top:3px solid color-mix(in srgb,var(--accent) 58%,#fff)}
+.appShell .ptcIdTag{background:color-mix(in srgb,var(--accent) 10%,#fff)!important;border-color:color-mix(in srgb,var(--accent) 28%,#fff)!important;color:var(--accent)!important}
+
+/* Keep the dashboard's multi-colour metric palette; use the selected accent for interaction states. */
+.appShell .managerMetricCard:hover{border-color:color-mix(in srgb,var(--accent) 42%,#fff)!important}
+.appShell .managerMetricCard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.appShell .managerMetricCard[aria-pressed="true"]{border-color:var(--accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent),0 4px 12px rgba(15,23,42,.045)!important}
+
+/* Tyre Management */
+
+/* Tyre Management */
+.tyrePage{display:flex;flex-direction:column;gap:18px}
+.tyreMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.tyreMetrics article{background:linear-gradient(145deg,#fff,#f8fbfa);border:1px solid #e2eae7;border-radius:16px;padding:18px 20px;box-shadow:0 5px 18px rgba(18,49,39,.045);display:flex;flex-direction:column;gap:8px}
+.tyreMetrics article span{display:flex;align-items:center;gap:8px;color:#61736b;font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.045em}
+.tyreMetrics article strong{font-size:30px;line-height:1.15;color:#142e25;font-weight:800}
+.tyreMetrics article small{font-size:12px;color:#83918b}
+.tyreTabs{display:flex;gap:8px;border-bottom:1px solid #e3eae7;padding-bottom:10px;flex-wrap:wrap}
+.tyreTabs button{border:1px solid #e4eae7;background:#fff;border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:8px;color:#60716a;font-weight:700;cursor:pointer}
+.tyreTabs button.active{background:#eaf6f0;border-color:#b9dfcb;color:#087a46}
+.tyreFormCard{margin-top:0}
+.tyreItemsHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:20px 0 12px}
+.tyreItemsHeading h3{margin:0;font-size:15px;color:#1d332b}.tyreItemsHeading p{margin:4px 0 0;color:#829089;font-size:12px}
+.tyreItemRow{display:grid;grid-template-columns:55px 1fr 1.3fr 120px 145px 32px;gap:10px;align-items:end;background:#f8fbf9;border:1px solid #e7eeea;border-radius:12px;padding:12px;margin-bottom:9px}
+.tyreItemRow>b{align-self:center;color:#718078;font-size:12px}
+.tyreItemRow label,.tyreEditGrid label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#697970;text-transform:capitalize}
+.tyreItemRow input,.tyreEditGrid input{min-width:0;width:100%;border:1px solid #dce5e0;border-radius:8px;padding:9px 10px;background:#fff;color:#20362d;font:inherit;font-size:13px}
+.tyreSearch{display:flex;align-items:center;gap:8px;border:1px solid #e0e8e3;border-radius:10px;background:#fff;padding:0 12px;min-width:270px;color:#809087}
+.tyreSearch input{border:0;outline:0;padding:10px 0;min-width:0;width:100%;font:inherit;font-size:13px}
+.tyreInvoiceList{display:grid;grid-template-columns:1fr;gap:12px}
+.tyreInvoiceCard{background:#fff;border:1px solid #e4ebe7;border-radius:15px;padding:17px 19px;box-shadow:0 4px 16px rgba(20,45,35,.035)}
+.tyreInvoiceTop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.tyreInvoiceTop small{font-size:11px;color:#72827a;font-weight:750;text-transform:uppercase;letter-spacing:.05em}
+.tyreInvoiceTop h3{margin:3px 0 4px;font-size:18px;color:#1c3329}
+.tyreInvoiceTop span{font-size:12px;color:#85928b}
+.tyreStatus{padding:6px 10px;border-radius:30px;font-size:11px!important;font-weight:750;white-space:nowrap}
+.tyreStatus.complete{background:#e3f7eb;color:#177347}.tyreStatus.pending{background:#fff4dc;color:#98630b}
+.tyreInvoiceStats{display:grid;grid-template-columns:repeat(3,minmax(75px,110px)) minmax(120px,1fr);gap:14px;align-items:center;background:#f7faf8;border-radius:10px;padding:12px 14px;margin:12px 0}
+.tyreInvoiceStats div{display:flex;flex-direction:column;gap:3px}.tyreInvoiceStats small{font-size:10px;color:#84918b}.tyreInvoiceStats b{font-size:17px;color:#20372d}
+.tyreProgress>div{height:7px;border-radius:20px;background:#e4ebe7;overflow:hidden}.tyreProgress>div span{display:block;height:100%;border-radius:20px;background:#15945b}.tyreProgress small{margin-top:5px}
+.tyreItemTable{border:1px solid #edf1ee;border-radius:10px;overflow:hidden}
+.tyreItemHeader,.tyreItemData{display:grid;grid-template-columns:1.1fr 1.3fr repeat(3,90px);gap:10px;padding:10px 12px;align-items:center;font-size:12px}
+.tyreItemHeader{background:#f5f8f6;color:#78867f;font-weight:750;text-transform:uppercase;font-size:10px;letter-spacing:.04em}
+.tyreItemData{border-top:1px solid #eef2ef;color:#58685f}.tyreItemData b{color:#20372d}
+.tyreEditGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto auto;gap:9px;align-items:end;margin:12px 0}
+.tyreFitTable{overflow:auto;border:1px solid #e5ece8;border-radius:12px;background:#fff}
+.tyreFitHead,.tyreFitRow{display:grid;grid-template-columns:1.2fr .8fr 1.2fr .8fr .8fr .9fr;gap:12px;min-width:850px;padding:12px 15px;align-items:center;font-size:12px}
+.tyreFitHead{background:#f5f8f6;color:#74827b;font-size:10px;text-transform:uppercase;font-weight:800;letter-spacing:.04em}
+.tyreFitRow{border-top:1px solid #edf1ee;color:#607067}.tyreFitRow b{color:#1d352a}
+.tyreReportActions{display:flex;gap:10px;flex-wrap:wrap;padding:5px 0}
+.tyreReportActions button{display:flex;align-items:center;gap:8px}
+@media(max-width:900px){.tyreMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tyreItemRow{grid-template-columns:45px 1fr 1fr 90px 110px 28px}.tyreEditGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tyreMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tyreMetrics article{padding:13px}.tyreMetrics article strong{font-size:24px}.tyreMetrics article span{font-size:10px}.tyreItemRow{grid-template-columns:1fr 1fr;align-items:end}.tyreItemRow>b{grid-column:1/-1}.tyreItemRow button{justify-self:start}.tyreItemsHeading{align-items:flex-start}.tyreSearch{min-width:100%}.tyreInvoiceStats{grid-template-columns:repeat(3,1fr)}.tyreProgress{grid-column:1/-1}.tyreItemHeader,.tyreItemData{grid-template-columns:1fr 1fr repeat(3,55px);font-size:10px;padding:9px 7px}.tyreInvoiceCard{padding:13px}.tyreEditGrid{grid-template-columns:1fr 1fr}}
+
+
+/* Premium Tyre Register workspace refresh */
+.appShell .tyrePage{gap:20px;color:#172b43}
+.appShell .tyrePage>.siteIntro{position:relative;overflow:hidden;isolation:isolate;min-height:154px;padding:27px 30px!important;border:1px solid #dce6ef!important;border-radius:18px!important;background:linear-gradient(112deg,#102d49 0%,#1c4567 62%,#2d6277 100%)!important;box-shadow:0 12px 30px rgba(16,45,73,.13)!important}
+.appShell .tyrePage>.siteIntro:after{content:"";position:absolute;z-index:-1;right:-48px;top:-118px;width:330px;height:330px;border:1px solid rgba(255,255,255,.12);border-radius:50%;box-shadow:0 0 0 34px rgba(255,255,255,.035),0 0 0 70px rgba(255,255,255,.025)}
+.appShell .tyrePage>.siteIntro .eyebrow{color:#a9d9d0!important;letter-spacing:.16em;font-size:10px;font-weight:800}
+.appShell .tyrePage>.siteIntro h1{color:#fff!important;font-size:28px!important;font-weight:800;letter-spacing:-.035em;margin:8px 0 6px}
+.appShell .tyrePage>.siteIntro p{color:#d0e0e9!important;font-size:13px;max-width:540px}
+.appShell .tyrePage>.siteIntro .refreshBtn{position:relative;z-index:1;background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.25)!important;color:#fff!important;border-radius:10px!important;min-height:39px;padding:0 14px}
+.appShell .tyreMetrics{gap:12px}
+.appShell .tyreMetrics article{position:relative;overflow:hidden;min-height:126px;padding:17px 18px;background:#fff;border:1px solid #e3eaf0;border-radius:14px;box-shadow:0 3px 12px rgba(20,44,69,.035);transition:transform .18s ease,box-shadow .18s ease}
+.appShell .tyreMetrics article:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(20,44,69,.08)}
+.appShell .tyreMetrics article:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--metric-accent,#287a91)}
+.appShell .tyreMetrics article:nth-child(1){--metric-accent:#287a91}.appShell .tyreMetrics article:nth-child(2){--metric-accent:#21845d}.appShell .tyreMetrics article:nth-child(3){--metric-accent:#d49a35}.appShell .tyreMetrics article:nth-child(4){--metric-accent:#5472ae}
+.appShell .tyreMetrics article span{font-size:10px;letter-spacing:.075em;color:#697d91}
+.appShell .tyreMetrics article span svg{color:var(--metric-accent)}
+.appShell .tyreMetrics article strong{font-size:29px;color:#172e46;letter-spacing:-.04em}
+.appShell .tyreMetrics article small{font-size:11px;color:#8998a7}
+.appShell .tyreTabs{display:flex;gap:5px;padding:5px;background:#edf2f6;border:1px solid #e3eaf0;border-radius:12px;width:max-content;max-width:100%;border-bottom:1px solid #e3eaf0}
+.appShell .tyreTabs button{border:1px solid transparent;background:transparent;border-radius:8px;padding:10px 15px;color:#65788c;font-size:12px;font-weight:750;transition:.15s}
+.appShell .tyreTabs button:hover{background:#fff;color:#263e56}
+.appShell .tyreTabs button.active{background:#fff;border-color:#dce5ec;color:var(--accent,#087a46);box-shadow:0 2px 6px rgba(19,43,66,.07)}
+.appShell .tyrePage .siteFormCard,.appShell .tyreReportCard{padding:22px 24px!important;border:1px solid #e1e8ee!important;border-radius:15px!important;box-shadow:0 4px 16px rgba(20,44,69,.045)!important;background:#fff}
+.appShell .tyrePage .siteFormTitle{align-items:center;padding-bottom:17px;margin-bottom:17px;border-bottom:1px solid #edf1f4}
+.appShell .tyrePage .siteFormTitle .siteIcon{width:42px;height:42px;border-radius:11px;background:#eaf2f6!important;color:#27647a!important}
+.appShell .tyrePage .siteFormTitle h3{font-size:16px;color:#1b334b;font-weight:800;letter-spacing:-.015em}
+.appShell .tyrePage .siteFormTitle p{font-size:11px;color:#8292a2}
+.appShell .tyrePage .siteFields{gap:14px 16px}
+.appShell .tyrePage .siteFields label{font-size:10px;font-weight:800;letter-spacing:.045em;color:#53687c;text-transform:uppercase}
+.appShell .tyrePage .siteFields input,.appShell .tyrePage .siteFields select{height:42px;border:1px solid #dce5ec;border-radius:8px;background:#fbfcfd;color:#20374d;font-size:12px;padding:0 12px;transition:border .15s,box-shadow .15s}
+.appShell .tyrePage .siteFields input:focus,.appShell .tyrePage .siteFields select:focus{background:#fff;border-color:var(--accent,#087a46)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#087a46) 11%,transparent)!important}
+.appShell .tyreItemsHeading{padding-top:17px;margin:2px 0 12px;border-top:1px solid #edf1f4}
+.appShell .tyreItemsHeading h3{font-size:13px;font-weight:800;color:#243d55}
+.appShell .tyreItemsHeading p{font-size:11px;color:#8796a5}
+.appShell .tyreItemRow{grid-template-columns:48px minmax(180px,1.5fr) minmax(100px,.65fr) 30px;gap:12px;align-items:center;padding:12px 14px;background:#f7f9fb;border:1px solid #e5ebf0;border-radius:10px}
+.appShell .tyreItemRow>b{font-size:10px;color:#8191a0;text-transform:uppercase;letter-spacing:.07em}
+.appShell .tyreItemRow label{font-size:9px;font-weight:800;letter-spacing:.06em;color:#60758a;text-transform:uppercase}
+.appShell .tyreItemRow input{height:39px;border:1px solid #dce5ec;border-radius:7px;background:#fff;padding:0 10px;font-size:12px;color:#1e354c}
+.appShell .tyrePage .secondaryBtn{border:1px solid #d8e2e9;background:#fff;color:#3d6077;border-radius:8px;font-size:11px;font-weight:750;min-height:36px;padding:0 12px}
+.appShell .tyrePage .secondaryBtn:hover{background:#f3f7f9;border-color:#b8cbd8}
+.appShell .tyrePage .siteSave{min-height:42px;padding:0 18px;border-radius:9px!important;font-size:12px;font-weight:800;box-shadow:0 4px 10px color-mix(in srgb,var(--accent,#087a46) 20%,transparent)}
+.appShell .tyrePage .siteListHeader{align-items:center;gap:14px;margin:5px 0 0}
+.appShell .tyrePage .siteListHeader h3{font-size:15px;font-weight:800;color:#1d354d}
+.appShell .tyrePage .siteListHeader p{font-size:11px;color:#8393a2}
+.appShell .tyreSearch{min-height:39px;border:1px solid #dfe7ed;border-radius:9px;min-width:300px}
+.appShell .tyreSearch input{font-size:11px}
+.appShell .tyreInvoiceCard{padding:19px 21px;border:1px solid #e1e8ee;border-radius:14px;box-shadow:0 3px 13px rgba(20,44,69,.035)}
+.appShell .tyreInvoiceTop{align-items:center;padding-bottom:13px;border-bottom:1px solid #edf1f4}
+.appShell .tyreInvoiceTop small{font-size:9px;letter-spacing:.1em;color:#8191a1}
+.appShell .tyreInvoiceTop h3{font-size:17px;color:#1a334c;letter-spacing:-.02em}
+.appShell .tyreInvoiceTop>div>span{font-size:10px;color:#8796a5}
+.appShell .tyreStatus{padding:6px 10px;border-radius:6px;font-size:9px!important;letter-spacing:.04em;text-transform:uppercase}
+.appShell .tyreInvoiceStats{background:#f6f8fa;border:1px solid #edf1f4;border-radius:9px;padding:12px 14px}
+.appShell .tyreInvoiceStats small{font-size:9px;letter-spacing:.045em;text-transform:uppercase;font-weight:750;color:#8292a1}
+.appShell .tyreInvoiceStats b{font-size:16px;color:#203a53}
+.appShell .tyreProgress>div{height:6px;background:#e3eaf0}
+.appShell .tyreProgress>div span{background:var(--accent,#087a46)}
+.appShell .tyreItemTable,.appShell .tyreFitTable{border:1px solid #e6ecf1;border-radius:9px}
+.appShell .tyreItemHeader,.appShell .tyreFitHead{background:#f3f6f8;color:#718397;font-size:9px;letter-spacing:.075em;padding:11px 13px}
+.appShell .tyreItemData,.appShell .tyreFitRow{padding:11px 13px;color:#5f7386;font-size:11px}
+.appShell .tyreItemData b,.appShell .tyreFitRow b{color:#233d55;font-weight:750}
+.appShell .tyreFitTable{box-shadow:0 3px 13px rgba(20,44,69,.03)}
+.appShell .tyreFitRow{min-height:47px}
+.appShell .tyreReportActions{gap:9px}
+.appShell .tyreReportActions button{min-height:40px;border-radius:8px;font-size:11px}
+.appShell .tyreEditGrid{padding:14px;background:#f7f9fb;border:1px solid #e5ebf0;border-radius:10px}
+.appShell .tyreEditGrid input{height:37px}
+.appShell .tyrePage .siteSuccess,.appShell .tyrePage .siteError{border-radius:9px;font-size:11px;padding:11px 14px}
+@media(max-width:700px){
+ .appShell .tyrePage>.siteIntro{padding:20px!important;min-height:140px}
+ .appShell .tyrePage>.siteIntro h1{font-size:23px!important}
+ .appShell .tyreMetrics article{min-height:108px;padding:13px}
+ .appShell .tyreMetrics article strong{font-size:24px}
+ .appShell .tyreTabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .appShell .tyreTabs button{justify-content:center;padding:10px 5px;font-size:10px}
+ .appShell .tyrePage .siteFormCard,.appShell .tyreReportCard{padding:16px!important}
+ .appShell .tyreItemRow{grid-template-columns:1fr 1fr;gap:9px}
+ .appShell .tyreItemRow>b{grid-column:1/-1}
+ .appShell .tyreItemRow label:first-of-type{grid-column:1/2}
+ .appShell .tyreItemRow button{grid-column:2;justify-self:end}
+ .appShell .tyrePage .siteListHeader{align-items:flex-start;flex-direction:column}
+ .appShell .tyreSearch{width:100%;min-width:0}
+ .appShell .tyreInvoiceCard{padding:14px}
+ .appShell .tyreInvoiceTop{align-items:flex-start}
+}

@@ -15,6 +15,7 @@ import ReferencePages from "@/components/ReferencePages";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import ArabicTranslator from "@/components/ArabicTranslator";
 import PettyCashTracker from "@/components/PettyCashTracker";
+import TyreManagement from "@/components/TyreManagement";
 import RolePermissions from "@/components/RolePermissions";
 import { Wrench, CarFront, Package, ClipboardList, Users, Building2, LogOut, LockKeyhole, LayoutDashboard, ArrowUpRight, RefreshCw, Boxes, Plus, Pencil, Power, X, MapPin, ChevronDown, Gauge, AlertTriangle, FileBarChart2, Bell, UserRound, Home as HomeIcon, Truck, ShoppingCart, BriefcaseBusiness, MessageCircle, BarChart3, ShieldCheck, Settings, Upload, Activity, BrainCircuit, HelpCircle, Database, ClipboardCheck, CalendarClock, ContactRound, PackageSearch, History, Trash2, Wallet } from "lucide-react";
 
@@ -47,6 +48,7 @@ export default function Home() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [themeColor, setThemeColor] = useState("#087a46");
   const [modulePermissions, setModulePermissions] = useState<Record<string, {can_view:boolean;can_add:boolean;can_edit:boolean;can_delete:boolean}>>({});
   const [counts, setCounts] = useState<Counts>({ inGarage: 0, openOrders: 0, receivedToday: 0, users: 0 });
   const [loading, setLoading] = useState(false);
@@ -69,7 +71,7 @@ export default function Home() {
     if (language !== "ar") return value;
     const words: Record<string,string> = {
       "OVERVIEW":"نظرة عامة","WORKSPACE":"مساحة العمل","VEHICLE MANAGEMENT":"إدارة المركبات","MAINTENANCE":"الصيانة","WORKSHOP & MAINTENANCE":"الورشة والصيانة","PARTS AND SERVICES":"قطع الغيار والخدمات","COLLABORATION":"التعاون","INSIGHTS":"التقارير والتحليلات","ADMINISTRATION":"الإدارة","SUPPORT":"الدعم",
-      "Dashboard":"لوحة التحكم","My actions":"إجراءاتي","Home":"الرئيسية","Notifications":"الإشعارات","My profile":"ملفي الشخصي","Vehicle IN":"دخول المركبة","Vehicle OUT":"خروج المركبة","IN History":"سجل الدخول","OUT History":"سجل الخروج","PTC assets":"أصول PTC","Breakdown dashboard":"لوحة الأعطال","Breakdowns and jobs":"الأعطال والأعمال","Preventive maintenance":"الصيانة الوقائية","Maintenance History":"سجل الصيانة","Parts Order":"طلب قطع الغيار","Parts Received":"قطع الغيار المستلمة","Parts Order History":"سجل طلبات القطع","Parts Received History":"سجل استلام القطع","General Stores":"المخازن العامة","Parts and purchasing":"قطع الغيار والمشتريات","Tasks and projects":"المهام والمشاريع","Private chat":"المحادثة الخاصة","Report Creation":"إنشاء التقارير","Centralized reports":"التقارير المركزية","Employee directory":"دليل الموظفين","Users":"المستخدمون","Roles and permissions":"الأدوار والصلاحيات","Master data":"البيانات الرئيسية","Site Management":"إدارة المواقع","Audit history":"سجل التدقيق","Settings":"الإعدادات","Historical imports":"استيراد السجلات السابقة","System health":"حالة النظام","Ask PTC data":"اسأل بيانات PTC","Help and user guide":"المساعدة ودليل المستخدم","Sign out":"تسجيل الخروج","System online":"النظام متصل","Purpose of Visit":"الغرض من الزيارة","Select purpose":"اختر الغرض","Vehicle Breakdown":"عطل في المركبة","Maintenance":"الصيانة","Preventive Maintenance":"الصيانة الوقائية","General Maintenance":"الصيانة العامة","Inspection":"الفحص","Tyre Change / Repair":"تغيير / إصلاح الإطارات","Battery Issue":"مشكلة البطارية","Accident Repair":"إصلاح أضرار الحوادث","Electrical Work":"الأعمال الكهربائية","Washing / Cleaning":"الغسيل / التنظيف","Other":"أخرى"
+      "Dashboard":"لوحة التحكم","My actions":"إجراءاتي","Home":"الرئيسية","Notifications":"الإشعارات","My profile":"ملفي الشخصي","Vehicle IN":"دخول المركبة","Vehicle OUT":"خروج المركبة","IN History":"سجل الدخول","OUT History":"سجل الخروج","PTC assets":"أصول PTC","Breakdown dashboard":"لوحة الأعطال","Breakdowns and jobs":"الأعطال والأعمال","Preventive maintenance":"الصيانة الوقائية","Maintenance History":"سجل الصيانة","Parts Order":"طلب قطع الغيار","Parts Received":"قطع الغيار المستلمة","Parts Order History":"سجل طلبات القطع","Parts Received History":"سجل استلام القطع","General Stores":"المخازن العامة","Parts and purchasing":"قطع الغيار والمشتريات","Tasks and projects":"المهام والمشاريع","Private chat":"المحادثة الخاصة","Report Creation":"إنشاء التقارير","Centralized reports":"التقارير المركزية","Employee directory":"دليل الموظفين","Users":"المستخدمون","Roles and permissions":"الأدوار والصلاحيات","Master data":"البيانات الرئيسية","Site Management":"إدارة المواقع","Audit history":"سجل التدقيق","Settings":"الإعدادات","Tyre Management":"إدارة الإطارات","Historical imports":"استيراد السجلات السابقة","System health":"حالة النظام","Ask PTC data":"اسأل بيانات PTC","Help and user guide":"المساعدة ودليل المستخدم","Sign out":"تسجيل الخروج","System online":"النظام متصل","Purpose of Visit":"الغرض من الزيارة","Select purpose":"اختر الغرض","Vehicle Breakdown":"عطل في المركبة","Maintenance":"الصيانة","Preventive Maintenance":"الصيانة الوقائية","General Maintenance":"الصيانة العامة","Inspection":"الفحص","Tyre Change / Repair":"تغيير / إصلاح الإطارات","Battery Issue":"مشكلة البطارية","Accident Repair":"إصلاح أضرار الحوادث","Electrical Work":"الأعمال الكهربائية","Washing / Cleaning":"الغسيل / التنظيف","Other":"أخرى"
     };
     return words[value] || value;
   };
@@ -386,11 +388,23 @@ export default function Home() {
   }
 
   useEffect(() => { void loadProfile(); }, []);
+  useEffect(() => {
+    if (!profile || !supabase) return;
+    let active = true;
+    const applyTheme = (value: unknown) => {
+      if (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)) setThemeColor(value);
+    };
+    const handleThemeUpdate = (event: Event) => applyTheme((event as CustomEvent<string>).detail);
+    window.addEventListener("ptc-theme-updated", handleThemeUpdate);
+    void supabase.from("app_settings").select("setting_value").eq("setting_key", "primary_color").maybeSingle()
+      .then(({ data }) => { if (active) applyTheme(data?.setting_value?.value); });
+    return () => { active = false; window.removeEventListener("ptc-theme-updated", handleThemeUpdate); };
+  }, [profile?.user_id]);
   useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
-  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history","tyre-management"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile?.role === "project_manager" && ["ptc-assets","breakdowns"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(()=>{if(profile&&["parts-order","orders","parts-receive","receipts"].includes(section)){void loadPartsOrders();void loadVehicles();if(profile.role==="admin")void loadSites();}},[profile,section]);
   useEffect(() => {
@@ -652,6 +666,7 @@ export default function Home() {
             {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
       {label:"FINANCE",items:[{id:"petty-cash",label:"Petty Cash Tracker",icon:Wallet}]},
+      ...(profile.role==="admin" ? [{label:"FLEET OPERATIONS",items:[{id:"tyre-management",label:"Tyre Management",icon:Truck}]}] : []),
       ...(profile.role==="admin" ? [
         {label:"ADMINISTRATION",items:[{id:"employee-directory",label:"Employee directory",icon:ContactRound},{id:"users",label:"Users",icon:Users},{id:"roles-permissions",label:"Roles and permissions",icon:ShieldCheck},{id:"master-data",label:"Master data",icon:Database},{id:"sites",label:"Site Management",icon:Building2},{id:"audit-history",label:"Audit history",icon:ClipboardList},{id:"settings",label:"Settings",icon:Settings},{id:"historical-imports",label:"Historical imports",icon:Upload},{id:"system-health",label:"System health",icon:Activity},{id:"ask-ptc-data",label:"Ask PTC data",icon:BrainCircuit},{id:"vehicle-cards",label:"Vehicle Cards",icon:CarFront}]}
       ] : []),
@@ -685,7 +700,7 @@ export default function Home() {
   const selectedReceiptTotal=(selectedReceiptOrder?.receipts||[]).reduce((sum:number,r:any)=>sum+Number(r.quantity_received||0),0);
   const selectedReceiptRemaining=Math.max(0,Number(selectedReceiptOrder?.quantity||0)-selectedReceiptTotal);
 
-  return <ArabicTranslator language={language}><main className="appShell">
+  return <ArabicTranslator language={language}><main className="appShell" style={{ "--accent": themeColor } as React.CSSProperties}>
     <aside className="sidebar"><div className="brand sideBrand"><img className="ptcLogo" src="/ptc-logo.svg" alt="PTC Since 1969"/></div>
       <div className="sideLabel">{tr("WORKSPACE")}</div>
       <nav className="sideNav">
@@ -763,6 +778,7 @@ export default function Home() {
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
         {section==="vehicle-cards"&&profile.role==="admin"&&<VehicleCards profile={profile} sites={sites}/>}
         {section==="petty-cash"&&profile.role==="admin"&&<PettyCashTracker profile={profile}/> }
+        {section==="tyre-management"&&profile.role==="admin"&&<TyreManagement profile={profile} sites={sites}/> }
         {["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history"].includes(section) && <VehicleRepairWorkflow section={section} profile={profile} sites={sites} permissions={modulePermissions[section]} />}
 
         {section==="employee-directory" && profile.role==="admin" && <section className="sitePage">
