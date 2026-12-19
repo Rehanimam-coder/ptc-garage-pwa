@@ -197,8 +197,9 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         setMessage("Employee maintenance record updated and linked history synchronized.");
       } else {
         const names = selectedEmployees.map(emp => emp.full_name);
-        const { data: historyRow, error: historyError } = await supabase.from("maintenance_history").insert({
-          maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
+        const historyId = crypto.randomUUID();
+        const { error: historyError } = await supabase.from("maintenance_history").insert({
+          id: historyId, maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
           vehicle_number: common.vehicle_name, vehicle_type: common.vehicle_name,
           site_id: siteId, source_site: siteLabel(siteId),
           work_description: common.work_description, work_spare_parts: common.work_description,
@@ -206,16 +207,16 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
           work_details: names.map(name => ({ name, work_done: common.work_description })),
           source_sheet: "Daily Maintenance", source_file: "PTC Garage App - Employee Maintenance Sync",
           created_by: profile.user_id
-        }).select("id").single();
+        });
         if (historyError) throw historyError;
         const { error: insertError } = await supabase.from("employee_maintenance_updates").insert(selectedEmployees.map(emp => ({
           ...common, employee_id: emp.id, employee_name: emp.full_name, employee_code: emp.employee_code,
-          maintenance_history_id: historyRow.id,
+          maintenance_history_id: historyId,
           supervisor_user_id: profile.user_id, supervisor_name: profile.full_name,
           created_by: profile.user_id
         })));
         if (insertError) {
-          await supabase.from("maintenance_history").delete().eq("id", historyRow.id);
+          await supabase.from("maintenance_history").delete().eq("id", historyId);
           throw insertError;
         }
         setMessage(`Work update saved for ${selectedEmployees.length} employee(s) and added once to Daily Maintenance History.`);
