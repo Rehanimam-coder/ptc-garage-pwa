@@ -642,14 +642,14 @@ export default function Home() {
     ? [
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"parts-receive",label:"Confirm Parts Received",icon:Boxes},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"employee-maintenance-update",label:"Employee Maintenance Update",icon:Wrench}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"employee-maintenance-update",label:"Employee Work Updates",icon:Users}]},
       {label:"ACCOUNT",items:[{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
     : [
       {label:"OVERVIEW",items:[{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard},{id:"my-actions",label:"My actions",icon:ClipboardCheck},{id:"home",label:"Home",icon:HomeIcon},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:ClipboardList},{id:"employee-maintenance-records",label:"Employee Maintenance Records",icon:Users},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:ClipboardList},{id:"employee-maintenance-records",label:"Employee Maintenance Reports",icon:Users},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock}]},
       {label:"PARTS AND SERVICES",items:[{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
             {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
@@ -694,7 +694,7 @@ export default function Home() {
         {visibleNavGroups.map(group=><div className="navGroup" key={group.label}>
           <div className="navGroupTitle"><span>{tr(group.label)}</span></div>
           <div className="navGroupItems">
-            {group.items.map(item=><button key={item.id} className={section===item.id?"navItem active":"navItem"} onClick={()=>setSection(item.id)}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
+            {group.items.map(item=><button key={item.id} className={`${section===item.id?"navItem active":"navItem"}${item.id==="employee-maintenance-update"||item.id==="employee-maintenance-records"?" employeeMaintenanceNavItem":""}`} onClick={()=>setSection(item.id)}><item.icon size={17}/><span>{tr(item.label)}</span></button>)}
           </div>
         </div>)}
       </nav>
