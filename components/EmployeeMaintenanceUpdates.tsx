@@ -130,12 +130,18 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
 
   function exportReport() {
     const headings = ["Date", "Site", "PTC ID", "Vehicle / Equipment", "Employee", "Designation", "Employee Code", "Work Description", "Start Time", "End Time", "Duration", "Supervisor"];
-    const rows = filteredRecords.map(r => [
-      displayDate(r.maintenance_date), siteLabel(r.site_id), r.ptc_id, r.vehicle_name, r.employee_name,
-      employees.find(emp => emp.id === r.employee_id)?.designation || "", r.employee_code, r.work_description, String(r.start_time || "").slice(0, 5),
-      String(r.end_time || "").slice(0, 5), durationLabel(r.duration_minutes),
-      supervisors[r.supervisor_user_id] || r.supervisor_name || ""
-    ]);
+    const exportedDurationKeys = new Set<string>();
+    const rows = filteredRecords.map(r => {
+      const durationKey = r.maintenance_history_id || r.id;
+      const showDuration = !exportedDurationKeys.has(durationKey);
+      exportedDurationKeys.add(durationKey);
+      return [
+        displayDate(r.maintenance_date), siteLabel(r.site_id), r.ptc_id, r.vehicle_name, r.employee_name,
+        employees.find(emp => emp.id === r.employee_id)?.designation || "", r.employee_code, r.work_description, String(r.start_time || "").slice(0, 5),
+        String(r.end_time || "").slice(0, 5), showDuration ? durationLabel(r.duration_minutes) : "",
+        supervisors[r.supervisor_user_id] || r.supervisor_name || ""
+      ];
+    });
     const csv = [headings, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -318,12 +324,20 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
       <div className="siteTableWrap employeeMaintenancePrintTable" style={{ overflowX: "auto" }}><table className="siteTable" style={{ minWidth: 1050, width: "100%" }}>
         <thead><tr><th>Date</th><th>Employee</th><th>Designation</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th className="employeeMaintenanceNoPrint">Actions</th></>}</tr></thead>
-        <tbody>{filteredRecords.map(row => <tr key={row.id}>
-          <td>{displayDate(row.maintenance_date)}</td><td><b>{row.employee_name}</b>{row.employee_code && <small style={{ display: "block" }}>{row.employee_code}</small>}</td><td>{employees.find(emp => emp.id === row.employee_id)?.designation || "—"}</td>
-          <td>{row.ptc_id || "—"}</td><td>{row.vehicle_name || "—"}</td><td>{siteLabel(row.site_id)}</td>
-          <td style={{ whiteSpace: "normal", minWidth: 220 }}>{row.work_description}</td><td>{String(row.start_time || "").slice(0,5) || "—"}</td><td>{String(row.end_time || "").slice(0,5) || "—"}</td><td><b>{durationLabel(row.duration_minutes)}</b></td>
-          {isAdmin && <><td>{supervisors[row.supervisor_user_id] || row.supervisor_name || "—"}</td><td className="employeeMaintenanceNoPrint"><div className="siteActions"><button type="button" className="iconAction" onClick={() => startEdit(row)}><Pencil size={14}/> Edit</button><button type="button" className="iconAction deactivate" onClick={() => void deleteRecord(row)}><Trash2 size={14}/> Delete</button></div></td></>}
-        </tr>)}</tbody>
+        <tbody>{(() => {
+          const displayedDurationKeys = new Set<string>();
+          return filteredRecords.map(row => {
+            const durationKey = row.maintenance_history_id || row.id;
+            const showDuration = !displayedDurationKeys.has(durationKey);
+            displayedDurationKeys.add(durationKey);
+            return <tr key={row.id}>
+              <td>{displayDate(row.maintenance_date)}</td><td><b>{row.employee_name}</b>{row.employee_code && <small style={{ display: "block" }}>{row.employee_code}</small>}</td><td>{employees.find(emp => emp.id === row.employee_id)?.designation || "—"}</td>
+              <td>{row.ptc_id || "—"}</td><td>{row.vehicle_name || "—"}</td><td>{siteLabel(row.site_id)}</td>
+              <td style={{ whiteSpace: "normal", minWidth: 220 }}>{row.work_description}</td><td>{String(row.start_time || "").slice(0,5) || "—"}</td><td>{String(row.end_time || "").slice(0,5) || "—"}</td><td><b>{showDuration ? durationLabel(row.duration_minutes) : "—"}</b></td>
+              {isAdmin && <><td>{supervisors[row.supervisor_user_id] || row.supervisor_name || "—"}</td><td className="employeeMaintenanceNoPrint"><div className="siteActions"><button type="button" className="iconAction" onClick={() => startEdit(row)}><Pencil size={14}/> Edit</button><button type="button" className="iconAction deactivate" onClick={() => void deleteRecord(row)}><Trash2 size={14}/> Delete</button></div></td></>}
+            </tr>;
+          });
+        })()}</tbody>
       </table></div>}
     {!isAdmin && <p className="siteFootnote">Your Supervisor ID is automatically attached to each submission. Admin can review, edit and delete submitted records.</p>}
     <style jsx global>{`
