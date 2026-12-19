@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Plus, Pencil, Trash2, RefreshCw, Save, X, Download, Users } from "lucide-react";
+import { Plus, Pencil, Trash2, RefreshCw, Save, X, Download, Users, Printer } from "lucide-react";
 
 type Profile = { user_id: string; full_name: string; username?: string | null; role: string; site_id: string | null };
 type Site = { id: string; name: string; code?: string; is_active?: boolean };
@@ -115,6 +115,8 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     });
     setError(""); setMessage(""); setFormOpen(true);
   }
+  function printReport() { window.print(); }
+
   function exportReport() {
     const headings = ["Date", "Site", "PTC ID", "Vehicle / Equipment", "Employee", "Employee Code", "Work Description", "Start Time", "End Time", "Duration", "Supervisor"];
     const rows = filteredRecords.map(r => [
@@ -178,14 +180,17 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     else { setMessage("Employee maintenance record deleted."); await loadAll(); }
   }
 
-  return <section className="sitePage">
+  return <section className="sitePage employeeMaintenancePrint">
     <div className="siteIntro">
       <div><span className="eyebrow dark">{isAdmin ? "ADMIN REPORTS" : "SUPERVISOR UPDATE"}</span>
         <h1>{isAdmin ? "Employee Maintenance Records & Reports" : "Employee Maintenance Update"}</h1>
         <p>{isAdmin ? "Filter employee work by site, employee, supervisor and date, then export the report." : "Add the full work team for each vehicle. One vehicle can have multiple employees on the same work update."}</p>
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {isAdmin && <button type="button" className="primaryBtn" onClick={exportReport} disabled={!filteredRecords.length}><Download size={16}/> Export report (CSV)</button>}
+      <div className="employeeMaintenanceNoPrint" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {isAdmin && <>
+          <button type="button" className="primaryBtn" onClick={exportReport} disabled={!filteredRecords.length}><Download size={16}/> Export report (CSV)</button>
+          <button type="button" className="secondaryBtn" onClick={printReport} disabled={!filteredRecords.length}><Printer size={16}/> Print / Save PDF</button>
+        </>}
         <button type="button" className="refreshBtn" onClick={() => void loadAll()}><RefreshCw size={16}/> Refresh</button>
         {!isAdmin && <button type="button" className="primaryBtn" onClick={startAdd}><Plus size={16}/> Add update</button>}
       </div>
@@ -232,15 +237,33 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
 
     <div className="siteListHeader"><div><h3>{isAdmin ? "Employee maintenance report" : "Your submitted updates"}</h3><p>{filteredRecords.length} employee work records · same vehicle may appear for multiple team members</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
     {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
-      <div className="siteTableWrap" style={{ overflowX: "auto" }}><table className="siteTable" style={{ minWidth: 1050, width: "100%" }}>
-        <thead><tr><th>Date</th><th>Employee</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th>Actions</th></>}</tr></thead>
+      <div className="siteTableWrap employeeMaintenancePrintTable" style={{ overflowX: "auto" }}><table className="siteTable" style={{ minWidth: 1050, width: "100%" }}>
+        <thead><tr><th>Date</th><th>Employee</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th className="employeeMaintenanceNoPrint">Actions</th></>}</tr></thead>
         <tbody>{filteredRecords.map(row => <tr key={row.id}>
           <td>{displayDate(row.maintenance_date)}</td><td><b>{row.employee_name}</b>{row.employee_code && <small style={{ display: "block" }}>{row.employee_code}</small>}</td>
           <td>{row.ptc_id || "—"}</td><td>{row.vehicle_name || "—"}</td><td>{siteLabel(row.site_id)}</td>
           <td style={{ whiteSpace: "normal", minWidth: 220 }}>{row.work_description}</td><td>{String(row.start_time || "").slice(0,5) || "—"}</td><td>{String(row.end_time || "").slice(0,5) || "—"}</td><td><b>{durationLabel(row.duration_minutes)}</b></td>
-          {isAdmin && <><td>{supervisors[row.supervisor_user_id] || row.supervisor_name || "—"}</td><td><div className="siteActions"><button type="button" className="iconAction" onClick={() => startEdit(row)}><Pencil size={14}/> Edit</button><button type="button" className="iconAction deactivate" onClick={() => void deleteRecord(row)}><Trash2 size={14}/> Delete</button></div></td></>}
+          {isAdmin && <><td>{supervisors[row.supervisor_user_id] || row.supervisor_name || "—"}</td><td className="employeeMaintenanceNoPrint"><div className="siteActions"><button type="button" className="iconAction" onClick={() => startEdit(row)}><Pencil size={14}/> Edit</button><button type="button" className="iconAction deactivate" onClick={() => void deleteRecord(row)}><Trash2 size={14}/> Delete</button></div></td></>}
         </tr>)}</tbody>
       </table></div>}
     {!isAdmin && <p className="siteFootnote">Your Supervisor ID is automatically attached to each submission. Admin can review, edit and delete submitted records.</p>}
+    <style jsx global>{`
+      @media print {
+        @page { size: A4 landscape; margin: 10mm; }
+        body * { visibility: hidden !important; }
+        .employeeMaintenancePrint, .employeeMaintenancePrint * { visibility: visible !important; }
+        .employeeMaintenancePrint { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+        .employeeMaintenanceNoPrint, .employeeMaintenancePrint .siteActions { display: none !important; }
+        .employeeMaintenancePrint .siteIntro { margin-bottom: 12px !important; }
+        .employeeMaintenancePrint .siteIntro h1 { font-size: 18pt !important; }
+        .employeeMaintenancePrint .siteIntro p { font-size: 9pt !important; }
+        .employeeMaintenancePrint .siteFormCard { box-shadow: none !important; break-inside: avoid; padding: 8px !important; margin-bottom: 8px !important; }
+        .employeeMaintenancePrint .siteListHeader { margin: 8px 0 !important; }
+        .employeeMaintenancePrint .siteTableWrap { overflow: visible !important; }
+        .employeeMaintenancePrint table { min-width: 0 !important; width: 100% !important; border-collapse: collapse !important; font-size: 7.5pt !important; }
+        .employeeMaintenancePrint th, .employeeMaintenancePrint td { padding: 4px 5px !important; border: 1px solid #999 !important; color: #111 !important; }
+        .employeeMaintenancePrint tr { break-inside: avoid; }
+      }
+    `}</style>
   </section>;
 }
