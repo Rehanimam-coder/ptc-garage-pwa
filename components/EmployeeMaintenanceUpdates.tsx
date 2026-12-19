@@ -240,8 +240,8 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     {isAdmin && <div className="siteFormCard" style={{ marginBottom: 16 }}>
       <div className="siteFormTitle"><div className="siteIcon"><Download size={18}/></div><div><h3>Report filters</h3><p>Refine the report by site, employee, supervisor and maintenance date.</p></div></div>
       <div className="employeeDirectoryFilters">
-        <label>Site<select value={filterSite} onChange={e => setFilterSite(e.target.value)}><option value="all">All sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label>Employee<select value={filterEmployee} onChange={e => setFilterEmployee(e.target.value)}><option value="all">All employees</option>{employees.map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}</select></label>
+        <label>Site<select value={filterSite} onChange={e => { const nextSite = e.target.value; setFilterSite(nextSite); if (filterEmployee !== "all" && !employees.some(emp => emp.id === filterEmployee && (nextSite === "all" || emp.site_id === nextSite))) setFilterEmployee("all"); }}><option value="all">All sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label>Employee<select value={filterEmployee} onChange={e => setFilterEmployee(e.target.value)}><option value="all">All employees</option>{employees.filter(emp => filterSite === "all" || emp.site_id === filterSite).map(e => <option key={e.id} value={e.id}>{e.full_name}{e.employment_status !== "Active" ? " (Inactive)" : ""}</option>)}</select></label>
         <label>Supervisor<select value={filterSupervisor} onChange={e => setFilterSupervisor(e.target.value)}><option value="all">All supervisors</option>{Object.entries(supervisors).map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         <label>From date<input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}/></label>
         <label>To date<input type="date" value={toDate} onChange={e => setToDate(e.target.value)}/></label>
