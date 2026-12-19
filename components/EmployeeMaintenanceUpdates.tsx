@@ -174,12 +174,14 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         if (!current) throw new Error("The employee work record could not be found. Refresh and try again.");
         const employee = selectedEmployees[0];
         if (current.maintenance_history_id) {
+          const linkedNames = records.filter(row => row.maintenance_history_id === current.maintenance_history_id)
+            .map(row => row.id === editingId ? selectedEmployees[0].full_name : row.employee_name);
           const { error: historyError } = await supabase.from("maintenance_history").update({
             maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
             vehicle_number: common.vehicle_name, vehicle_type: common.vehicle_name,
             site_id: siteId, source_site: siteLabel(siteId),
             work_description: common.work_description, work_spare_parts: common.work_description,
-            mechanic_name: selectedEmployees.map(emp => emp.full_name).join(", ")
+            mechanic_name: linkedNames.join(", ")
           }).eq("id", current.maintenance_history_id);
           if (historyError) throw historyError;
           const { error: siblingsError } = await supabase.from("employee_maintenance_updates")
@@ -295,14 +297,14 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     else {
       if (row.maintenance_history_id) {
         const remaining = records.filter(item => item.maintenance_history_id === row.maintenance_history_id && item.id !== row.id);
-        if (!remaining.length) {
-          const history = dailyHistory.find(item => item.id === row.maintenance_history_id);
-          if (history?.source_file === "PTC Garage App - Employee Maintenance Sync") {
-            const { error: historyDeleteError } = await supabase.from("maintenance_history").delete().eq("id", row.maintenance_history_id);
-            if (historyDeleteError) setError("Employee record deleted, but linked history could not be removed: " + historyDeleteError.message);
-          }
-        } else {
+        const history = dailyHistory.find(item => item.id === row.maintenance_history_id);
+        if (remaining.length) {
           await supabase.from("maintenance_history").update({ mechanic_name: remaining.map(item => item.employee_name).join(", ") }).eq("id", row.maintenance_history_id);
+        } else if (history?.source_file === "PTC Garage App - Employee Maintenance Sync") {
+          const { error: historyDeleteError } = await supabase.from("maintenance_history").delete().eq("id", row.maintenance_history_id);
+          if (historyDeleteError) setError("Employee record deleted, but linked history could not be removed: " + historyDeleteError.message);
+        } else {
+          await supabase.from("maintenance_history").update({ mechanic_name: null }).eq("id", row.maintenance_history_id);
         }
       }
       if (!error) setMessage("Employee maintenance record deleted.");
