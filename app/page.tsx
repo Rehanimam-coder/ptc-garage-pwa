@@ -170,7 +170,7 @@ export default function Home() {
     return Boolean(role && defaults[role]?.[action]?.includes(moduleKey));
   };
   const canModuleAction = (moduleKey: string, action: "can_view" | "can_add" | "can_edit" | "can_delete") =>
-    profile?.role === "admin" || (modulePermissions[moduleKey] ? modulePermissions[moduleKey][action] : roleDefaultAction(profile?.role, moduleKey, action));
+    profile?.role === "admin" || (profile?.role === "supervisor" && moduleKey === "employee-maintenance-update" && (action === "can_view" || action === "can_add")) || (modulePermissions[moduleKey] ? modulePermissions[moduleKey][action] : roleDefaultAction(profile?.role, moduleKey, action));
 
   async function loadProfile() {
     if (!supabase) { setChecking(false); return; }
@@ -388,7 +388,7 @@ export default function Home() {
 
   useEffect(() => { void loadProfile(); }, []);
   useEffect(() => { if (profile?.role === "admin" && section === "sites") void loadSites(); }, [profile, section]);
-  useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
+  useEffect(() => { if (profile && profile.role !== "admin" && !(profile.role === "supervisor" && section === "employee-maintenance-update") && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history","employee-maintenance-records"].includes(section)) void loadSites(); }, [profile, section]);
