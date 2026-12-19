@@ -209,8 +209,8 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       <article className="employeeMaintenanceStat"><span>TOTAL WORK HOURS</span><strong>{(reportStats.totalMinutes / 60).toFixed(1)}h</strong><small>Combined recorded duration</small></article>
     </div>
 
-    {message && <div className="siteSuccess" style={{ marginBottom: 14 }}>{message}</div>
-    {error && <div className="siteError" style={{ marginBottom: 14 }}>{error}</div>}
+    {message && <div className="siteSuccess" style={{ marginBottom: 14 }}>{message}</div>}
+    {error && <div className="siteError" style={{ marginBottom: 14 }}>{error}</div>}}
 
     {formOpen && <form className="siteFormCard employeeMaintenanceForm" onSubmit={save}>
       <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>{editingId ? "Edit employee work record" : "Record vehicle work team"}</h3><p>{isAdmin ? "Review and correct the employee, work details and recorded timings." : "Select every team member who worked on this vehicle. Each employee will be linked to the same work entry."}</p></div></div>
