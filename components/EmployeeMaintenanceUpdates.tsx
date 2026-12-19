@@ -45,9 +45,6 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [dailyHistory, setDailyHistory] = useState<DailyHistoryRow[]>([]);
-  const [assigningHistory, setAssigningHistory] = useState<DailyHistoryRow | null>(null);
-  const [assignmentEmployeeIds, setAssignmentEmployeeIds] = useState<string[]>([]);
-  const [assignmentSaving, setAssignmentSaving] = useState(false);
   const [supervisors, setSupervisors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -229,67 +226,6 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     setSaving(false);
   }
 
-  async function startAssignHistory(row: DailyHistoryRow) {
-    if (!supabase) return;
-    const { data, error: linkError } = await supabase.from("employee_maintenance_updates")
-      .select("employee_id").eq("maintenance_history_id", row.id);
-    if (linkError) { setError("Could not load assigned employees: " + linkError.message); return; }
-    setAssigningHistory(row);
-    setAssignmentEmployeeIds((data || []).map((item: any) => item.employee_id).filter(Boolean));
-    setError(""); setMessage("");
-  }
-
-  async function saveHistoryAssignments() {
-    if (!isAdmin || !supabase || !assigningHistory || assignmentSaving) return;
-    const selected = employees.filter(emp => assignmentEmployeeIds.includes(emp.id));
-    if (selected.some(emp => emp.site_id !== assigningHistory.site_id)) {
-      setError("All selected employees must belong to the Daily Maintenance entry's site."); return;
-    }
-    setAssignmentSaving(true); setError(""); setMessage("");
-    try {
-      const { data: existing, error: existingError } = await supabase.from("employee_maintenance_updates")
-        .select("id,employee_id,start_time,end_time,duration_minutes,supervisor_user_id,supervisor_name,created_by")
-        .eq("maintenance_history_id", assigningHistory.id);
-      if (existingError) throw existingError;
-      const existingByEmployee = new Map((existing || []).map((row: any) => [row.employee_id, row]));
-      const selectedIds = new Set(selected.map(emp => emp.id));
-      const removeIds = (existing || []).filter((row: any) => !selectedIds.has(row.employee_id)).map((row: any) => row.id);
-      if (removeIds.length) {
-        const { error: deleteError } = await supabase.from("employee_maintenance_updates").delete().in("id", removeIds);
-        if (deleteError) throw deleteError;
-      }
-      const history = assigningHistory;
-      for (const emp of selected) {
-        const old: any = existingByEmployee.get(emp.id);
-        const payload: any = {
-          maintenance_history_id: history.id, maintenance_date: history.maintenance_date,
-          employee_id: emp.id, employee_name: emp.full_name, employee_code: emp.employee_code,
-          ptc_id: history.ptc_id || "", vehicle_name: history.vehicle_type || history.vehicle_number || null,
-          site_id: history.site_id, work_description: history.work_description || history.work_spare_parts,
-          start_time: old?.start_time ?? null, end_time: old?.end_time ?? null,
-          duration_minutes: old?.duration_minutes ?? null,
-          supervisor_user_id: old?.supervisor_user_id || profile.user_id,
-          supervisor_name: old?.supervisor_name || "Admin Assigned",
-          created_by: old?.created_by || profile.user_id,
-          updated_at: new Date().toISOString()
-        };
-        const result = old
-          ? await supabase.from("employee_maintenance_updates").update(payload).eq("id", old.id)
-          : await supabase.from("employee_maintenance_updates").insert(payload);
-        if (result.error) throw result.error;
-      }
-      const { error: historyUpdateError } = await supabase.from("maintenance_history").update({
-        mechanic_name: selected.map(emp => emp.full_name).join(", ") || null
-      }).eq("id", history.id);
-      if (historyUpdateError) throw historyUpdateError;
-      setMessage("Employees assigned to Daily Maintenance History and Employee Maintenance Report synchronized.");
-      setAssigningHistory(null); setAssignmentEmployeeIds([]);
-      await loadAll();
-    } catch (e: any) {
-      setError("Could not assign employees: " + (e?.message || "Unknown error"));
-    } finally { setAssignmentSaving(false); }
-  }
-
   async function deleteRecord(row: RecordRow) {
     if (!isAdmin || !supabase || !window.confirm("Permanently delete this employee maintenance record?")) return;
     setError(""); setMessage("");
@@ -373,31 +309,6 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         <label>From date<input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}/></label>
         <label>To date<input type="date" value={toDate} onChange={e => setToDate(e.target.value)}/></label>
       </div>
-    </div>}
-
-    {isAdmin && <div className="siteFormCard" style={{ marginBottom: 16 }}>
-      <div className="siteFormTitle"><div className="siteIcon"><Users size={18}/></div><div><h3>Daily Maintenance – assign employees</h3><p>Choose employees for Admin-entered Daily Maintenance history. Assigned work will appear in the Employee Maintenance Report.</p></div></div>
-      <div style={{ display: "grid", gap: 8 }}>
-        {dailyHistory.map(row => {
-          const assigned = records.filter(item => item.maintenance_history_id === row.id);
-          return <div key={row.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: 10, border: "1px solid var(--border, #ddd)", borderRadius: 9 }}>
-            <div><b>{row.ptc_id || "No PTC ID"} · {row.work_description || row.work_spare_parts}</b><small style={{ display: "block", color: "#64748b" }}>{displayDate(row.maintenance_date || "")} · {siteLabel(row.site_id || "")} · {assigned.length ? assigned.map(x => x.employee_name).join(", ") : "No employees assigned"}</small></div>
-            <button type="button" className="secondaryBtn" onClick={() => void startAssignHistory(row)}>{assigned.length ? "Edit employees" : "Assign employees"}</button>
-          </div>;
-        })}
-        {!dailyHistory.length && <div className="siteEmpty">No Daily Maintenance history entries found.</div>}
-      </div>
-    </div>}
-
-    {assigningHistory && isAdmin && <div className="siteFormCard" style={{ marginBottom: 16 }}>
-      <div className="siteFormTitle"><div className="siteIcon"><Users size={18}/></div><div><h3>Assign employees to Daily Maintenance</h3><p>{assigningHistory.ptc_id || "PTC"} · {assigningHistory.work_description || assigningHistory.work_spare_parts}</p></div></div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 18px" }}>
-        {employees.filter(emp => emp.site_id === assigningHistory.site_id).map(emp => <label key={emp.id} style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 190 }}>
-          <input type="checkbox" checked={assignmentEmployeeIds.includes(emp.id)} onChange={e => setAssignmentEmployeeIds(ids => e.target.checked ? [...ids, emp.id] : ids.filter(id => id !== emp.id))}/>
-          <span>{emp.employee_code ? emp.employee_code + " · " : ""}{emp.full_name}{emp.employment_status !== "Active" ? " (Inactive)" : ""}</span>
-        </label>)}
-      </div>
-      <div className="siteFormActions"><button type="button" className="primaryBtn" disabled={assignmentSaving} onClick={() => void saveHistoryAssignments()}><Save size={16}/>{assignmentSaving ? "Saving..." : "Save employee assignments"}</button><button type="button" className="secondaryBtn" onClick={() => { setAssigningHistory(null); setAssignmentEmployeeIds([]); }}>Cancel</button></div>
     </div>}
 
     <div className="siteListHeader"><div><h3>{isAdmin ? "Maintenance activity register" : "My submitted work updates"}</h3><p>{filteredRecords.length} employee work records · team members are listed individually under each vehicle job</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
