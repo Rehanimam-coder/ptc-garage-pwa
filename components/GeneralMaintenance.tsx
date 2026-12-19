@@ -21,12 +21,12 @@ function parseWhatsAppMaintenance(message: string, sites: Site[], assignedSiteNa
   let inTime = "";
   let outTime = "";
   const workLines: WorkLine[] = [];
-  const idPattern = /^(?:PTC\s*ID\s*[:#-]?\s*)?([A-Z]{1,5})[\s-]*(\d{1,})(?:\b.*)?$/i;
+  const idPattern = /^(?:PTC\s*ID\s*[:#-]?\s*)?([A-Z]{1,5}(?:-[A-Z]{1,5})?)([-\s]*)(\d{1,})(?:\b.*)?$/i;
   const numericIdPattern = /^(\d{2,})(?:[.\s].*)?$/;
   for (const line of lines) {
     const idMatch = line.match(idPattern);
     const numericMatch = line.match(numericIdPattern);
-    if (!ptcId && idMatch) { ptcId = (idMatch[1] + "-" + idMatch[2]).toUpperCase(); continue; }
+    if (!ptcId && idMatch) { ptcId = (idMatch[1] + (idMatch[2].includes("-") ? "-" : "") + idMatch[3]).toUpperCase(); continue; }
     if (!ptcId && numericMatch) { ptcId = numericMatch[1]; continue; }
     const siteMatch = sites.find(s => s.is_active && s.name.toLowerCase() === line.toLowerCase());
     if (!site && siteMatch) { site = siteMatch; continue; }
@@ -131,29 +131,34 @@ export default function GeneralMaintenance({ profile, sites, onNavigate, permiss
   useEffect(() => { void loadBreakdownHistory(); }, [profile.role, profile.site_id]);
   useEffect(() => { if (!isAdmin && profile.site_id && supabase) { void supabase.from("sites").select("name").eq("id", profile.site_id).maybeSingle().then(({data}) => setAssignedSiteName(data?.name || "")); } }, [isAdmin, profile.site_id]);
   useEffect(() => {
-    const entered = ptcId.trim();
+    const entered = ptcId.trim().toUpperCase();
     if (!entered) { setVehicleLookup(""); setVehicleType(""); return; }
     if (!supabase) { setVehicleLookup("Vehicle master verification is unavailable."); return; }
-    // Users may enter only the numeric PTC ID (e.g. 122) or the full fleet code.
-    // Match the numeric suffix against the Vehicle Master, then display its official code.
-    const numericId = entered.match(/(\d+)\s*$/)?.[1] || "";
-    if (!numericId) { setVehicleType(""); setVehicleLookup("Enter a valid numeric PTC ID."); return; }
     let active = true;
     setVehicleType("");
     setVehicleLookup("Verifying PTC ID…");
     const timer = window.setTimeout(async () => {
       const { data, error } = await supabase!.from("ptc_assets")
         .select("ptc_id,vehicle_category,fleet_category,asset_name")
-        .ilike("ptc_id", "%-" + numericId)
-        .limit(1)
-        .maybeSingle();
+        .ilike("ptc_id", entered)
+        .limit(2);
       if (!active) return;
       if (error) { setVehicleLookup("Could not verify PTC ID. Please check and try again."); return; }
-      if (!data) { setVehicleLookup("PTC ID " + numericId + " not found in Vehicle Master. Please verify the ID."); return; }
-      const officialPtcId = String(data.ptc_id || entered).trim().toUpperCase();
-      const type = String(data.vehicle_category || data.asset_name || data.fleet_category || "").trim();
-      // Keep the official fleet prefix (TR-/TP-/GR-) in the form and saved history.
-      if (officialPtcId && officialPtcId !== entered) setPtcId(officialPtcId);
+      if (!data || data.length === 0) {
+        setVehicleLookup("PTC ID " + entered + " not found in Vehicle Master. Please verify the full ID.");
+        return;
+      }
+      if (data.length > 1) {
+        setVehicleLookup("More than one matching PTC ID found. Please enter the complete official ID.");
+        return;
+      }
+      const asset = data[0];
+      const officialPtcId = String(asset.ptc_id || entered).trim().toUpperCase();
+      const type = String(asset.vehicle_category || asset.asset_name || asset.fleet_category || "").trim();
+      if (officialPtcId !== entered) {
+        setVehicleLookup("PTC ID mismatch. Enter the official ID: " + officialPtcId);
+        return;
+      }
       if (type) { setVehicleType(type); setVehicleLookup("Verified · " + officialPtcId); }
       else { setVehicleLookup("PTC ID verified, but Vehicle Type is missing in Vehicle Master."); }
     }, 350);
