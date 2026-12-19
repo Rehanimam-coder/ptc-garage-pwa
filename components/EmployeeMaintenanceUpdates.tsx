@@ -98,6 +98,12 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
   ).sort((a, b) => b.maintenance_date.localeCompare(a.maintenance_date) || a.ptc_id?.localeCompare(b.ptc_id || "") || a.employee_name.localeCompare(b.employee_name)), [records, filterSite, filterEmployee, filterSupervisor, fromDate, toDate]);
   const selectedEmployees = employees.filter(e => form.employee_ids.includes(e.id));
   const duration = durationMinutes(form.start_time, form.end_time);
+  const reportStats = useMemo(() => ({
+    records: filteredRecords.length,
+    vehicles: new Set(filteredRecords.map(r => (r.ptc_id || "").trim()).filter(Boolean)).size,
+    employees: new Set(filteredRecords.map(r => r.employee_id || r.employee_name)).size,
+    totalMinutes: filteredRecords.reduce((sum, r) => sum + Number(r.duration_minutes || 0), 0)
+  }), [filteredRecords]);
 
   function startAdd() {
     setEditingId("");
@@ -182,9 +188,9 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
 
   return <section className="sitePage employeeMaintenancePrint">
     <div className="siteIntro">
-      <div><span className="eyebrow dark">{isAdmin ? "ADMIN REPORTS" : "SUPERVISOR UPDATE"}</span>
-        <h1>{isAdmin ? "Employee Maintenance Records & Reports" : "Employee Maintenance Update"}</h1>
-        <p>{isAdmin ? "Filter employee work by site, employee, supervisor and date, then export the report." : "Add the full work team for each vehicle. One vehicle can have multiple employees on the same work update."}</p>
+      <div><span className="eyebrow dark">{isAdmin ? "WORKFORCE ANALYTICS" : "WORKSHOP OPERATIONS"}</span>
+        <h1>{isAdmin ? "Employee Maintenance Reports" : "Employee Work Updates"}</h1>
+        <p>{isAdmin ? "Review team activity across sites, analyse working hours and export filtered maintenance reports." : "Record the complete team working on each vehicle, with work timings and automatic duration tracking."}</p>
       </div>
       <div className="employeeMaintenanceNoPrint" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {isAdmin && <>
@@ -196,11 +202,18 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       </div>
     </div>
 
-    {message && <div className="siteSuccess" style={{ marginBottom: 14 }}>{message}</div>}
+    <div className="employeeMaintenanceStats">
+      <article className="employeeMaintenanceStat"><span>{isAdmin ? "FILTERED WORK RECORDS" : "MY WORK RECORDS"}</span><strong>{reportStats.records.toLocaleString()}</strong><small>{isAdmin ? "Matching current report filters" : "Updates submitted by your account"}</small></article>
+      <article className="employeeMaintenanceStat"><span>VEHICLES SERVICED</span><strong>{reportStats.vehicles.toLocaleString()}</strong><small>Distinct PTC IDs in this view</small></article>
+      <article className="employeeMaintenanceStat"><span>TEAM MEMBERS</span><strong>{reportStats.employees.toLocaleString()}</strong><small>Employees represented in the records</small></article>
+      <article className="employeeMaintenanceStat"><span>TOTAL WORK HOURS</span><strong>{(reportStats.totalMinutes / 60).toFixed(1)}h</strong><small>Combined recorded duration</small></article>
+    </div>
+
+    {message && <div className="siteSuccess" style={{ marginBottom: 14 }}>{message}</div>
     {error && <div className="siteError" style={{ marginBottom: 14 }}>{error}</div>}
 
     {formOpen && <form className="siteFormCard employeeMaintenanceForm" onSubmit={save}>
-      <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>{editingId ? "Edit employee maintenance record" : "New vehicle work-team update"}</h3><p>{isAdmin ? "Admin can correct any submitted record." : "Select every employee who worked on this vehicle. A separate employee record will be saved for each person."}</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon"><Users size={20}/></div><div><h3>{editingId ? "Edit employee work record" : "Record vehicle work team"}</h3><p>{isAdmin ? "Review and correct the employee, work details and recorded timings." : "Select every team member who worked on this vehicle. Each employee will be linked to the same work entry."}</p></div></div>
       <div className="siteFields">
         <label>Date<input type="date" value={form.maintenance_date} onChange={e => setForm(v => ({ ...v, maintenance_date: e.target.value }))} required/></label>
         {isAdmin && <label>Site<select value={form.site_id} onChange={e => setForm(v => ({ ...v, site_id: e.target.value, employee_ids: [] }))} required><option value="">Select site</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
@@ -225,7 +238,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     </form>}
 
     {isAdmin && <div className="siteFormCard" style={{ marginBottom: 16 }}>
-      <div className="siteFormTitle"><div className="siteIcon"><Download size={18}/></div><div><h3>Report filters</h3><p>Apply filters, then export only the matching rows.</p></div></div>
+      <div className="siteFormTitle"><div className="siteIcon"><Download size={18}/></div><div><h3>Report filters</h3><p>Refine the report by site, employee, supervisor and maintenance date.</p></div></div>
       <div className="employeeDirectoryFilters">
         <label>Site<select value={filterSite} onChange={e => setFilterSite(e.target.value)}><option value="all">All sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>Employee<select value={filterEmployee} onChange={e => setFilterEmployee(e.target.value)}><option value="all">All employees</option>{employees.map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}</select></label>
@@ -235,7 +248,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       </div>
     </div>}
 
-    <div className="siteListHeader"><div><h3>{isAdmin ? "Employee maintenance report" : "Your submitted updates"}</h3><p>{filteredRecords.length} employee work records · same vehicle may appear for multiple team members</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
+    <div className="siteListHeader"><div><h3>{isAdmin ? "Maintenance activity register" : "My submitted work updates"}</h3><p>{filteredRecords.length} employee work records · team members are listed individually under each vehicle job</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
     {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
       <div className="siteTableWrap employeeMaintenancePrintTable" style={{ overflowX: "auto" }}><table className="siteTable" style={{ minWidth: 1050, width: "100%" }}>
         <thead><tr><th>Date</th><th>Employee</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th className="employeeMaintenanceNoPrint">Actions</th></>}</tr></thead>
@@ -248,12 +261,31 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       </table></div>}
     {!isAdmin && <p className="siteFootnote">Your Supervisor ID is automatically attached to each submission. Admin can review, edit and delete submitted records.</p>}
     <style jsx global>{`
+
+      .employeeMaintenanceStats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 18px; }
+      .employeeMaintenanceStat { background:linear-gradient(145deg,#fff 0%,#f8fafc 100%); border:1px solid #e2e8f0; border-radius:14px; padding:15px 17px; box-shadow:0 4px 14px rgba(15,23,42,.045); min-width:0; }
+      .employeeMaintenanceStat span { display:block; color:#64748b; font-size:10px; font-weight:800; letter-spacing:.075em; line-height:1.4; }
+      .employeeMaintenanceStat strong { display:block; color:#0f2747; font-size:26px; font-weight:800; line-height:1.25; margin:7px 0 3px; font-variant-numeric:tabular-nums; }
+      .employeeMaintenanceStat small { display:block; color:#64748b; font-size:11px; line-height:1.4; }
+      .employeeMaintenancePrint .siteIntro h1 { letter-spacing:-.025em; }
+      .employeeMaintenancePrint .siteFormCard { border:1px solid #e2e8f0; border-radius:15px; box-shadow:0 5px 18px rgba(15,23,42,.04); }
+      .employeeMaintenancePrint .siteTable { border-collapse:separate; border-spacing:0; }
+      .employeeMaintenancePrint .siteTable thead th { background:#f1f5f9; color:#334155; font-size:11px; font-weight:800; letter-spacing:.035em; text-transform:uppercase; }
+      .employeeMaintenancePrint .siteTable tbody tr:hover { background:#f8fafc; }
+      .sidebar .employeeMaintenanceNavItem { border:1px solid transparent; }
+      .sidebar .employeeMaintenanceNavItem.active { background:linear-gradient(90deg,rgba(37,99,235,.13),rgba(37,99,235,.045)); border-color:rgba(59,130,246,.2); color:#1d4ed8; font-weight:750; }
+      @media (max-width: 900px) { .employeeMaintenanceStats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+      @media (max-width: 480px) { .employeeMaintenanceStats { gap:8px; } .employeeMaintenanceStat { padding:12px; } .employeeMaintenanceStat strong { font-size:22px; } }
       @media print {
         @page { size: A4 landscape; margin: 10mm; }
         body * { visibility: hidden !important; }
         .employeeMaintenancePrint, .employeeMaintenancePrint * { visibility: visible !important; }
         .employeeMaintenancePrint { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
         .employeeMaintenanceNoPrint, .employeeMaintenancePrint .siteActions { display: none !important; }
+        .employeeMaintenanceStats { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:6px !important; margin-bottom:8px !important; }
+        .employeeMaintenanceStat { padding:7px !important; box-shadow:none !important; border-radius:4px !important; }
+        .employeeMaintenanceStat strong { font-size:15pt !important; margin:3px 0 !important; }
+        .employeeMaintenanceStat span, .employeeMaintenanceStat small { font-size:7pt !important; }
         .employeeMaintenancePrint .siteIntro { margin-bottom: 12px !important; }
         .employeeMaintenancePrint .siteIntro h1 { font-size: 18pt !important; }
         .employeeMaintenancePrint .siteIntro p { font-size: 9pt !important; }
