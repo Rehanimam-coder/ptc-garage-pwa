@@ -34,7 +34,7 @@ create policy employee_maintenance_updates_select
   on public.employee_maintenance_updates for select to authenticated
   using (
     current_app_role() = 'admin'
-    or (current_app_role() = 'supervisor' and site_id = current_app_site_id())
+    or (current_app_role() = 'supervisor' and site_id = current_app_site_id() and supervisor_user_id = auth.uid())
   );
 
 drop policy if exists employee_maintenance_updates_supervisor_insert on public.employee_maintenance_updates;
