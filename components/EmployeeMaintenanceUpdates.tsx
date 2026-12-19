@@ -10,8 +10,8 @@ type Employee = { id: string; employee_code: string | null; full_name: string; d
 type RecordRow = {
   id: string; maintenance_date: string; employee_id: string | null; employee_name: string;
   employee_code: string | null; ptc_id: string | null; vehicle_name: string | null;
-  site_id: string; work_description: string; start_time: string; end_time: string;
-  duration_minutes: number | null; start_time: string | null; end_time: string | null; maintenance_history_id?: string | null; supervisor_user_id: string; supervisor_name: string; created_at: string;
+  site_id: string; work_description: string; start_time: string | null; end_time: string | null;
+  duration_minutes: number | null; maintenance_history_id?: string | null; supervisor_user_id: string; supervisor_name: string; created_at: string;
 };
 type DailyHistoryRow = { id:string; maintenance_date:string|null; ptc_id:string|null; vehicle_number:string|null; vehicle_type:string|null; site_id:string|null; work_description:string|null; work_spare_parts:string; mechanic_name:string|null; source_file:string|null };
 type FormState = {
@@ -68,7 +68,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     const employeeQuery = isAdmin
       ? supabase.from("employee_directory").select("id,employee_code,full_name,designation,site_id,employment_status").order("full_name")
       : supabase.from("employee_directory").select("id,employee_code,full_name,designation,site_id,employment_status").eq("employment_status", "Active").order("full_name");
-    const [employeeResult, recordResult, siteResult] = await Promise.all([
+    const [employeeResult, recordResult, siteResult, historyResult] = await Promise.all([
       employeeQuery,
       supabase.from("employee_maintenance_updates").select("*").order("maintenance_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000),
       suppliedSites.length ? Promise.resolve({ data: suppliedSites, error: null }) : supabase.from("sites").select("id,name,code,is_active").order("name"),
