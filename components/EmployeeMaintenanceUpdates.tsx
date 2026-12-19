@@ -195,7 +195,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       </div>
     </div>}
 
-    <div className="siteListHeader"><div><h3>{isAdmin ? "Submitted employee work" : "Updates from your assigned site"}</h3><p>{filteredRecords.length} records · grouped by employee and date</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
+    <div className="siteListHeader"><div><h3>{isAdmin ? "Submitted employee work" : "Your submitted updates"}</h3><p>{filteredRecords.length} records · grouped by employee and date</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
     {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
       <div className="siteTableWrap" style={{ overflowX: "auto" }}><table className="siteTable" style={{ minWidth: 1050, width: "100%" }}>
         <thead><tr><th>Date</th><th>Employee</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th>Actions</th></>}</tr></thead>
