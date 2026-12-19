@@ -60,8 +60,11 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
   async function loadAll() {
     if (!supabase) return;
     setLoading(true); setError("");
+    const employeeQuery = isAdmin
+      ? supabase.from("employee_directory").select("id,employee_code,full_name,designation,site_id,employment_status").order("full_name")
+      : supabase.from("employee_directory").select("id,employee_code,full_name,designation,site_id,employment_status").eq("employment_status", "Active").order("full_name");
     const [employeeResult, recordResult, siteResult] = await Promise.all([
-      supabase.from("employee_directory").select("id,employee_code,full_name,designation,site_id,employment_status").eq("employment_status", "Active").order("full_name"),
+      employeeQuery,
       supabase.from("employee_maintenance_updates").select("*").order("maintenance_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000),
       suppliedSites.length ? Promise.resolve({ data: suppliedSites, error: null }) : supabase.from("sites").select("id,name,code,is_active").order("name")
     ]);
