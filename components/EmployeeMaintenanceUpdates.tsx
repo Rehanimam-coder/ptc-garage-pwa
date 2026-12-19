@@ -100,7 +100,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     && (filterSupervisor === "all" || r.supervisor_user_id === filterSupervisor)
     && (!fromDate || r.maintenance_date >= fromDate)
     && (!toDate || r.maintenance_date <= toDate)
-  ).sort((a, b) => b.maintenance_date.localeCompare(a.maintenance_date) || a.ptc_id?.localeCompare(b.ptc_id || "") || a.employee_name.localeCompare(b.employee_name)), [records, filterSite, filterEmployee, filterSupervisor, fromDate, toDate]);
+  ).sort((a, b) => b.maintenance_date.localeCompare(a.maintenance_date) || (a.ptc_id || "").localeCompare(b.ptc_id || "") || (a.maintenance_history_id || a.id).localeCompare(b.maintenance_history_id || b.id) || a.employee_name.localeCompare(b.employee_name)), [records, filterSite, filterEmployee, filterSupervisor, fromDate, toDate]);
   const selectedEmployees = employees.filter(e => form.employee_ids.includes(e.id));
   const duration = durationMinutes(form.start_time, form.end_time);
   const reportStats = useMemo(() => ({
@@ -326,13 +326,34 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         <thead><tr><th>Date</th><th>Employee</th><th>Designation</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th className="employeeMaintenanceNoPrint">Actions</th></>}</tr></thead>
         <tbody>{(() => {
           const displayedDurationKeys = new Set<string>();
+          const groupSizes = new Map<string, number>();
+          const groupColors = [
+            { bg: "#eff6ff", border: "#2563eb", pill: "#dbeafe", text: "#1d4ed8" },
+            { bg: "#f0fdfa", border: "#0d9488", pill: "#ccfbf1", text: "#0f766e" },
+            { bg: "#faf5ff", border: "#9333ea", pill: "#f3e8ff", text: "#7e22ce" },
+            { bg: "#fff7ed", border: "#ea580c", pill: "#ffedd5", text: "#c2410c" },
+            { bg: "#fdf2f8", border: "#db2777", pill: "#fce7f3", text: "#be185d" }
+          ];
+          filteredRecords.forEach(item => {
+            const key = item.maintenance_history_id || item.id;
+            groupSizes.set(key, (groupSizes.get(key) || 0) + 1);
+          });
+          const groupColorIndexes = new Map<string, number>();
+          let nextColor = 0;
           return filteredRecords.map(row => {
             const durationKey = row.maintenance_history_id || row.id;
-            const showDuration = !displayedDurationKeys.has(durationKey);
+            const firstInGroup = !displayedDurationKeys.has(durationKey);
+            const showDuration = firstInGroup;
             displayedDurationKeys.add(durationKey);
-            return <tr key={row.id}>
+            if (!groupColorIndexes.has(durationKey)) groupColorIndexes.set(durationKey, nextColor++);
+            const color = groupColors[groupColorIndexes.get(durationKey)! % groupColors.length];
+            const memberCount = groupSizes.get(durationKey) || 1;
+            return <tr key={row.id} className={memberCount > 1 ? "employeeVehicleGroupRow" : ""} style={{
+              background: color.bg,
+              boxShadow: firstInGroup ? `inset 4px 0 0 ${color.border}, inset 0 2px 0 ${color.border}` : `inset 4px 0 0 ${color.border}`
+            }}>
               <td>{displayDate(row.maintenance_date)}</td><td><b>{row.employee_name}</b>{row.employee_code && <small style={{ display: "block" }}>{row.employee_code}</small>}</td><td>{employees.find(emp => emp.id === row.employee_id)?.designation || "—"}</td>
-              <td>{row.ptc_id || "—"}</td><td>{row.vehicle_name || "—"}</td><td>{siteLabel(row.site_id)}</td>
+              <td><b>{row.ptc_id || "—"}</b>{firstInGroup && memberCount > 1 && <small style={{ display: "block", width: "max-content", maxWidth: "100%", marginTop: 5, padding: "3px 7px", borderRadius: 999, background: color.pill, color: color.text, fontSize: 9, fontWeight: 800, letterSpacing: ".035em" }}>SHARED VEHICLE · {memberCount} TEAM MEMBERS</small>}</td><td>{row.vehicle_name || "—"}</td><td>{siteLabel(row.site_id)}</td>
               <td style={{ whiteSpace: "normal", minWidth: 220 }}>{row.work_description}</td><td>{String(row.start_time || "").slice(0,5) || "—"}</td><td>{String(row.end_time || "").slice(0,5) || "—"}</td><td><b>{showDuration ? durationLabel(row.duration_minutes) : "—"}</b></td>
               {isAdmin && <><td>{supervisors[row.supervisor_user_id] || row.supervisor_name || "—"}</td><td className="employeeMaintenanceNoPrint"><div className="siteActions"><button type="button" className="iconAction" onClick={() => startEdit(row)}><Pencil size={14}/> Edit</button><button type="button" className="iconAction deactivate" onClick={() => void deleteRecord(row)}><Trash2 size={14}/> Delete</button></div></td></>}
             </tr>;
@@ -351,7 +372,16 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       .employeeMaintenancePrint .siteFormCard { border:1px solid #e2e8f0; border-radius:15px; box-shadow:0 5px 18px rgba(15,23,42,.04); }
       .employeeMaintenancePrint .siteTable { border-collapse:separate; border-spacing:0; }
       .employeeMaintenancePrint .siteTable thead th { background:#f1f5f9; color:#334155; font-size:11px; font-weight:800; letter-spacing:.035em; text-transform:uppercase; }
-      .employeeMaintenancePrint .siteTable tbody tr:hover { background:#f8fafc; }
+      .employeeMaintenancePrint .siteTable tbody tr:hover { filter:brightness(.985); }
+      .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow td { border-top:0; border-bottom:1px solid rgba(100,116,139,.16); }
+      .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow:first-child td { border-top:1px solid rgba(100,116,139,.16); }
+      .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow td:first-child { font-weight:750; }
+      .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow td:nth-child(2) b { color:#0f2747; }
+      .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow td:nth-child(8),
+      .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow td:nth-child(9) { font-weight:750; color:#1e3a8a; }
+      @media print {
+        .employeeMaintenancePrint .siteTable tbody tr.employeeVehicleGroupRow { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+      }
       .sidebar .employeeMaintenanceNavItem { border:1px solid transparent; }
       .sidebar .employeeMaintenanceNavItem.active { background:linear-gradient(90deg,rgba(37,99,235,.13),rgba(37,99,235,.045)); border-color:rgba(59,130,246,.2); color:#1d4ed8; font-weight:750; }
       @media (max-width: 900px) { .employeeMaintenanceStats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
