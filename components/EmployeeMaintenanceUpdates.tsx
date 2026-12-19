@@ -92,7 +92,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       && (filterSupervisor === "all" || r.supervisor_user_id === filterSupervisor)
       && (!fromDate || r.maintenance_date >= fromDate)
       && (!toDate || r.maintenance_date <= toDate);
-  }), [records, filterSite, filterEmployee, filterSupervisor, fromDate, toDate]);
+  }).sort((a, b) => a.employee_name.localeCompare(b.employee_name) || b.maintenance_date.localeCompare(a.maintenance_date)), [records, filterSite, filterEmployee, filterSupervisor, fromDate, toDate]);
   const selectedEmployee = employees.find(e => e.id === form.employee_id);
   const duration = durationMinutes(form.start_time, form.end_time);
 
@@ -166,7 +166,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     {message && <div className="siteSuccess" style={{ marginBottom: 14 }}>{message}</div>}
     {error && <div className="siteError" style={{ marginBottom: 14 }}>{error}</div>}
 
-    {formOpen && <form className="siteFormCard" onSubmit={save}>
+    {formOpen && <form className="siteFormCard employeeMaintenanceForm" onSubmit={save}>
       <div className="siteFormTitle"><div className="siteIcon"><Plus size={20}/></div><div><h3>{editingId ? "Edit employee maintenance record" : "New employee maintenance update"}</h3><p>{isAdmin ? "Admin can correct any submitted record." : "This update will be linked to your Supervisor ID and assigned site."}</p></div></div>
       <div className="siteFields">
         <label>Date<input type="date" value={form.maintenance_date} onChange={e => setForm(v => ({ ...v, maintenance_date: e.target.value }))} required/></label>
