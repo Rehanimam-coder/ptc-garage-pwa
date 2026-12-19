@@ -36,7 +36,7 @@ const durationLabel = (mins: number | null | undefined) => {
   const h = Math.floor(mins / 60), m = mins % 60;
   return [h ? h + "h" : "", m ? m + "m" : ""].filter(Boolean).join(" ") || "0m";
 };
-const displayDate = (value: string) => value ? value.split("-").reverse().join("-") : "—";
+const displayDate = (value: string) => { if (!value) return "—"; const [y,m,d] = value.split("-"); return `${d}-${m}-${y.slice(-2)}`; };
 
 export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSites = [] }: { profile: Profile; sites?: Site[] }) {
   const isAdmin = profile.role === "admin";
@@ -194,7 +194,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
 
     <div className="siteListHeader"><div><h3>{isAdmin ? "Submitted employee work" : "Updates from your assigned site"}</h3><p>{filteredRecords.length} records · grouped by employee and date</p></div><span className="siteCount">{filteredRecords.length} Records</span></div>
     {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
-      <div className="tableWrap" style={{ overflowX: "auto" }}><table className="dataTable" style={{ minWidth: 1050, width: "100%" }}>
+      <div className="siteTableWrap" style={{ overflowX: "auto" }}><table className="siteTable" style={{ minWidth: 1050, width: "100%" }}>
         <thead><tr><th>Date</th><th>Employee</th><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Work Description</th><th>Start</th><th>End</th><th>Duration</th>{isAdmin && <><th>Supervisor</th><th>Actions</th></>}</tr></thead>
         <tbody>{filteredRecords.map(row => <tr key={row.id}>
           <td>{displayDate(row.maintenance_date)}</td><td><b>{row.employee_name}</b>{row.employee_code && <small style={{ display: "block" }}>{row.employee_code}</small>}</td>
