@@ -16,7 +16,7 @@ const groups: ModuleGroup[] = [
   ]},
   { label: "Workshop & Maintenance", modules: [
     { key: "breakdowns", label: "Breakdown Management" }, { key: "general-maintenance", label: "Daily Maintenance" },
-    { key: "maintenance-history", label: "Daily Maintenance History" }, { key: "maintenance", label: "Preventive Maintenance" }
+    { key: "maintenance-history", label: "Daily Maintenance History" }, { key: "employee-maintenance-update", label: "Employee Work Updates" }, { key: "maintenance", label: "Preventive Maintenance" }
   ]},
   { label: "Parts & Services", modules: [
     { key: "parts-order", label: "New Parts Request" }, { key: "orders", label: "Parts Order" }, { key: "parts-receive", label: "Parts Received" },
@@ -44,11 +44,11 @@ const actionLabels = ["View", "Add", "Edit", "Delete"];
 const actionIcons = [Eye, Plus, Pencil, Trash2];
 const adminOnlyModules = new Set(["reports","petty-cash","new-requests","parts-purchasing","employee-directory","users","roles-permissions","master-data","sites","audit-history","settings","historical-imports","system-health","ask-ptc-data","vehicle-cards"]);
 const blank = (module_key: string, role = ""): Permission => {
-  const supervisor = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"]);
+  const supervisor = new Set(["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","employee-maintenance-update","my-profile","help-guide"]);
   const manager = new Set(["manager-dashboard","notifications","my-profile","help-guide"]);
   const projectManager = new Set(["ptc-assets","private-chat","tasks-projects","notifications"]);
   const canView = role === "supervisor" ? supervisor.has(module_key) : role === "manager" ? manager.has(module_key) : role === "project_manager" ? projectManager.has(module_key) || module_key === "breakdowns" : false;
-  const canAdd = role === "supervisor" ? ["vehicle-in","parts-order","parts-receive","general-stores"].includes(module_key) : role === "project_manager" && ["ptc-assets","private-chat","tasks-projects"].includes(module_key);
+  const canAdd = role === "supervisor" ? ["vehicle-in","parts-order","parts-receive","general-stores","employee-maintenance-update"].includes(module_key) : role === "project_manager" && ["ptc-assets","private-chat","tasks-projects"].includes(module_key);
   const canEdit = role === "supervisor" ? ["vehicle-out","vehicle-in-history","orders","general-stores"].includes(module_key) : role === "project_manager" ? ["ptc-assets","tasks-projects","notifications"].includes(module_key) : role === "manager" && ["notifications","my-profile"].includes(module_key);
   const canDelete = role === "supervisor" ? module_key === "general-stores" : role === "project_manager" && ["private-chat","tasks-projects"].includes(module_key);
   return { module_key, can_view: canView, can_add: canAdd, can_edit: canEdit, can_delete: canDelete };
