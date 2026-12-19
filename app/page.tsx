@@ -7,6 +7,7 @@ import DateInput from "@/components/DateInput";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import GeneralMaintenance from "@/components/GeneralMaintenance";
 import MaintenanceHistory from "@/components/MaintenanceHistory";
+import EmployeeMaintenanceUpdates from "@/components/EmployeeMaintenanceUpdates";
 import ManagerDashboard from "@/components/ManagerDashboard";
 import AdminReportCreation from "@/components/AdminReportCreation";
 import VehicleCards from "@/components/VehicleCards";
@@ -150,8 +151,8 @@ export default function Home() {
   const roleDefaultAction = (role: Profile["role"] | undefined, moduleKey: string, action: "can_view" | "can_add" | "can_edit" | "can_delete") => {
     const defaults: Record<string, Record<string, string[]>> = {
       supervisor: {
-        can_view: ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","my-profile","help-guide"],
-        can_add: ["vehicle-in","parts-order","parts-receive","general-stores"],
+        can_view: ["vehicle-in","vehicle-out","vehicle-in-history","vehicle-out-history","parts-order","orders","parts-receive","receipts","general-stores","employee-maintenance-update","my-profile","help-guide"],
+        can_add: ["vehicle-in","parts-order","parts-receive","general-stores","employee-maintenance-update"],
         can_edit: ["vehicle-out","vehicle-in-history","orders","general-stores"],
         can_delete: ["general-stores"]
       },
@@ -390,7 +391,7 @@ export default function Home() {
   useEffect(() => { if (profile && profile.role !== "admin" && modulePermissions[section]?.can_view === false) setSection("overview"); }, [profile, section, modulePermissions]);
   useEffect(() => { if (profile?.role === "admin" && section === "users") { void loadSites(); void loadTeamUsers(); } }, [profile, section]);
   useEffect(() => { if (profile?.role === "admin" && section === "employee-directory") { setEmployeeMessage(""); void loadSites(); void loadTeamUsers(); void loadEmployeeDirectory(); } }, [profile, section]);
-  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history"].includes(section)) void loadSites(); }, [profile, section]);
+  useEffect(() => { if (profile?.role === "admin" && ["ptc-assets","general-stores","tasks-projects","master-data","audit-history","settings","historical-imports","system-health","ask-ptc-data","centralized-reports","general-maintenance","maintenance","maintenance-history","employee-maintenance-records"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(() => { if (profile?.role === "project_manager" && ["ptc-assets","breakdowns"].includes(section)) void loadSites(); }, [profile, section]);
   useEffect(()=>{if(profile&&["parts-order","orders","parts-receive","receipts"].includes(section)){void loadPartsOrders();void loadVehicles();if(profile.role==="admin")void loadSites();}},[profile,section]);
   useEffect(() => {
@@ -641,13 +642,14 @@ export default function Home() {
     ? [
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck}]},
       {label:"PARTS AND SERVICES",items:[{id:"parts-order",label:"New Parts Request",icon:Package},{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"parts-receive",label:"Confirm Parts Received",icon:Boxes},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"employee-maintenance-update",label:"Employee Maintenance Update",icon:Wrench}]},
       {label:"ACCOUNT",items:[{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"SUPPORT",items:[{id:"help-guide",label:"User guide",icon:HelpCircle}]}
     ]
     : [
       {label:"OVERVIEW",items:[{id:"manager-dashboard",label:"Manager Dashboard",icon:LayoutDashboard},{id:"my-actions",label:"My actions",icon:ClipboardCheck},{id:"home",label:"Home",icon:HomeIcon},{id:"notifications",label:"Notifications",icon:Bell},{id:"my-profile",label:"My profile",icon:UserRound}]},
       {label:"VEHICLE MANAGEMENT",items:[{id:"vehicle-in",label:"Vehicle IN",icon:CarFront},{id:"vehicle-out",label:"Vehicle OUT",icon:LogOut},{id:"vehicle-in-history",label:"IN History",icon:ClipboardList},{id:"vehicle-out-history",label:"OUT History",icon:Truck},{id:"ptc-assets",label:"PTC assets",icon:Truck}]},
-      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:ClipboardList},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock}]},
+      {label:"WORKSHOP & MAINTENANCE",items:[{id:"breakdowns",label:"Breakdown Management",icon:AlertTriangle},{id:"general-maintenance",label:"Daily Maintenance",icon:Wrench},{id:"maintenance-history",label:"Daily Maintenance History",icon:ClipboardList},{id:"employee-maintenance-records",label:"Employee Maintenance Records",icon:Users},{id:"maintenance",label:"Preventive Maintenance",icon:CalendarClock}]},
       {label:"PARTS AND SERVICES",items:[{id:"orders",label:"Parts Order",icon:ClipboardList},{id:"new-requests",label:"New Request",icon:ClipboardList},{id:"receipts",label:"Received History",icon:PackageSearch},{id:"general-stores",label:"General Stores",icon:PackageSearch},{id:"parts-purchasing",label:"Parts and purchasing",icon:ShoppingCart}]},
             {label:"COLLABORATION",items:[{id:"tasks-projects",label:"Tasks and projects",icon:BriefcaseBusiness},{id:"private-chat",label:"Private chat",icon:MessageCircle}]},
       {label:"INSIGHTS",items:[{id:"reports",label:"Report Creation",icon:FileBarChart2}]},
@@ -759,6 +761,7 @@ export default function Home() {
          {(section==="breakdowns"||section==="maintenance")&&profile.role !== "project_manager"&&<ModuleWorkspace section={section} profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions[section]}/>}
         {section==="general-maintenance"&&<GeneralMaintenance profile={profile} sites={sites} onNavigate={setSection} permissions={modulePermissions["general-maintenance"]} vehicleAccess={{can_view:canModuleAction("vehicle-in-history","can_view")||canModuleAction("vehicle-out-history","can_view"),can_add:canModuleAction("vehicle-in","can_add")}}/>}
         {section==="maintenance-history"&&<MaintenanceHistory profile={profile} sites={sites} permissions={modulePermissions["maintenance-history"]}/>}
+        {(section==="employee-maintenance-update"&&profile.role==="supervisor"||section==="employee-maintenance-records"&&profile.role==="admin")&&<EmployeeMaintenanceUpdates profile={profile} sites={sites}/> }
         {section==="manager-dashboard"&&(profile.role==="manager"||profile.role==="admin")&&<ManagerDashboard profile={profile}/>}
         {section==="reports"&&profile.role==="admin"&&<AdminReportCreation profile={profile}/>}
         {section==="vehicle-cards"&&profile.role==="admin"&&<VehicleCards profile={profile} sites={sites}/>}
