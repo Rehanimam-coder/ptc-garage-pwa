@@ -58,10 +58,17 @@ function parseBreakdownDate(value:any):Date|null {
 function breakdownDateKey(value:any):string {
   if(value===null||value===undefined||value==="")return "";
   const raw=String(value).trim();
-  const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if(iso)return \`\${iso[1]}-\${iso[2]}-\${iso[3]}\`;
-  const parsed=parseBreakdownDate(raw);
-  if(!parsed)return "";
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+  const dmy=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  let parsed:Date|null=null;
+  if(dmy){
+    const year=Number(dmy[3].length===2?"20"+dmy[3]:dmy[3]);
+    parsed=new Date(year,Number(dmy[2])-1,Number(dmy[1]));
+  }else{
+    const date=new Date(raw);
+    parsed=Number.isNaN(date.getTime())?parseBreakdownDate(raw):date;
+  }
+  if(!parsed||Number.isNaN(parsed.getTime()))return "";
   return \`\${parsed.getFullYear()}-\${String(parsed.getMonth()+1).padStart(2,"0")}-\${String(parsed.getDate()).padStart(2,"0")}\`;
 }
 
