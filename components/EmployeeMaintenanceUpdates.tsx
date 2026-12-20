@@ -381,11 +381,11 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
 
     <div className="siteListHeader">
       <div><h3>{isAdmin ? "Maintenance history view" : "My submitted work updates"}</h3><p>{reportView === "vehicle" ? "Vehicle-wise history with one separate row for each employee’s work." : "Employee-wise daily hours. Duty is fixed at 10 hours; missing timings are not counted as worked time."}</p></div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      {isAdmin && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className={reportView === "vehicle" ? "primaryBtn" : "secondaryBtn"} onClick={() => setReportView("vehicle")}>Vehicle-wise</button>
         <button type="button" className={reportView === "employee" ? "primaryBtn" : "secondaryBtn"} onClick={() => setReportView("employee")}>Employee-wise hours</button>
         <span className="siteCount">{reportView === "vehicle" ? groupedRecords.length + " Jobs" : employeeDailyGroups.length + " Employee-days"}</span>
-      </div>
+      </div>}
     </div>
     {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
       reportView === "employee" ? (
