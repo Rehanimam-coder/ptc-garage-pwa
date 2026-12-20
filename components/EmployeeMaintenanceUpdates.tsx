@@ -36,6 +36,27 @@ const durationLabel = (mins: number | null | undefined) => {
   const h = Math.floor(mins / 60), m = mins % 60;
   return [h ? h + "h" : "", m ? m + "m" : ""].filter(Boolean).join(" ") || "0m";
 };
+const timeToMinutes = (value: string | null | undefined) => {
+  if (!value) return null;
+  const match = String(value).match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+};
+const nonOverlappingWorkMinutes = (rows: RecordRow[]) => {
+  const intervals = rows.map(row => {
+    const start = timeToMinutes(row.start_time), end = timeToMinutes(row.end_time);
+    if (start === null || end === null) return null;
+    return { start, end: end >= start ? end : end + 1440 };
+  }).filter((item): item is { start: number; end: number } => !!item && item.end > item.start).sort((a,b) => a.start - b.start);
+  let total = 0, current: { start: number; end: number } | null = null;
+  for (const interval of intervals) {
+    if (!current) current = { ...interval };
+    else if (interval.start <= current.end) current.end = Math.max(current.end, interval.end);
+    else { total += current.end - current.start; current = { ...interval }; }
+  }
+  if (current) total += current.end - current.start;
+  return total;
+};
 const displayDate = (value: string) => { if (!value) return "—"; const [y,m,d] = value.split("-"); return `${d}-${m}-${y.slice(-2)}`; };
 const csvCell = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
 
@@ -53,6 +74,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
   const [editingId, setEditingId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(() => emptyForm(profile.site_id || ""));
+  const [reportView, setReportView] = useState<"vehicle" | "employee">("vehicle");
   const [filterSite, setFilterSite] = useState("all");
   const [filterEmployee, setFilterEmployee] = useState("all");
   const [filterSupervisor, setFilterSupervisor] = useState("all");
@@ -114,6 +136,30 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       rows: [...rows].sort((a, b) => a.employee_name.localeCompare(b.employee_name))
     }));
   }, [filteredRecords]);
+  const employeeDailyGroups = useMemo(() => {
+    const groups = new Map<string, RecordRow[]>();
+    for (const row of filteredRecords) {
+      const key = (row.employee_id || row.employee_name) + "|" + row.maintenance_date;
+      const group = groups.get(key) || [];
+      group.push(row);
+      groups.set(key, group);
+    }
+    return [...groups.entries()].map(([key, rows]) => {
+      const workedMinutes = nonOverlappingWorkMinutes(rows);
+      const first = rows[0];
+      return {
+        key, rows: [...rows].sort((a,b) => (a.ptc_id || "").localeCompare(b.ptc_id || "")),
+        employeeName: first.employee_name,
+        designation: employees.find(emp => emp.id === first.employee_id)?.designation || "—",
+        date: first.maintenance_date,
+        vehicles: [...new Set(rows.map(row => (row.ptc_id || "").trim()).filter(Boolean))],
+        workedMinutes,
+        notWorkedMinutes: Math.max(0, 600 - workedMinutes),
+        overtimeMinutes: Math.max(0, workedMinutes - 600),
+        missingTiming: rows.filter(row => timeToMinutes(row.start_time) === null || timeToMinutes(row.end_time) === null).length
+      };
+    }).sort((a,b) => b.date.localeCompare(a.date) || a.employeeName.localeCompare(b.employeeName));
+  }, [filteredRecords, employees]);
   const selectedEmployees = employees.filter(e => form.employee_ids.includes(e.id));
   const duration = durationMinutes(form.start_time, form.end_time);
   const reportStats = useMemo(() => ({
@@ -333,49 +379,73 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       </div>
     </div>}
 
-    <div className="siteListHeader"><div><h3>{isAdmin ? "Maintenance history view" : "My submitted work updates"}</h3><p>{groupedRecords.length} vehicle maintenance jobs · employee work descriptions are combined under each vehicle record</p></div><span className="siteCount">{groupedRecords.length} Jobs</span></div>
-    {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : groupedRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
-      <div className="maintenanceExcelWrap employeeMaintenancePrintTable" style={{ width: "100%", overflowX: "auto", border: "1px solid #dbe3ec", borderRadius: 12, background: "#fff" }}>
-        <table style={{ width: "100%", minWidth: 1450, borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
-          <thead><tr>{["Date", "PTC ID", "Vehicle / Equipment", "Site", "Work description", "Spare parts / details", "Qty", "Mechanic", "Vehicle IN", "Vehicle OUT", "Garage Duration", "Cost", "Source", "Status"].map(label => <th key={label} style={{ position: "sticky", top: 0, zIndex: 1, background: "#eef2f7", color: "#26384b", fontWeight: 750, padding: "12px 14px", borderBottom: "2px solid #cbd5e1", whiteSpace: "nowrap" }}>{label}</th>)}{isAdmin && <th className="employeeMaintenanceNoPrint" style={{ position: "sticky", top: 0, zIndex: 1, background: "#eef2f7", color: "#26384b", fontWeight: 750, padding: "12px 14px", borderBottom: "2px solid #cbd5e1" }}>Actions</th>}</tr></thead>
-          <tbody>{(() => {
-            let previousDate = "";
-            return groupedRecords.map(group => {
-              const row = group.rows[0];
-              const currentDate = row.maintenance_date || "";
-              const showDate = currentDate !== previousDate;
-              previousDate = currentDate;
-              const vehicle = row.vehicle_name || "—";
-              const site = siteLabel(row.site_id);
-              const work = group.rows.map(member => member.employee_name + ": " + member.work_description).join(" | ");
-              const mechanic = group.rows.map(member => member.employee_name).filter((name, index, all) => all.indexOf(name) === index).join(" · ") || "—";
-              const duration = durationLabel(row.duration_minutes);
-              const time = (value: string | null) => String(value || "").slice(0, 5) || "—";
-              return <Fragment key={group.key}>
-                {showDate && <tr key={"date-" + currentDate} style={{ background: "#e8eef6" }}><td colSpan={isAdmin ? 15 : 14} style={{ padding: "10px 14px", fontWeight: 800, color: "#1e3a5f", borderBottom: "1px solid #cbd5e1" }}>{currentDate ? displayDate(currentDate) : "Date not recorded"}</td></tr>}
-                <tr key={"vehicle-" + group.key} style={{ background: "#f3f7fb" }}><td colSpan={isAdmin ? 15 : 14} style={{ padding: "9px 14px", fontWeight: 750, color: "#28435e", borderBottom: "1px solid #dbe3ec" }}>{row.ptc_id || "Vehicle"} · {vehicle} · {site} <span style={{ fontWeight: 500, color: "#64748b" }}>· {group.rows.length} work {group.rows.length === 1 ? "entry" : "entries"}</span></td></tr>
-                <tr key={group.key} style={{ borderBottom: "1px solid #e5eaf0", verticalAlign: "top" }}>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{currentDate ? displayDate(currentDate) : "—"}</td>
-                  <td style={{ padding: "11px 14px", fontWeight: 700, whiteSpace: "nowrap" }}>{row.ptc_id || "—"}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{vehicle}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{site}</td>
-                  <td style={{ padding: "11px 14px", minWidth: 220, whiteSpace: "normal" }}>{work}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>—</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>—</td>
-                  <td style={{ padding: "11px 14px", minWidth: 150, whiteSpace: "normal" }}>{mechanic}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{time(row.start_time)}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{time(row.end_time)}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap", fontWeight: 700 }}>{duration}</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>—</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>Daily Maintenance</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{row.end_time ? "Completed" : "In Progress"}</td>
-                  {isAdmin && <td className="employeeMaintenanceNoPrint" style={{ padding: "9px 10px", minWidth: 190 }}><div style={{ display: "grid", gap: 6 }}>{group.rows.map(member => <div key={member.id} className="siteActions"><button type="button" className="iconAction" title={"Edit " + member.employee_name} onClick={() => startEdit(member)}><Pencil size={14}/> Edit · {member.employee_name}</button><button type="button" className="iconAction deactivate" title={"Delete " + member.employee_name} onClick={() => void deleteRecord(member)}><Trash2 size={14}/> Delete</button></div>)}</div></td>}
-                </tr>
-              </Fragment>;
-            });
-          })()}</tbody>
-        </table>
-      </div>}
+    <div className="siteListHeader">
+      <div><h3>{isAdmin ? "Maintenance history view" : "My submitted work updates"}</h3><p>{reportView === "vehicle" ? "Vehicle-wise history with one separate row for each employee’s work." : "Employee-wise daily hours. Duty is fixed at 10 hours; missing timings are not counted as worked time."}</p></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className={reportView === "vehicle" ? "primaryBtn" : "secondaryBtn"} onClick={() => setReportView("vehicle")}>Vehicle-wise</button>
+        <button type="button" className={reportView === "employee" ? "primaryBtn" : "secondaryBtn"} onClick={() => setReportView("employee")}>Employee-wise hours</button>
+        <span className="siteCount">{reportView === "vehicle" ? groupedRecords.length + " Jobs" : employeeDailyGroups.length + " Employee-days"}</span>
+      </div>
+    </div>
+    {loading ? <div className="siteEmpty">Loading employee maintenance updates...</div> : filteredRecords.length === 0 ? <div className="siteEmpty">No employee maintenance updates found.</div> :
+      reportView === "employee" ? (
+        <div className="maintenanceExcelWrap employeeMaintenancePrintTable" style={{ width: "100%", overflowX: "auto", border: "1px solid #dbe3ec", borderRadius: 12, background: "#fff" }}>
+          <table style={{ width: "100%", minWidth: 1250, borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+            <thead><tr>{["Date","Employee","Designation","Vehicles Worked","Work Details","Total Duty","Total Work","Not Worked","Overtime","Missing Timing"].map(label => <th key={label} style={{ position:"sticky",top:0,zIndex:1,background:"#eef2f7",color:"#26384b",fontWeight:750,padding:"12px 14px",borderBottom:"2px solid #cbd5e1",whiteSpace:"nowrap" }}>{label}</th>)}</tr></thead>
+            <tbody>{employeeDailyGroups.map(day => <Fragment key={day.key}>
+              <tr style={{ background:"#f3f7fb" }}>
+                <td style={{padding:"11px 14px",whiteSpace:"nowrap",fontWeight:700}}>{displayDate(day.date)}</td>
+                <td style={{padding:"11px 14px",fontWeight:800}}>{day.employeeName}</td>
+                <td style={{padding:"11px 14px"}}>{day.designation}</td>
+                <td style={{padding:"11px 14px"}}>{day.vehicles.length ? day.vehicles.join(", ") : "—"}</td>
+                <td style={{padding:"11px 14px",minWidth:260,whiteSpace:"normal"}}>{day.rows.map(item => <div key={item.id} style={{marginBottom:5}}><b>{item.ptc_id || "Vehicle"}:</b> {item.work_description}</div>)}</td>
+                <td style={{padding:"11px 14px",fontWeight:700}}>10h</td>
+                <td style={{padding:"11px 14px",fontWeight:800,color:"#166534"}}>{durationLabel(day.workedMinutes)}</td>
+                <td style={{padding:"11px 14px",fontWeight:800,color:"#b45309"}}>{durationLabel(day.notWorkedMinutes)}</td>
+                <td style={{padding:"11px 14px"}}>{day.overtimeMinutes ? durationLabel(day.overtimeMinutes) : "—"}</td>
+                <td style={{padding:"11px 14px"}}>{day.missingTiming ? day.missingTiming + " record(s)" : "None"}</td>
+              </tr>
+            </Fragment>)}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="maintenanceExcelWrap employeeMaintenancePrintTable" style={{ width: "100%", overflowX: "auto", border: "1px solid #dbe3ec", borderRadius: 12, background: "#fff" }}>
+          <table style={{ width: "100%", minWidth: 1450, borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+            <thead><tr>{["Date", "PTC ID", "Vehicle / Equipment", "Site", "Work description", "Spare parts / details", "Qty", "Mechanic", "Vehicle IN", "Vehicle OUT", "Garage Duration", "Cost", "Source", "Status"].map(label => <th key={label} style={{ position: "sticky", top: 0, zIndex: 1, background: "#eef2f7", color: "#26384b", fontWeight: 750, padding: "12px 14px", borderBottom: "2px solid #cbd5e1", whiteSpace: "nowrap" }}>{label}</th>)}{isAdmin && <th className="employeeMaintenanceNoPrint" style={{ position: "sticky", top: 0, zIndex: 1, background: "#eef2f7", color: "#26384b", fontWeight: 750, padding: "12px 14px", borderBottom: "2px solid #cbd5e1" }}>Actions</th>}</tr></thead>
+            <tbody>{(() => {
+              let previousDate = "";
+              return groupedRecords.map(group => {
+                const first = group.rows[0];
+                const currentDate = first.maintenance_date || "";
+                const showDate = currentDate !== previousDate;
+                previousDate = currentDate;
+                const vehicle = first.vehicle_name || "—";
+                const site = siteLabel(first.site_id);
+                const time = (value: string | null) => String(value || "").slice(0, 5) || "—";
+                return <Fragment key={group.key}>
+                  {showDate && <tr style={{background:"#e8eef6"}}><td colSpan={isAdmin ? 15 : 14} style={{padding:"10px 14px",fontWeight:800,color:"#1e3a5f",borderBottom:"1px solid #cbd5e1"}}>{currentDate ? displayDate(currentDate) : "Date not recorded"}</td></tr>}
+                  <tr style={{background:"#f3f7fb"}}><td colSpan={isAdmin ? 15 : 14} style={{padding:"9px 14px",fontWeight:750,color:"#28435e",borderBottom:"1px solid #dbe3ec"}}>{first.ptc_id || "Vehicle"} · {vehicle} · {site} <span style={{fontWeight:500,color:"#64748b"}}>· {group.rows.length} work {group.rows.length===1?"entry":"entries"}</span></td></tr>
+                  {group.rows.map((member,index) => <tr key={member.id} style={{borderBottom:"1px solid #e5eaf0",verticalAlign:"top"}}>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{currentDate ? displayDate(currentDate) : "—"}</td>
+                    <td style={{padding:"11px 14px",fontWeight:700,whiteSpace:"nowrap"}}>{first.ptc_id || "—"}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{vehicle}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{site}</td>
+                    <td style={{padding:"11px 14px",minWidth:220,whiteSpace:"normal"}}>{member.work_description}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>—</td><td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>—</td>
+                    <td style={{padding:"11px 14px",minWidth:150,whiteSpace:"normal"}}>{member.employee_name}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{index===0 ? time(first.start_time) : "—"}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{index===0 ? time(first.end_time) : "—"}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap",fontWeight:700}}>{index===0 ? durationLabel(first.duration_minutes) : "—"}</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>—</td><td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>Daily Maintenance</td>
+                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{first.end_time ? "Completed" : "In Progress"}</td>
+                    {isAdmin && <td className="employeeMaintenanceNoPrint" style={{padding:"9px 10px",minWidth:190}}><div className="siteActions"><button type="button" className="iconAction" title={"Edit "+member.employee_name} onClick={()=>startEdit(member)}><Pencil size={14}/> Edit</button><button type="button" className="iconAction deactivate" title={"Delete "+member.employee_name} onClick={()=>void deleteRecord(member)}><Trash2 size={14}/> Delete</button></div></td>}
+                  </tr>)}
+                </Fragment>;
+              });
+            })()}</tbody>
+          </table>
+        </div>
+      )}
     {!isAdmin && <p className="siteFootnote">Your Supervisor ID is automatically attached to each submission. Admin can review, edit and delete submitted records.</p>}
     <style jsx global>{`
 
