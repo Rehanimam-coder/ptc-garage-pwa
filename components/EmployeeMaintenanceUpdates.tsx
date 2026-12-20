@@ -367,7 +367,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
                   <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{time(row.end_time)}</td>
                   <td style={{ padding: "11px 14px", whiteSpace: "nowrap", fontWeight: 700 }}>{duration}</td>
                   <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>—</td>
-                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>Employee Maintenance</td>
+                  <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>Daily Maintenance</td>
                   <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{row.end_time ? "Completed" : "In Progress"}</td>
                   {isAdmin && <td className="employeeMaintenanceNoPrint" style={{ padding: "9px 10px", minWidth: 190 }}><div style={{ display: "grid", gap: 6 }}>{group.rows.map(member => <div key={member.id} className="siteActions"><button type="button" className="iconAction" title={"Edit " + member.employee_name} onClick={() => startEdit(member)}><Pencil size={14}/> Edit · {member.employee_name}</button><button type="button" className="iconAction deactivate" title={"Delete " + member.employee_name} onClick={() => void deleteRecord(member)}><Trash2 size={14}/> Delete</button></div>)}</div></td>}
                 </tr>
