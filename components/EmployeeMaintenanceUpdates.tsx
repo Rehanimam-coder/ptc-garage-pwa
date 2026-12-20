@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Plus, Pencil, Trash2, RefreshCw, Save, X, Download, Users, Printer } from "lucide-react";
 
@@ -351,7 +351,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
               const mechanic = group.rows.map(member => member.employee_name).filter((name, index, all) => all.indexOf(name) === index).join(" · ") || "—";
               const duration = durationLabel(row.duration_minutes);
               const time = (value: string | null) => String(value || "").slice(0, 5) || "—";
-              return <>
+              return <Fragment key={group.key}>
                 {showDate && <tr key={"date-" + currentDate} style={{ background: "#e8eef6" }}><td colSpan={isAdmin ? 15 : 14} style={{ padding: "10px 14px", fontWeight: 800, color: "#1e3a5f", borderBottom: "1px solid #cbd5e1" }}>{currentDate ? displayDate(currentDate) : "Date not recorded"}</td></tr>}
                 <tr key={"vehicle-" + group.key} style={{ background: "#f3f7fb" }}><td colSpan={isAdmin ? 15 : 14} style={{ padding: "9px 14px", fontWeight: 750, color: "#28435e", borderBottom: "1px solid #dbe3ec" }}>{row.ptc_id || "Vehicle"} · {vehicle} · {site} <span style={{ fontWeight: 500, color: "#64748b" }}>· {group.rows.length} work {group.rows.length === 1 ? "entry" : "entries"}</span></td></tr>
                 <tr key={group.key} style={{ borderBottom: "1px solid #e5eaf0", verticalAlign: "top" }}>
@@ -371,7 +371,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
                   <td style={{ padding: "11px 14px", whiteSpace: "nowrap" }}>{row.end_time ? "Completed" : "In Progress"}</td>
                   {isAdmin && <td className="employeeMaintenanceNoPrint" style={{ padding: "9px 10px", minWidth: 190 }}><div style={{ display: "grid", gap: 6 }}>{group.rows.map(member => <div key={member.id} className="siteActions"><button type="button" className="iconAction" title={"Edit " + member.employee_name} onClick={() => startEdit(member)}><Pencil size={14}/> Edit · {member.employee_name}</button><button type="button" className="iconAction deactivate" title={"Delete " + member.employee_name} onClick={() => void deleteRecord(member)}><Trash2 size={14}/> Delete</button></div>)}</div></td>}
                 </tr>
-              </>;
+              </Fragment>;
             });
           })()}</tbody>
         </table>
