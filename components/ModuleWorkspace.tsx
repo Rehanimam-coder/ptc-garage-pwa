@@ -69,13 +69,13 @@ function breakdownDateKey(value:any):string {
     parsed=Number.isNaN(date.getTime())?parseBreakdownDate(raw):date;
   }
   if(!parsed||Number.isNaN(parsed.getTime()))return "";
-  return \`\${parsed.getFullYear()}-\${String(parsed.getMonth()+1).padStart(2,"0")}-\${String(parsed.getDate()).padStart(2,"0")}\`;
+  return parsed.getFullYear()+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0");
 }
 
 function breakdownDateInputValue(offsetDays=0):string {
   const date=new Date();
   date.setDate(date.getDate()+offsetDays);
-  return \`\${date.getFullYear()}-\${String(date.getMonth()+1).padStart(2,"0")}-\${String(date.getDate()).padStart(2,"0")}\`;
+  return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 }
 
 function breakdownPartsWaitingDuration(row:any,now=Date.now()):string {
