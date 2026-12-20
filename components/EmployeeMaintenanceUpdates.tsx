@@ -379,7 +379,6 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       </div>
     </div>}
 
-    <div className="siteListHeader"><div><h3>{isAdmin ? "Maintenance history view" : "My submitted work updates"}</h3><p>{groupedRecords.length} vehicle maintenance jobs · employee work descriptions are combined under each vehicle record</p></div><span className="siteCount">{groupedRecords.length} Jobs</span></div>
     <div className="siteListHeader">
       <div><h3>{isAdmin ? "Maintenance history view" : "My submitted work updates"}</h3><p>{reportView === "vehicle" ? "Vehicle-wise history with one separate row for each employee’s work." : "Employee-wise daily hours. Duty is fixed at 10 hours; missing timings are not counted as worked time."}</p></div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -406,13 +405,6 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
                 <td style={{padding:"11px 14px"}}>{day.overtimeMinutes ? durationLabel(day.overtimeMinutes) : "—"}</td>
                 <td style={{padding:"11px 14px"}}>{day.missingTiming ? day.missingTiming + " record(s)" : "None"}</td>
               </tr>
-              {day.rows.map(item => <tr key={"detail-"+item.id} style={{borderBottom:"1px solid #e5eaf0"}}>
-                <td style={{padding:"7px 14px"}}></td><td style={{padding:"7px 14px"}}>{item.employee_name}</td>
-                <td style={{padding:"7px 14px"}}></td><td style={{padding:"7px 14px"}}>{item.ptc_id || "—"} · {item.vehicle_name || "—"} · {siteLabel(item.site_id)}</td>
-                <td style={{padding:"7px 14px"}}>{item.work_description}</td>
-                <td style={{padding:"7px 14px"}}></td><td style={{padding:"7px 14px"}}>{item.start_time && item.end_time ? durationLabel(durationMinutes(String(item.start_time).slice(0,5),String(item.end_time).slice(0,5))) : "Timing not recorded"}</td>
-                <td colSpan={3} style={{padding:"7px 14px",color:"#64748b"}}>{item.start_time && item.end_time ? String(item.start_time).slice(0,5)+" – "+String(item.end_time).slice(0,5) : "Work hours excluded until timing is recorded"}</td>
-              </tr>)}
             </Fragment>)}</tbody>
           </table>
         </div>
