@@ -1237,3 +1237,29 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .breakdownDailyReportNote b{color:#40556a}
 @media(max-width:760px){.breakdownDailyReportStats{grid-template-columns:repeat(2,minmax(0,1fr))}.breakdownDailyReport{padding:14px}.breakdownDailyReportHeading{align-items:stretch}.breakdownDailyReportFilters{width:100%}.breakdownDailyReportFilters label{flex:1;min-width:0}.breakdownDailyReportFilters input{min-width:0;width:100%}}
 @media(max-width:420px){.breakdownBoardModeTabs{width:100%}.breakdownBoardModeTabs button{flex:1;padding:10px 7px;font-size:11px}.breakdownDailyReportStats{grid-template-columns:1fr 1fr}}
+
+
+/* Colourful incident detail register inside the Breakdown Date-wise Report */
+.breakdownReportDetails{display:grid;gap:12px;padding:16px;border:1px solid #dce6ee;border-radius:14px;background:linear-gradient(135deg,#fff 0%,#f7faff 52%,#f5fbf7 100%);box-shadow:0 6px 18px rgba(20,45,70,.045)}
+.breakdownReportDetailsHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.breakdownReportDetailsHeading h4{margin:5px 0;color:#172b43;font:800 16px Manrope,sans-serif}
+.breakdownReportDetailsHeading p{margin:0;color:#718096;font-size:11px}
+.breakdownReportDetailsCount{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid #c9dafa;border-radius:20px;background:#eff6ff;color:#2458a6;font-size:10px;font-weight:800}
+.breakdownReportDetailsTableWrap{overflow:auto;border:1px solid #e2eaf1;border-radius:10px;background:#fff}
+.breakdownReportDetailsTableWrap table{width:100%;min-width:900px;border-collapse:collapse;text-align:left}
+.breakdownReportDetailsTableWrap th{padding:12px 13px;background:linear-gradient(90deg,#eaf2ff,#edf8f3);color:#52677d;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;white-space:nowrap}
+.breakdownReportDetailsTableWrap td{padding:12px 13px;border-top:1px solid #edf1f5;color:#526477;font-size:11px;vertical-align:top}
+.breakdownReportDetailsTableWrap tbody tr:nth-child(even){background:#f9fbff}
+.breakdownReportDetailsTableWrap tbody tr:hover{background:#f0f7ff}
+.breakdownReportDetailsTableWrap td:first-child strong{color:#263f5b;white-space:nowrap}
+.breakdownReportReason{min-width:230px;max-width:420px;color:#263f5b!important;font-weight:600;line-height:1.55;white-space:pre-wrap}
+.breakdownReportStatus{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;font-size:9px;font-weight:800;white-space:nowrap;background:#eef2f7;color:#526477}
+.breakdownReportStatus.statusToneCompleted{background:#dcfce7;color:#166534}
+.breakdownReportStatus.statusToneWaiting{background:#fff1d6;color:#9a5b08}
+.breakdownReportStatus.statusToneReceived{background:#dbeafe;color:#1d4ed8}
+.breakdownReportStatus.statusToneWork{background:#ede9fe;color:#6d28d9}
+.breakdownReportStatus.statusToneCheck{background:#cffafe;color:#0e7490}
+.breakdownReportStatus.statusToneService,.breakdownReportStatus.statusToneOutside{background:#ffe4e6;color:#be123c}
+.breakdownReportStatus.statusToneNeedService{background:#ffedd5;color:#c2410c}
+.breakdownReportStatus.statusToneDetecting,.breakdownReportStatus.statusToneInvestigation{background:#fef3c7;color:#92400e}
+@media(max-width:650px){.breakdownReportDetails{padding:12px}.breakdownReportDetailsHeading{align-items:flex-start}.breakdownReportDetailsHeading h4{font-size:14px}}
