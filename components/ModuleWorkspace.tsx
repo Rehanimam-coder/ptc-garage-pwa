@@ -268,6 +268,60 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   };
   const completedIncidentRows=[...closedInRange].sort((a,b)=>closedDateOf(b).localeCompare(closedDateOf(a)));
 
+  const exportBreakdownReport=(format:"word"|"excel")=>{
+    const escapeHtml=(value:any)=>String(value??"—").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    const statusColors=(value:string)=>{
+      const tone=statusTone(value);
+      const colors:Record<string,{bg:string;color:string}>={
+        statusToneCompleted:{bg:"#dcfce7",color:"#166534"},
+        statusToneWaiting:{bg:"#fef3c7",color:"#92400e"},
+        statusToneReceived:{bg:"#cffafe",color:"#0e7490"},
+        statusToneNeedService:{bg:"#fee2e2",color:"#b91c1c"},
+        statusToneService:{bg:"#ede9fe",color:"#6d28d9"},
+        statusToneOutside:{bg:"#fce7f3",color:"#be185d"},
+        statusToneWork:{bg:"#ffedd5",color:"#c2410c"},
+        statusToneCheck:{bg:"#dbeafe",color:"#1d4ed8"},
+        statusToneDetecting:{bg:"#e0e7ff",color:"#4338ca"},
+        statusToneInvestigation:{bg:"#f3e8ff",color:"#7e22ce"},
+        statusToneDefault:{bg:"#f1f5f9",color:"#334155"}
+      };
+      return colors[tone]||colors.statusToneDefault;
+    };
+    const table=(headers:string[],body:string)=>'<table><thead><tr>'+headers.map(h=>'<th>'+escapeHtml(h)+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table>';
+    const reportedRows=[...reportedInRange].sort((a,b)=>reportDateOf(b).localeCompare(reportDateOf(a)));
+    const incidentTable=table(["Reported Date & Time","Vehicle ID","Vehicle / Equipment","Site","Breakdown Reason","Current Status","Completed Date & Time","Repair Duration"],reportedRows.map(row=>{
+      const tone=statusColors(label(row));
+      return '<tr><td>'+escapeHtml(reportedDateTimeLabel(row))+'</td><td><b>'+escapeHtml(row.ptc_id||"—")+'</b></td><td>'+escapeHtml(row.vehicle_type||"—")+'</td><td>'+escapeHtml(row.source_site||"—")+'</td><td>'+escapeHtml(issue(row))+'</td><td><span class="status" style="background:'+tone.bg+';color:'+tone.color+'">'+escapeHtml(label(row))+'</span></td><td>'+escapeHtml(isCompleted(row)?completionDateTimeLabel(row):"—")+'</td><td><b>'+escapeHtml(breakdownRepairDuration(row,clockNow))+'</b>'+(isCompleted(row)?"":'<br><small>Live elapsed</small>')+'</td></tr>';
+    }).join(""));
+    const completionTable=table(["PTC ID","Vehicle / Equipment","Site","Breakdown Reason","Reported Date & Time","Completed Date & Time","Repair Duration"],completedIncidentRows.map(row=>'<tr><td><b>'+escapeHtml(row.ptc_id||"—")+'</b></td><td>'+escapeHtml(row.vehicle_type||"—")+'</td><td>'+escapeHtml(row.source_site||"—")+'</td><td>'+escapeHtml(issue(row))+'</td><td>'+escapeHtml(reportedDateTimeLabel(row))+'</td><td><b>'+escapeHtml(completionDateTimeLabel(row))+'</b></td><td><b>'+escapeHtml(breakdownRepairDuration(row,clockNow))+'</b></td></tr>').join(""));
+    const dailyTable=reportMode==="monthly"?table(["Date","New Breakdowns","Repaired","Still Pending","Total Completed That Day"],dailyReportRows.map(day=>'<tr><td><b>'+escapeHtml(formatDate(day.date))+'</b></td><td>'+day.reported+'</td><td>'+day.closedFromReports+'</td><td style="background:'+(day.pending?"#fef3c7":"#dcfce7")+';color:'+(day.pending?"#92400e":"#166534")+'"><b>'+day.pending+'</b></td><td>'+day.closedOnDate+'</td></tr>').join("")):"";
+    const stats=[
+      ["BREAKDOWNS REPORTED",reportedInRange.length,"Vehicles reported in "+(reportMode==="daily"?"this date":"this month")],
+      ["REPAIRED",reportedInRange.filter(isCompleted).length,"Reported incidents now completed"],
+      ["STILL PENDING",reportedInRange.filter(row=>!isCompleted(row)).length,"Reported incidents not completed yet"],
+      ["TOTAL REPAIRS COMPLETED",closedInRange.length,"All completions in this period, including older reports"]
+    ];
+    const title=reportMode==="daily"?"Daily Breakdown Result":"Monthly Breakdown Result";
+    const filePeriod=reportMode==="daily"?reportDate:reportMonth;
+    const docTitle="PTC Garage — Breakdown Performance Report";
+    const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+docTitle+'</title><style>'+
+      'body{font-family:Arial,sans-serif;color:#172b43;margin:24px;font-size:10pt}h1{font-size:22pt;color:#123b5d;margin:0 0 5px}h2{font-size:14pt;color:#123b5d;margin:24px 0 8px}p{color:#64748b;margin:4px 0 14px}.banner{background:#123b5d;color:#fff;padding:14px 18px;border-radius:8px;margin:18px 0}.banner strong{font-size:15pt}.banner span{float:right;font-weight:bold}.stats{width:100%;border-collapse:separate;border-spacing:8px 0;margin:14px 0 20px}.stats td{width:25%;padding:12px;background:#edf4fa;border:1px solid #d5e2ee;border-radius:7px}.stats small{display:block;color:#526b80;font-size:8pt;font-weight:bold}.stats b{display:block;font-size:22pt;color:#123b5d;margin:5px 0}.stats span{font-size:8pt;color:#64748b}table{width:100%;border-collapse:collapse;margin:8px 0 18px;table-layout:auto}th{background:#123b5d;color:#fff;font-weight:bold;text-align:left;padding:9px 7px;border:1px solid #d6e0e8}td{padding:8px 7px;border:1px solid #d6e0e8;vertical-align:top}tbody tr:nth-child(even){background:#f4f8fb}.status{display:inline-block;padding:4px 7px;border-radius:12px;font-weight:bold;font-size:8pt}small{color:#64748b}.note{background:#f1f5f9;border-left:4px solid #0d9488;padding:10px 12px;margin-top:18px;color:#475569}.subtitle{color:#64748b;font-size:9pt}.footer{margin-top:20px;color:#64748b;font-size:8pt;border-top:1px solid #d6e0e8;padding-top:8px}@page{size:landscape;margin:12mm}</style></head><body>'+
+      '<h1>PTC GARAGE</h1><p class="subtitle">BREAKDOWN MANAGEMENT · MANAGEMENT OVERVIEW</p><div class="banner"><strong>'+title+'</strong><span>'+escapeHtml(reportPeriodLabel)+'</span></div>'+
+      '<table class="stats"><tr>'+stats.map(x=>'<td><small>'+x[0]+'</small><b>'+x[1]+'</b><span>'+escapeHtml(x[2])+'</span></td>').join("")+'</tr></table>'+
+      (reportMode==="monthly"?'<h2>Day-by-Day Performance</h2><p>Daily results for '+escapeHtml(reportPeriodLabel)+'.</p>'+dailyTable:"")+
+      '<h2>Vehicle-wise Incident Details</h2><p>Every incident first reported in the selected period.</p>'+incidentTable+
+      '<h2>Repair Completion Register</h2><p>Includes every incident completed in this selected period, even if it was first reported earlier.</p>'+completionTable+
+      '<div class="note"><b>How to read this report:</b> Repaired and Still Pending refer to incidents first reported during the selected date or month. Total Repairs Completed also includes older incidents completed during the selected period.</div>'+
+      '<div class="footer">Generated from PTC Garage Management · '+escapeHtml(new Date().toLocaleString("en-GB"))+'</div></body></html>';
+    const mime=format==="word"?"application/msword;charset=utf-8":"application/vnd.ms-excel;charset=utf-8";
+    const extension=format==="word"?"doc":"xls";
+    const filename="PTC-Breakdown-Report-"+filePeriod+"."+extension;
+    const blob=new Blob(["\ufeff",html],{type:mime});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+
   return <div className="breakdownBoard">
     <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><p>Track each reported incident from initial check through repair completion.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
     <div className="breakdownBoardModeTabs" role="tablist" aria-label="Breakdown workspace views">
@@ -288,6 +342,10 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
         </div>
       </div>
       <div className="breakdownReportPeriodBanner"><strong>{reportMode==="daily"?"Daily Breakdown Result":"Monthly Breakdown Result"}</strong><span>{reportPeriodLabel}</span></div>
+      <div className="breakdownReportExportActions" style={{display:"flex",justifyContent:"flex-end",gap:9,flexWrap:"wrap",margin:"0 0 14px"}}>
+        <button type="button" className="secondaryBtn" onClick={()=>exportBreakdownReport("word")}>⬇ Export Word</button>
+        <button type="button" className="primaryBtn" onClick={()=>exportBreakdownReport("excel")}>⬇ Export Excel</button>
+      </div>
       <div className="breakdownDailyReportStats">
         <article className="breakdownDailyReportStat"><small>BREAKDOWNS REPORTED</small><strong>{reportedInRange.length}</strong><span>Vehicles reported in {reportMode==="daily"?"this date":"this month"}</span></article>
         <article className="breakdownDailyReportStat"><small>REPAIRED</small><strong>{reportedInRange.filter(isCompleted).length}</strong><span>These reported breakdowns are now completed</span></article>
