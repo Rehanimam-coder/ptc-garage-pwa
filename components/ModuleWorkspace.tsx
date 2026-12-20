@@ -92,7 +92,7 @@ function breakdownPartsWaitingDuration(row:any,now=Date.now()):string {
 }
 
 function breakdownRepairDuration(row:any,now=Date.now()):string {
-  const entry=parseBreakdownDate(row.started_at||row.entry_time_text||row.created_at);
+  const entry=parseBreakdownDate(row.started_at||row.entry_time_text);
   const completed=parseBreakdownDate(row.completed_at||row.completed_time_text);
   const done=!!completed||/^(completed|complete|done|closed)$/i.test(String(row.status||"").trim());
   const end=completed||(done?null:new Date(now));
@@ -244,8 +244,8 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
     return reportMonth+"-"+String(new Date(year,month,0).getDate()).padStart(2,"0");
   })();
   const inReportRange=(key:string)=>Boolean(key&&reportStartKey&&reportEndKey&&key>=reportStartKey&&key<=reportEndKey);
-  const reportDateOf=(row:any)=>breakdownDateKey(row.reported_date||row.created_at);
-  const closedDateOf=(row:any)=>isCompleted(row)?breakdownDateKey(row.completed_at||row.completed_time_text||row.updated_at||row.created_at):"";
+  const reportDateOf=(row:any)=>breakdownDateKey(row.reported_date||row.started_at||row.entry_time_text);
+  const closedDateOf=(row:any)=>isCompleted(row)?breakdownDateKey(row.completed_at||row.completed_time_text):"";
   const reportedInRange=summaryRows.filter(row=>inReportRange(reportDateOf(row)));
   const closedInRange=summaryRows.filter(row=>inReportRange(closedDateOf(row)));
   const reportDayKeys=reportMode==="daily"?[reportDate]:Array.from({length:Number(reportEndKey.slice(-2))},(_,index)=>reportMonth+"-"+String(index+1).padStart(2,"0"));
@@ -255,12 +255,18 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   });
   const reportPeriodLabel=reportMode==="daily"?formatDate(reportDate):new Date(Number(reportMonth.slice(0,4)),Number(reportMonth.slice(5,7))-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
   const reportedDateTimeLabel=(row:any)=>{
-    const value=row.started_at||row.entry_time_text||row.created_at;
+    const value=row.started_at||row.entry_time_text;
     if(value){const date=parseBreakdownDate(value);if(date)return formatDateTime(value);}
-    return row.reported_date?formatDate(row.reported_date):"—";
+    const reported=row.reported_date||row.source_row?.["Date Reported"];
+    return reported?formatDate(String(reported).slice(0,10)):"—";
   };
   const completionDateTimeLabel=(row:any)=>{
-    const value=row.completed_at||row.completed_time_text;
+    const sourceValue=row.source_row?.["Completed Time"];
+    const textValue=row.completed_time_text;
+    const legacyDateOnly=!!row.source_file&&typeof sourceValue==="string"&&/^\\d{4}-\\d{2}-\\d{2}(?:T00:00:00)?$/.test(sourceValue);
+    if(legacyDateOnly)return formatDate(sourceValue.slice(0,10));
+    if(typeof textValue==="string"&&/^\\d{4}-\\d{2}-\\d{2}T00:00:00$/.test(textValue)&&row.source_file)return formatDate(textValue.slice(0,10));
+    const value=row.completed_at||textValue;
     if(!value)return "—";
     const date=parseBreakdownDate(value);
     if(!date)return String(value);
