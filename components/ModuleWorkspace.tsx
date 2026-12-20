@@ -54,6 +54,23 @@ function parseBreakdownDate(value:any):Date|null {
   return Number.isNaN(parsed.getTime())?null:parsed;
 }
 
+
+function breakdownDateKey(value:any):string {
+  if(value===null||value===undefined||value==="")return "";
+  const raw=String(value).trim();
+  const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(iso)return \`\${iso[1]}-\${iso[2]}-\${iso[3]}\`;
+  const parsed=parseBreakdownDate(raw);
+  if(!parsed)return "";
+  return \`\${parsed.getFullYear()}-\${String(parsed.getMonth()+1).padStart(2,"0")}-\${String(parsed.getDate()).padStart(2,"0")}\`;
+}
+
+function breakdownDateInputValue(offsetDays=0):string {
+  const date=new Date();
+  date.setDate(date.getDate()+offsetDays);
+  return \`\${date.getFullYear()}-\${String(date.getMonth()+1).padStart(2,"0")}-\${String(date.getDate()).padStart(2,"0")}\`;
+}
+
 function breakdownPartsWaitingDuration(row:any,now=Date.now()):string {
   const start=row.parts_ordered_at?new Date(row.parts_ordered_at):null;
   const end=row.parts_received_at?new Date(row.parts_received_at):(String(row.status||"").toLowerCase()==="waiting for parts"?new Date(now):null);
@@ -96,6 +113,9 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   const [recordView,setRecordView]=useState<"active"|"history">("active");
   const [layoutView,setLayoutView]=useState<"cards"|"compact"|"table">("cards");
   const [selectedSummary,setSelectedSummary]=useState("");
+  const [boardView,setBoardView]=useState<"register"|"date-report">("register");
+  const [reportFrom,setReportFrom]=useState(()=>breakdownDateInputValue(-6));
+  const [reportTo,setReportTo]=useState(()=>breakdownDateInputValue());
   const [statusHistory,setStatusHistory]=useState<Record<string,{id:string;status:string;changed_at:string}[]>>({});
   useEffect(()=>{
     let cancelled=false;
@@ -207,8 +227,40 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
     {key:"service",label:"SENT SERVICE CENTER",icon:Building2,rows:summaryRows.filter(r=>/service center|outside garage/.test(normalized(r)))}
   ];
   const selectedSummaryCard=summaryCards.find(card=>card.key===selectedSummary);
+
+  const reportFromKey=reportFrom||reportTo;
+  const reportToKey=reportTo||reportFrom;
+  const inReportRange=(key:string)=>Boolean(key&&reportFromKey&&reportToKey&&key>=reportFromKey&&key<=reportToKey);
+  const reportDateOf=(row:any)=>breakdownDateKey(row.reported_date||row.created_at);
+  const closedDateOf=(row:any)=>isCompleted(row)?breakdownDateKey(row.completed_at||row.completed_time_text||row.updated_at||row.created_at):"";
+  const reportedInRange=summaryRows.filter(row=>inReportRange(reportDateOf(row)));
+  const closedInRange=summaryRows.filter(row=>inReportRange(closedDateOf(row)));
+  const reportDayKeys=Array.from(new Set(summaryRows.flatMap(row=>[reportDateOf(row),closedDateOf(row)]).filter(inReportRange))).sort((a,b)=>b.localeCompare(a));
+  const dailyReportRows=reportDayKeys.map(date=>{
+    const reportedRows=summaryRows.filter(row=>reportDateOf(row)===date);
+    return {date,reported:reportedRows.length,closedFromReports:reportedRows.filter(isCompleted).length,pending:reportedRows.filter(row=>!isCompleted(row)).length,closedOnDate:summaryRows.filter(row=>closedDateOf(row)===date).length};
+  });
+
   return <div className="breakdownBoard">
     <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><p>Track each reported incident from initial check through repair completion.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
+    <div className="breakdownBoardModeTabs" role="tablist" aria-label="Breakdown workspace views">
+      <button type="button" role="tab" aria-selected={boardView==="register"} className={boardView==="register"?"active":""} onClick={()=>setBoardView("register")}>Breakdown Register</button>
+      <button type="button" role="tab" aria-selected={boardView==="date-report"} className={boardView==="date-report"?"active":""} onClick={()=>setBoardView("date-report")}>Date-wise Report</button>
+    </div>
+    {boardView==="date-report"?<section className="breakdownDailyReport">
+      <div className="breakdownDailyReportHeading"><div><span className="breakdownBoardEyebrow">DAILY PERFORMANCE</span><h3>Breakdown Daily Report</h3><p>Daily reported, closed and pending breakdowns. The site filter selected above also applies here.</p></div><div className="breakdownDailyReportFilters">
+        <label>From date<input type="date" value={reportFrom} max={reportTo||undefined} onChange={e=>setReportFrom(e.target.value)}/></label>
+        <label>To date<input type="date" value={reportTo} min={reportFrom||undefined} onChange={e=>setReportTo(e.target.value)}/></label>
+      </div></div>
+      <div className="breakdownDailyReportStats">
+        <article className="breakdownDailyReportStat"><small>TOTAL REPORTED</small><strong>{reportedInRange.length}</strong><span>Incidents reported in this period</span></article>
+        <article className="breakdownDailyReportStat"><small>CLOSED FROM THESE REPORTS</small><strong>{reportedInRange.filter(isCompleted).length}</strong><span>Reported in this period and now completed</span></article>
+        <article className="breakdownDailyReportStat"><small>PENDING FROM THESE REPORTS</small><strong>{reportedInRange.filter(row=>!isCompleted(row)).length}</strong><span>Reported in this period and still open</span></article>
+        <article className="breakdownDailyReportStat"><small>CLOSED IN THIS PERIOD</small><strong>{closedInRange.length}</strong><span>Includes older incidents completed in this period</span></article>
+      </div>
+      <div className="breakdownDailyReportTableWrap">{dailyReportRows.length?<table><thead><tr><th>Reported / Closed Date</th><th>Reported</th><th>Closed from these reports</th><th>Pending now</th><th>Closed on this date</th></tr></thead><tbody>{dailyReportRows.map(day=><tr key={day.date}><td><strong>{formatDate(day.date)}</strong></td><td>{day.reported}</td><td>{day.closedFromReports}</td><td><span className={day.pending?"breakdownDailyPending":"breakdownDailyZero"}>{day.pending}</span></td><td>{day.closedOnDate}</td></tr>)}</tbody></table>:<div className="breakdownDailyReportEmpty">No breakdowns were reported or closed in the selected date range.</div>}</div>
+      <p className="breakdownDailyReportNote"><b>How counts work:</b> “Closed from these reports” and “Pending now” follow incidents first reported on that date. “Closed on this date” also includes incidents reported on earlier dates.</p>
+    </section>:<>
     <section className="breakdownSummaryPanel">
       <div className="breakdownSummaryHeading"><div><h3>Breakdown Summary</h3><p>Select a card to see matching breakdown records.</p></div>{selectedSummaryCard&&<button type="button" onClick={()=>setSelectedSummary("")}>Clear selection</button>}</div>
       <div className="breakdownSummaryCards">
@@ -249,6 +301,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
       </article>})}</div>}
     {hasMore&&<div className="breakdownLoadMore"><button type="button" onClick={onLoadMore} disabled={loadingMore}>{loadingMore?"Loading...":"Load more records"}</button><span>Showing {rows.length} records. Older records load when requested.</span></div>}
     <div className="breakdownWorkflowNote"><b>Simple workflow</b><span>Update the breakdown here using the existing process. When Vehicle Status is set to Completed, the record automatically moves from Active Breakdowns to Breakdown History. The history keeps the reported date, Entry Time, Completed Time and remarks. Vehicle OUT remains a separate step; related repair jobs can also be recorded individually in Daily Maintenance.</span></div>
+    </>}
   </div>;
 }
 
