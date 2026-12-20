@@ -47,7 +47,7 @@ function parseBreakdownDate(value:any):Date|null {
   const raw=String(value).trim();
   const native=new Date(raw);
   if(!Number.isNaN(native.getTime()))return native;
-  const match=raw.match(/^(\\d{1,2})[-/](\\d{1,2})[-/](\\d{2,4})(?:[ T,]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?$/);
+  const match=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if(!match)return null;
   const year=Number(match[3].length===2?"20"+match[3]:match[3]);
   const parsed=new Date(year,Number(match[2])-1,Number(match[1]),Number(match[4]||0),Number(match[5]||0),Number(match[6]||0));
@@ -263,9 +263,9 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   const completionDateTimeLabel=(row:any)=>{
     const sourceValue=row.source_row?.["Completed Time"];
     const textValue=row.completed_time_text;
-    const legacyDateOnly=!!row.source_file&&typeof sourceValue==="string"&&/^\\d{4}-\\d{2}-\\d{2}(?:T00:00:00)?$/.test(sourceValue);
+    const legacyDateOnly=!!row.source_file&&typeof sourceValue==="string"&&/^\d{4}-\d{2}-\d{2}(?:T00:00:00)?$/.test(sourceValue);
     if(legacyDateOnly)return formatDate(sourceValue.slice(0,10));
-    if(typeof textValue==="string"&&/^\\d{4}-\\d{2}-\\d{2}T00:00:00$/.test(textValue)&&row.source_file)return formatDate(textValue.slice(0,10));
+    if(typeof textValue==="string"&&/^\d{4}-\d{2}-\d{2}T00:00:00$/.test(textValue)&&row.source_file)return formatDate(textValue.slice(0,10));
     const value=row.completed_at||textValue;
     if(!value)return "—";
     const date=parseBreakdownDate(value);
