@@ -268,7 +268,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
             <button type="button" className={reportMode==="monthly"?"active":""} aria-pressed={reportMode==="monthly"} onClick={()=>setReportMode("monthly")}>Monthly</button>
           </div>
           <div className="breakdownDailyReportFilters">
-            {reportMode==="daily"?<label>Choose date<input type="date" value={reportDate} onChange={e=>setReportDate(e.target.value)}/></label>:<label>Choose month<input type="month" value={reportMonth} onChange={e=>setReportMonth(e.target.value)}/></label>}
+            {reportMode==="daily"?<label>Choose date<input type="date" value={reportDate} onChange={e=>setReportDate(e.target.value||breakdownDateInputValue())}/></label>:<label>Choose month<input type="month" value={reportMonth} onChange={e=>setReportMonth(e.target.value||breakdownDateInputValue().slice(0,7))}/></label>}
           </div>
         </div>
       </div>
