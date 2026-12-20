@@ -264,7 +264,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
     if(!value)return "—";
     const date=parseBreakdownDate(value);
     if(!date)return String(value);
-    return date.toLocaleDateString("en-GB",{weekday:"long"})+" · "+formatDateTime(value);
+    return formatDateTime(value);
   };
   const completedIncidentRows=[...closedInRange].sort((a,b)=>closedDateOf(b).localeCompare(closedDateOf(a)));
 
