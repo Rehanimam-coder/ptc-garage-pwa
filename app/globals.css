@@ -1263,3 +1263,22 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .breakdownReportStatus.statusToneNeedService{background:#ffedd5;color:#c2410c}
 .breakdownReportStatus.statusToneDetecting,.breakdownReportStatus.statusToneInvestigation{background:#fef3c7;color:#92400e}
 @media(max-width:650px){.breakdownReportDetails{padding:12px}.breakdownReportDetailsHeading{align-items:flex-start}.breakdownReportDetailsHeading h4{font-size:14px}}
+
+/* Clear management presentation for the Breakdown Performance Report */
+.breakdownDailyReport{gap:18px;padding:22px;background:linear-gradient(145deg,#f7faff 0%,#f5fbf8 55%,#fff 100%)}
+.breakdownDailyReportHeading h3{font-size:21px;letter-spacing:-.35px}
+.breakdownDailyReportStats{gap:12px}
+.breakdownDailyReportStat{position:relative;overflow:hidden;min-height:122px;padding:16px;border-radius:13px;box-shadow:0 3px 12px rgba(27,49,73,.04)}
+.breakdownDailyReportStat:nth-child(1){border-top:3px solid #4383d4}.breakdownDailyReportStat:nth-child(2){border-top:3px solid #219b79}.breakdownDailyReportStat:nth-child(3){border-top:3px solid #d28a37}.breakdownDailyReportStat:nth-child(4){border-top:3px solid #8465c9}
+.breakdownDailyReportStat:nth-child(1) strong{color:#3474c2}.breakdownDailyReportStat:nth-child(2) strong{color:#21875a}.breakdownDailyReportStat:nth-child(3) strong{color:#b87920}.breakdownDailyReportStat:nth-child(4) strong{color:#7657bd}
+.breakdownDailyReportStat strong{font-size:32px}
+.breakdownDailyReportTableWrap{box-shadow:0 3px 12px rgba(27,49,73,.035)}
+.breakdownDailyReportTableWrap th{background:linear-gradient(90deg,#eaf2ff,#edf8f3);font-size:9px;letter-spacing:.35px;text-transform:uppercase}
+.breakdownDailyReportTableWrap td{padding:13px;color:#40556a}
+.breakdownReportDetails{padding:18px;border-color:#d7e3ed;box-shadow:0 5px 16px rgba(20,45,70,.045)}
+.breakdownReportDetailsHeading h4{font-size:17px}
+.breakdownReportDetailsTableWrap th{background:linear-gradient(90deg,#eaf2ff,#edf8f3);font-size:9px;letter-spacing:.4px}
+.breakdownReportDetailsTableWrap td{padding:13px}
+.breakdownReportReason{font-size:12px;line-height:1.65}
+.breakdownReportDetailsCount{font-size:11px}
+@media(max-width:760px){.breakdownDailyReport{padding:14px}.breakdownDailyReportStats{grid-template-columns:repeat(2,minmax(0,1fr))}.breakdownDailyReportStat{min-height:108px;padding:12px}.breakdownDailyReportStat strong{font-size:27px}}
