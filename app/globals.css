@@ -1282,3 +1282,20 @@ html[dir="rtl"] .appShell [style*="text-align: left"]{text-align:right!important
 .breakdownReportReason{font-size:12px;line-height:1.65}
 .breakdownReportDetailsCount{font-size:11px}
 @media(max-width:760px){.breakdownDailyReport{padding:14px}.breakdownDailyReportStats{grid-template-columns:repeat(2,minmax(0,1fr))}.breakdownDailyReportStat{min-height:108px;padding:12px}.breakdownDailyReportStat strong{font-size:27px}}
+
+/* Daily / Monthly Breakdown Management Report controls */
+.breakdownDailyReportControls{display:grid;gap:10px;justify-items:end}
+.breakdownReportModeSwitch{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid #d8e3ed;border-radius:10px;background:#edf3f8}
+.breakdownReportModeSwitch button{min-width:86px;padding:9px 15px;border:1px solid transparent;border-radius:7px;background:transparent;color:#53677c;font-size:11px;font-weight:850;cursor:pointer}
+.breakdownReportModeSwitch button.active{border-color:#cbdced;background:#fff;color:#145c43;box-shadow:0 2px 8px rgba(20,45,70,.08)}
+.breakdownReportPeriodBanner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border:1px solid #dce7f0;border-radius:10px;background:linear-gradient(100deg,#eaf2ff,#edf9f3);color:#28425c}
+.breakdownReportPeriodBanner strong{font-size:12px;font-weight:850}
+.breakdownReportPeriodBanner span{font-size:12px;font-weight:800;color:#236c54}
+.breakdownMonthlyDailySection{display:grid;gap:12px;padding:16px;border:1px solid #dce6ee;border-radius:13px;background:#fff;box-shadow:0 4px 14px rgba(20,45,70,.035)}
+.breakdownMonthlyDailySection .breakdownReportDetailsHeading{margin-bottom:0}
+@media(max-width:760px){
+  .breakdownDailyReportControls{width:100%;justify-items:stretch}
+  .breakdownReportModeSwitch{width:100%}
+  .breakdownReportModeSwitch button{flex:1}
+  .breakdownReportPeriodBanner{align-items:flex-start;flex-direction:column;gap:5px}
+}

@@ -121,8 +121,9 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   const [layoutView,setLayoutView]=useState<"cards"|"compact"|"table">("cards");
   const [selectedSummary,setSelectedSummary]=useState("");
   const [boardView,setBoardView]=useState<"register"|"date-report">("register");
-  const [reportFrom,setReportFrom]=useState(()=>breakdownDateInputValue(-6));
-  const [reportTo,setReportTo]=useState(()=>breakdownDateInputValue());
+  const [reportMode,setReportMode]=useState<"daily"|"monthly">("daily");
+  const [reportDate,setReportDate]=useState(()=>breakdownDateInputValue());
+  const [reportMonth,setReportMonth]=useState(()=>breakdownDateInputValue().slice(0,7));
   const [statusHistory,setStatusHistory]=useState<Record<string,{id:string;status:string;changed_at:string}[]>>({});
   useEffect(()=>{
     let cancelled=false;
@@ -235,18 +236,22 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   ];
   const selectedSummaryCard=summaryCards.find(card=>card.key===selectedSummary);
 
-  const reportFromKey=reportFrom||reportTo;
-  const reportToKey=reportTo||reportFrom;
-  const inReportRange=(key:string)=>Boolean(key&&reportFromKey&&reportToKey&&key>=reportFromKey&&key<=reportToKey);
+  const reportStartKey=reportMode==="daily"?reportDate:reportMonth+"-01";
+  const reportEndKey=reportMode==="daily"?reportDate:(()=>{
+    const [year,month]=reportMonth.split("-").map(Number);
+    return reportMonth+"-"+String(new Date(year,month,0).getDate()).padStart(2,"0");
+  })();
+  const inReportRange=(key:string)=>Boolean(key&&reportStartKey&&reportEndKey&&key>=reportStartKey&&key<=reportEndKey);
   const reportDateOf=(row:any)=>breakdownDateKey(row.reported_date||row.created_at);
   const closedDateOf=(row:any)=>isCompleted(row)?breakdownDateKey(row.completed_at||row.completed_time_text||row.updated_at||row.created_at):"";
   const reportedInRange=summaryRows.filter(row=>inReportRange(reportDateOf(row)));
   const closedInRange=summaryRows.filter(row=>inReportRange(closedDateOf(row)));
-  const reportDayKeys=Array.from(new Set(summaryRows.flatMap(row=>[reportDateOf(row),closedDateOf(row)]).filter(inReportRange))).sort((a,b)=>b.localeCompare(a));
+  const reportDayKeys=reportMode==="daily"?[reportDate]:Array.from({length:Number(reportEndKey.slice(-2))},(_,index)=>reportMonth+"-"+String(index+1).padStart(2,"0"));
   const dailyReportRows=reportDayKeys.map(date=>{
     const reportedRows=summaryRows.filter(row=>reportDateOf(row)===date);
     return {date,reported:reportedRows.length,closedFromReports:reportedRows.filter(isCompleted).length,pending:reportedRows.filter(row=>!isCompleted(row)).length,closedOnDate:summaryRows.filter(row=>closedDateOf(row)===date).length};
   });
+  const reportPeriodLabel=reportMode==="daily"?formatDate(reportDate):new Date(Number(reportMonth.slice(0,4)),Number(reportMonth.slice(5,7))-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
 
   return <div className="breakdownBoard">
     <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><p>Track each reported incident from initial check through repair completion.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
@@ -255,20 +260,34 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
       <button type="button" role="tab" aria-selected={boardView==="date-report"} className={boardView==="date-report"?"active":""} onClick={()=>setBoardView("date-report")}>Date-wise Report</button>
     </div>
     {boardView==="date-report"?<section className="breakdownDailyReport">
-      <div className="breakdownDailyReportHeading"><div><span className="breakdownBoardEyebrow">MANAGEMENT OVERVIEW</span><h3>Breakdown Performance Report</h3><p>A clear overview of new incidents, completed repairs and breakdowns that still need attention. The selected site filter also applies here.</p></div><div className="breakdownDailyReportFilters">
-        <label>From date<input type="date" value={reportFrom} max={reportTo||undefined} onChange={e=>setReportFrom(e.target.value)}/></label>
-        <label>To date<input type="date" value={reportTo} min={reportFrom||undefined} onChange={e=>setReportTo(e.target.value)}/></label>
-      </div></div>
-      <div className="breakdownDailyReportStats">
-        <article className="breakdownDailyReportStat"><small>NEW BREAKDOWNS REPORTED</small><strong>{reportedInRange.length}</strong><span>New incidents logged in the selected period</span></article>
-        <article className="breakdownDailyReportStat"><small>RESOLVED</small><strong>{reportedInRange.filter(isCompleted).length}</strong><span>Reported in this period and now completed</span></article>
-        <article className="breakdownDailyReportStat"><small>STILL OPEN</small><strong>{reportedInRange.filter(row=>!isCompleted(row)).length}</strong><span>Reported in this period and still need attention</span></article>
-        <article className="breakdownDailyReportStat"><small>COMPLETED IN THIS PERIOD</small><strong>{closedInRange.length}</strong><span>All incidents completed in this period, including older reports</span></article>
+      <div className="breakdownDailyReportHeading">
+        <div><span className="breakdownBoardEyebrow">MANAGEMENT OVERVIEW</span><h3>Breakdown Performance Report</h3><p>See how many vehicles reported breakdowns, how many are repaired and how many still need attention.</p></div>
+        <div className="breakdownDailyReportControls">
+          <div className="breakdownReportModeSwitch" role="group" aria-label="Report period">
+            <button type="button" className={reportMode==="daily"?"active":""} aria-pressed={reportMode==="daily"} onClick={()=>setReportMode("daily")}>Daily</button>
+            <button type="button" className={reportMode==="monthly"?"active":""} aria-pressed={reportMode==="monthly"} onClick={()=>setReportMode("monthly")}>Monthly</button>
+          </div>
+          <div className="breakdownDailyReportFilters">
+            {reportMode==="daily"?<label>Choose date<input type="date" value={reportDate} onChange={e=>setReportDate(e.target.value||breakdownDateInputValue())}/></label>:<label>Choose month<input type="month" value={reportMonth} onChange={e=>setReportMonth(e.target.value||breakdownDateInputValue().slice(0,7))}/></label>}
+          </div>
+        </div>
       </div>
-      <div className="breakdownDailyReportTableWrap">{dailyReportRows.length?<table><thead><tr><th>Date</th><th>Reported</th><th>Of these, resolved</th><th>Still open now</th><th>All breakdowns closed</th></tr></thead><tbody>{dailyReportRows.map(day=><tr key={day.date}><td><strong>{formatDate(day.date)}</strong></td><td>{day.reported}</td><td>{day.closedFromReports}</td><td><span className={day.pending?"breakdownDailyPending":"breakdownDailyZero"}>{day.pending}</span></td><td>{day.closedOnDate}</td></tr>)}</tbody></table>:<div className="breakdownDailyReportEmpty">No breakdowns were reported or closed in the selected date range.</div>}</div>
-      <div className="breakdownReportDetails"><div className="breakdownReportDetailsHeading"><div><span className="breakdownBoardEyebrow">VEHICLE-WISE INCIDENT DETAILS</span><h4>Breakdown Register — Vehicle &amp; Reason</h4><p>See which vehicle was affected, where it happened and the exact Problem / Open Reason recorded in Breakdown Management.</p></div><span className="breakdownReportDetailsCount">{reportedInRange.length} records</span></div>{reportedInRange.length?<div className="breakdownReportDetailsTableWrap"><table><thead><tr><th>Reported Date</th><th>Vehicle ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Breakdown Reason</th><th>Current Status</th></tr></thead><tbody>{[...reportedInRange].sort((a,b)=>reportDateOf(b).localeCompare(reportDateOf(a))).map((row:any)=><tr key={row.id}><td><strong>{formatDate(reportDateOf(row))}</strong></td><td><span className="ptcIdTag">{row.ptc_id||"—"}</span></td><td>{row.vehicle_type||"—"}</td><td>{row.source_site||"—"}</td><td className="breakdownReportReason">{issue(row)}</td><td><span className={"breakdownReportStatus "+statusTone(label(row))}>{label(row)}</span></td></tr>)}</tbody></table></div>:<div className="breakdownDailyReportEmpty">No breakdown details are available for the selected date range.</div>}</div>
-      <p className="breakdownDailyReportNote"><b>How counts work:</b> “Of these, resolved” and “Still open now” follow incidents first reported on that date. “All breakdowns closed” also includes incidents reported on earlier dates.</p>
-    </section>:<>
+      <div className="breakdownReportPeriodBanner"><strong>{reportMode==="daily"?"Daily Breakdown Result":"Monthly Breakdown Result"}</strong><span>{reportPeriodLabel}</span></div>
+      <div className="breakdownDailyReportStats">
+        <article className="breakdownDailyReportStat"><small>BREAKDOWNS REPORTED</small><strong>{reportedInRange.length}</strong><span>Vehicles reported in {reportMode==="daily"?"this date":"this month"}</span></article>
+        <article className="breakdownDailyReportStat"><small>REPAIRED</small><strong>{reportedInRange.filter(isCompleted).length}</strong><span>These reported breakdowns are now completed</span></article>
+        <article className="breakdownDailyReportStat"><small>STILL PENDING</small><strong>{reportedInRange.filter(row=>!isCompleted(row)).length}</strong><span>These reported breakdowns are not completed yet</span></article>
+        <article className="breakdownDailyReportStat"><small>TOTAL REPAIRS COMPLETED</small><strong>{closedInRange.length}</strong><span>All breakdowns completed in this period, including older reports</span></article>
+      </div>
+      {reportMode==="monthly"&&<div className="breakdownMonthlyDailySection">
+        <div className="breakdownReportDetailsHeading"><div><span className="breakdownBoardEyebrow">DAY-BY-DAY PERFORMANCE</span><h4>Daily Results — {reportPeriodLabel}</h4><p>Each date shows new breakdowns reported and their current repair status.</p></div></div>
+        <div className="breakdownDailyReportTableWrap"><table><thead><tr><th>Date</th><th>New Breakdowns</th><th>Repaired</th><th>Still Pending</th><th>Total Completed That Day</th></tr></thead><tbody>{dailyReportRows.map(day=><tr key={day.date}><td><strong>{formatDate(day.date)}</strong></td><td>{day.reported}</td><td>{day.closedFromReports}</td><td><span className={day.pending?"breakdownDailyPending":"breakdownDailyZero"}>{day.pending}</span></td><td>{day.closedOnDate}</td></tr>)}</tbody></table></div>
+      </div>}
+      <div className="breakdownReportDetails">
+        <div className="breakdownReportDetailsHeading"><div><span className="breakdownBoardEyebrow">VEHICLE-WISE INCIDENT DETAILS</span><h4>{reportMode==="daily"?"Breakdowns Reported on "+reportPeriodLabel:"Breakdown Register — "+reportPeriodLabel}</h4><p>Every incident is listed with its vehicle, site, recorded Problem / Open Reason and current repair status.</p></div><span className="breakdownReportDetailsCount">{reportedInRange.length} records</span></div>
+        {reportedInRange.length?<div className="breakdownReportDetailsTableWrap"><table><thead><tr><th>Reported Date</th><th>Vehicle ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Breakdown Reason</th><th>Current Status</th></tr></thead><tbody>{[...reportedInRange].sort((a,b)=>reportDateOf(b).localeCompare(reportDateOf(a))).map((row:any)=><tr key={row.id}><td><strong>{formatDate(reportDateOf(row))}</strong></td><td><span className="ptcIdTag">{row.ptc_id||"—"}</span></td><td>{row.vehicle_type||"—"}</td><td>{row.source_site||"—"}</td><td className="breakdownReportReason">{issue(row)}</td><td><span className={"breakdownReportStatus "+statusTone(label(row))}>{label(row)}</span></td></tr>)}</tbody></table></div>:<div className="breakdownDailyReportEmpty">No breakdowns were reported during this selected period.</div>}
+      </div>
+      <p className="breakdownDailyReportNote"><b>How to read this report:</b> Repaired and Still Pending refer to incidents first reported during the selected date or month. Total Repairs Completed also includes older incidents completed during the selected period. Site selection above filters every figure and record.</p></section>:<>
     <section className="breakdownSummaryPanel">
       <div className="breakdownSummaryHeading"><div><h3>Breakdown Summary</h3><p>Select a card to see matching breakdown records.</p></div>{selectedSummaryCard&&<button type="button" onClick={()=>setSelectedSummary("")}>Clear selection</button>}</div>
       <div className="breakdownSummaryCards">
