@@ -143,7 +143,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   },[rows]);
   const count=(test:(r:any)=>boolean)=>summaryRows.filter(test).length;
   const normalized=(r:any)=>String(r.status||"").trim().toLowerCase();
-  const isCompleted=(r:any)=>!!(r.completed_at||r.completed_time_text)||/^(completed|complete|done|closed)$/i.test(normalized(r));
+  const isCompleted=(r:any)=>!!r.completed_at||/^(completed|complete|done|closed)$/i.test(normalized(r));
   const active=count(r=>!isCompleted(r));
   const waiting=count(r=>/waiting for parts/.test(normalized(r))&&!isCompleted(r));
   const checking=count(r=>/check in progress|work in progress|in progress/.test(normalized(r))&&!isCompleted(r));
