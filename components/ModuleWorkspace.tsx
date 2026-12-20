@@ -91,11 +91,13 @@ function breakdownPartsWaitingDuration(row:any,now=Date.now()):string {
   return row.waiting_days_for_parts||"—";
 }
 
-function breakdownRepairDuration(row:any):string {
-  const entry=parseBreakdownDate(row.started_at||row.entry_time_text);
+function breakdownRepairDuration(row:any,now=Date.now()):string {
+  const entry=parseBreakdownDate(row.started_at||row.entry_time_text||row.created_at);
   const completed=parseBreakdownDate(row.completed_at||row.completed_time_text);
-  if(entry&&completed&&completed.getTime()>=entry.getTime()){
-    const totalMinutes=Math.floor((completed.getTime()-entry.getTime())/60000);
+  const done=!!completed||/^(completed|complete|done|closed)$/i.test(String(row.status||"").trim());
+  const end=completed||(done?null:new Date(now));
+  if(entry&&end&&end.getTime()>=entry.getTime()){
+    const totalMinutes=Math.floor((end.getTime()-entry.getTime())/60000);
     const days=Math.floor(totalMinutes/1440);
     const hours=Math.floor((totalMinutes%1440)/60);
     const minutes=totalMinutes%60;
@@ -252,6 +254,11 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
     return {date,reported:reportedRows.length,closedFromReports:reportedRows.filter(isCompleted).length,pending:reportedRows.filter(row=>!isCompleted(row)).length,closedOnDate:summaryRows.filter(row=>closedDateOf(row)===date).length};
   });
   const reportPeriodLabel=reportMode==="daily"?formatDate(reportDate):new Date(Number(reportMonth.slice(0,4)),Number(reportMonth.slice(5,7))-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  const reportedDateTimeLabel=(row:any)=>{
+    const value=row.started_at||row.entry_time_text||row.created_at;
+    if(value){const date=parseBreakdownDate(value);if(date)return formatDateTime(value);}
+    return row.reported_date?formatDate(row.reported_date):"—";
+  };
   const completionDateTimeLabel=(row:any)=>{
     const value=row.completed_at||row.completed_time_text;
     if(!value)return "—";
@@ -293,11 +300,11 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
       </div>}
       <div className="breakdownReportDetails">
         <div className="breakdownReportDetailsHeading"><div><span className="breakdownBoardEyebrow">VEHICLE-WISE INCIDENT DETAILS</span><h4>{reportMode==="daily"?"Breakdowns Reported on "+reportPeriodLabel:"Breakdown Register — "+reportPeriodLabel}</h4><p>Every incident is listed with its vehicle, site, recorded Problem / Open Reason and current repair status.</p></div><span className="breakdownReportDetailsCount">{reportedInRange.length} records</span></div>
-        {reportedInRange.length?<div className="breakdownReportDetailsTableWrap"><table><thead><tr><th>Reported Date</th><th>Vehicle ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Breakdown Reason</th><th>Current Status</th><th>Completed Date &amp; Time</th></tr></thead><tbody>{[...reportedInRange].sort((a,b)=>reportDateOf(b).localeCompare(reportDateOf(a))).map((row:any)=><tr key={row.id}><td><strong>{formatDate(reportDateOf(row))}</strong></td><td><span className="ptcIdTag">{row.ptc_id||"—"}</span></td><td>{row.vehicle_type||"—"}</td><td>{row.source_site||"—"}</td><td className="breakdownReportReason">{issue(row)}</td><td><span className={"breakdownReportStatus "+statusTone(label(row))}>{label(row)}</span></td><td>{isCompleted(row)?completionDateTimeLabel(row):"—"}</td></tr>)}</tbody></table></div>:<div className="breakdownDailyReportEmpty">No breakdowns were reported during this selected period.</div>}
+        {reportedInRange.length?<div className="breakdownReportDetailsTableWrap"><table><thead><tr><th>Reported Date &amp; Time</th><th>Vehicle ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Breakdown Reason</th><th>Current Status</th><th>Completed Date &amp; Time</th><th>Repair Duration</th></tr></thead><tbody>{[...reportedInRange].sort((a,b)=>reportDateOf(b).localeCompare(reportDateOf(a))).map((row:any)=><tr key={row.id}><td><strong>{reportedDateTimeLabel(row)}</strong></td><td><span className="ptcIdTag">{row.ptc_id||"—"}</span></td><td>{row.vehicle_type||"—"}</td><td>{row.source_site||"—"}</td><td className="breakdownReportReason">{issue(row)}</td><td><span className={"breakdownReportStatus "+statusTone(label(row))}>{label(row)}</span></td><td>{isCompleted(row)?completionDateTimeLabel(row):"—"}</td><td><strong>{breakdownRepairDuration(row,clockNow)}</strong>{!isCompleted(row)&&<small style={{display:"block",color:"#64748b"}}>Live elapsed</small>}</td></tr>)}</tbody></table></div>:<div className="breakdownDailyReportEmpty">No breakdowns were reported during this selected period.</div>}
       </div>
       <div className="breakdownReportDetails">
         <div className="breakdownReportDetailsHeading"><div><span className="breakdownBoardEyebrow">REPAIR COMPLETION REGISTER</span><h4>Breakdowns Completed {reportMode==="daily"?"on "+reportPeriodLabel:"in "+reportPeriodLabel}</h4><p>Includes every incident completed in this selected period, even if it was first reported earlier. Completion date, weekday and time are shown for each vehicle.</p></div><span className="breakdownReportDetailsCount">{completedIncidentRows.length} completed</span></div>
-        {completedIncidentRows.length?<div className="breakdownReportDetailsTableWrap"><table><thead><tr><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Breakdown Reason</th><th>Reported Date</th><th>Completed Date &amp; Time</th></tr></thead><tbody>{completedIncidentRows.map((row:any)=><tr key={"completed-"+row.id}><td><span className="ptcIdTag">{row.ptc_id||"—"}</span></td><td>{row.vehicle_type||"—"}</td><td>{row.source_site||"—"}</td><td className="breakdownReportReason">{issue(row)}</td><td>{formatDate(reportDateOf(row))}</td><td><strong>{completionDateTimeLabel(row)}</strong></td></tr>)}</tbody></table></div>:<div className="breakdownDailyReportEmpty">No breakdowns were completed during this selected period.</div>}
+        {completedIncidentRows.length?<div className="breakdownReportDetailsTableWrap"><table><thead><tr><th>PTC ID</th><th>Vehicle / Equipment</th><th>Site</th><th>Breakdown Reason</th><th>Reported Date &amp; Time</th><th>Completed Date &amp; Time</th><th>Repair Duration</th></tr></thead><tbody>{completedIncidentRows.map((row:any)=><tr key={"completed-"+row.id}><td><span className="ptcIdTag">{row.ptc_id||"—"}</span></td><td>{row.vehicle_type||"—"}</td><td>{row.source_site||"—"}</td><td className="breakdownReportReason">{issue(row)}</td><td>{reportedDateTimeLabel(row)}</td><td><strong>{completionDateTimeLabel(row)}</strong></td><td><strong>{breakdownRepairDuration(row,clockNow)}</strong></td></tr>)}</tbody></table></div>:<div className="breakdownDailyReportEmpty">No breakdowns were completed during this selected period.</div>}
       </div>
       <p className="breakdownDailyReportNote"><b>How to read this report:</b> Repaired and Still Pending refer to incidents first reported during the selected date or month. Total Repairs Completed also includes older incidents completed during the selected period. Site selection above filters every figure and record.</p></section>:<>
     <section className="breakdownSummaryPanel">
