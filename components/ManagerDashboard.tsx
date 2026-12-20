@@ -235,7 +235,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const totalVehicles = new Set(data.assets.map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const uniquePtcIds = new Set([...data.vehicles, ...data.breakdowns, ...data.maintenance].map((r:any) => String(r.ptc_id || "").trim().toUpperCase()).filter(Boolean)).size;
   const normalizedBreakdownStatus = (row: any) => String(row.status || "").trim().toLowerCase();
-  const isBreakdownCompleted = (row: any) => !!row.completed_at || /^(completed|done|closed)$/i.test(normalizedBreakdownStatus(row));
+  const isBreakdownCompleted = (row: any) => !!row.completed_at || /^(completed|complete|done|closed)$/i.test(normalizedBreakdownStatus(row));
   const overallBreakdownCompleted = data.breakdowns.filter(isBreakdownCompleted).length;
   const overallBreakdownPending = data.breakdowns.length - overallBreakdownCompleted;
   const breakdownDonutSites = sites.filter(site => site.is_active !== false && (siteId === "all" || site.id === siteId)).map(site => {
