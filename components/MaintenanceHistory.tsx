@@ -66,7 +66,7 @@ function maintenanceWorkDescription(r:any){
 }
 function expandHistoryDisplayRows(row:any){
  const work=String(row.work_description||row.work_spare_parts||"").trim();
- const segments=work.split(/\s*\\|\s*/).map((part:string)=>part.trim()).filter(Boolean);
+ const segments=work.split(/\s*\|\s*/).map((part:string)=>part.trim()).filter(Boolean);
  const parsed=segments.map((part:string)=>{const match=part.match(/^(.{2,70}?):\s*(.+)$/);return match?{name:match[1].trim(),description:match[2].trim()}:null;});
  if(parsed.length>1&&parsed.every(Boolean)){
   return parsed.map((item:any,index:number)=>({...row,work_description:item.description,work_spare_parts:item.description,mechanic_name:item.name,__displayKey:String(row.id)+"-"+index}));
