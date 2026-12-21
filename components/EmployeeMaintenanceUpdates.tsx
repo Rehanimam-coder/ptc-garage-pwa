@@ -242,8 +242,8 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
             maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
             vehicle_number: common.vehicle_name, vehicle_type: common.vehicle_name,
             site_id: siteId, source_site: siteLabel(siteId),
-            work_description: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => `${row.employee_name}: ${row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description}`).join(" | "),
-            work_spare_parts: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => `${row.employee_name}: ${row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description}`).join(" | "),
+            work_description: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description).filter(Boolean).join(" | "),
+            work_spare_parts: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description).filter(Boolean).join(" | "),
             work_details: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => ({ name: row.employee_name, work_done: row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description })),
             mechanic_name: linkedNames.join(", ")
           }).eq("id", current.maintenance_history_id);
@@ -266,8 +266,8 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
           id: historyId, maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
           vehicle_number: common.vehicle_name, vehicle_type: common.vehicle_name,
           site_id: siteId, source_site: siteLabel(siteId),
-          work_description: selectedEmployees.map(emp => `${emp.full_name}: ${form.employee_work[emp.id].trim()}`).join(" | "),
-          work_spare_parts: selectedEmployees.map(emp => `${emp.full_name}: ${form.employee_work[emp.id].trim()}`).join(" | "),
+          work_description: selectedEmployees.map(emp => form.employee_work[emp.id].trim()).filter(Boolean).join(" | "),
+          work_spare_parts: selectedEmployees.map(emp => form.employee_work[emp.id].trim()).filter(Boolean).join(" | "),
           mechanic_name: names.join(", "), work_type: "Maintenance",
           work_details: selectedEmployees.map(emp => ({ name: emp.full_name, work_done: form.employee_work[emp.id].trim() })),
           source_sheet: "Daily Maintenance", source_file: "PTC Garage App - Employee Maintenance Sync",
