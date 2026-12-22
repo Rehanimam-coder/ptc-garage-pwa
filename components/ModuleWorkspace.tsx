@@ -334,24 +334,26 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
     const escapeHtml=(value:any)=>String(value??"—").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
     const rows=[...card.rows].sort((a:any,b:any)=>reportDateOf(b).localeCompare(reportDateOf(a)));
     const headers=["PTC ID","Vehicle / Equipment","Site","Category","Breakdown Reason","Status","Priority","Assigned To","Reported Date & Time","Completed Date & Time","Repair Duration","Parts Order Date","Parts Received Date","Waiting Days","Remarks"];
-    const body=rows.map((row:any)=>{
-      const status=label(row);
-      const tone=statusTone(status);
-      const palette:Record<string,{bg:string;color:string}>={
-        statusToneCompleted:{bg:"#dcfce7",color:"#166534"},statusToneWaiting:{bg:"#fef3c7",color:"#92400e"},
-        statusToneReceived:{bg:"#cffafe",color:"#0e7490"},statusToneNeedService:{bg:"#fee2e2",color:"#b91c1c"},
-        statusToneService:{bg:"#ede9fe",color:"#6d28d9"},statusToneOutside:{bg:"#fce7f3",color:"#be185d"},
-        statusToneWork:{bg:"#ffedd5",color:"#c2410c"},statusToneCheck:{bg:"#dbeafe",color:"#1d4ed8"},
-        statusToneDetecting:{bg:"#e0e7ff",color:"#4338ca"},statusToneInvestigation:{bg:"#f3e8ff",color:"#7e22ce"},
-        statusToneDefault:{bg:"#f1f5f9",color:"#334155"}
-      };
-      const colors=palette[tone]||palette.statusToneDefault;
-      const values=[row.ptc_id,row.vehicle_type,row.source_site||siteName(row.site_id),row.problem_category,issue(row),status,row.priority,row.assigned_to,reportedDateTimeLabel(row),isCompleted(row)?completionDateTimeLabel(row):"—",breakdownRepairDuration(row,clockNow),row.parts_ordered_at?formatDateTime(row.parts_ordered_at):"—",row.parts_received_at?formatDateTime(row.parts_received_at):"—",breakdownPartsWaitingDuration(row,clockNow),row.remarks];
-      return "<tr>"+values.map((value,index)=>"<td>"+(index===5?'<span style=\"display:inline-block;padding:4px 7px;border-radius:12px;background:'+colors.bg+';color:'+colors.color+';font-weight:bold\">'+escapeHtml(value)+'</span>':escapeHtml(value))+"</td>").join("")+"</tr>";
-    }).join("");
-    const table="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+body+"</tbody></table>";
     const title=card.label==="OPEN CASES"?"Open Breakdown Cases":card.label==="ACTIVE BREAKDOWNS"?"Active Breakdown Cases":card.label;
-    const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>body{font-family:Arial,sans-serif;color:#172b43;margin:24px;font-size:10pt}h1{color:#123b5d;margin-bottom:4px}.sub{color:#64748b;margin:0 0 16px}.banner{background:#123b5d;color:#fff;padding:14px 18px;margin:16px 0;border-radius:8px}.count{font-size:20pt;font-weight:bold;color:#123b5d;margin:12px 0}table{width:100%;border-collapse:collapse;table-layout:auto}th{background:#123b5d;color:#fff;text-align:left;padding:8px 6px;border:1px solid #d6e0e8}td{padding:7px 6px;border:1px solid #d6e0e8;vertical-align:top}tbody tr:nth-child(even){background:#f4f8fb}.footer{margin-top:18px;color:#64748b;font-size:8pt;border-top:1px solid #d6e0e8;padding-top:8px}@page{size:landscape;margin:10mm}</style></head><body><h1>PTC GARAGE</h1><p class="sub">BREAKDOWN MANAGEMENT · '+escapeHtml(title.toUpperCase())+'</p><div class="banner"><b>'+escapeHtml(title)+'</b></div><div class="count">Total Records: '+rows.length+'</div>'+table+'<div class="footer">Generated from PTC Garage Management · '+escapeHtml(new Date().toLocaleString("en-GB"))+'</div></body></html>';
+    const getValues=(row:any)=>[row.ptc_id,row.vehicle_type,row.source_site||siteName(row.site_id),row.problem_category,issue(row),label(row),row.priority,row.assigned_to,reportedDateTimeLabel(row),isCompleted(row)?completionDateTimeLabel(row):"—",breakdownRepairDuration(row,clockNow),row.parts_ordered_at?formatDateTime(row.parts_ordered_at):"—",row.parts_received_at?formatDateTime(row.parts_received_at):"—",breakdownPartsWaitingDuration(row,clockNow),row.remarks];
+    const excelBody=rows.map((row:any)=>{
+      const values=getValues(row);
+      return "<tr>"+values.map((value:any)=>"<td>"+escapeHtml(value)+"</td>").join("")+"</tr>";
+    }).join("");
+    const excelTable="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+excelBody+"</tbody></table>";
+    // Word gets a vertical field/value layout instead of a very wide 15-column grid.
+    // This keeps every field inside the printable page width and allows long text to wrap.
+    const wordBody=rows.map((row:any,index:number)=>{
+      const values=getValues(row);
+      const details=values.map((value:any,i:number)=>"<tr><th>"+escapeHtml(headers[i])+"</th><td>"+escapeHtml(value)+"</td></tr>").join("");
+      return '<div class="case"><div class="case-title"><strong>Case '+(index+1)+' · '+escapeHtml(values[0])+'</strong><span>'+escapeHtml(values[5])+'</span></div><table class="details"><tbody>'+details+'</tbody></table></div>';
+    }).join("");
+    const wordContent='<div class="count">Total Records: '+rows.length+'</div>'+wordBody;
+    const excelContent='<div class="count">Total Records: '+rows.length+'</div>'+excelTable;
+    const sharedCss='body{font-family:Arial,sans-serif;color:#172b43;margin:22px;font-size:10pt}h1{color:#123b5d;margin-bottom:4px}.sub{color:#64748b;margin:0 0 16px}.banner{background:#123b5d;color:#fff;padding:12px 16px;margin:14px 0;border-radius:7px}.count{font-size:18pt;font-weight:bold;color:#123b5d;margin:12px 0 18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6e0e8;padding:6px 8px;vertical-align:top;text-align:left;overflow-wrap:anywhere;word-wrap:break-word;white-space:normal}.footer{margin-top:18px;color:#64748b;font-size:8pt;border-top:1px solid #d6e0e8;padding-top:8px}';
+    const wordCss='.case{margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}.case-title{background:#eaf2f8;border:1px solid #cbd9e5;border-bottom:0;padding:9px 11px;color:#123b5d;display:flex;justify-content:space-between}.case-title span{font-weight:bold;color:#166534}.details{table-layout:fixed}.details th{width:34%;background:#f2f6fa;color:#29465f}.details td{width:66%;white-space:pre-wrap;overflow-wrap:anywhere}.details tr:nth-child(even) td{background:#fbfdff}@page{size:A4 portrait;margin:12mm}';
+    const excelCss='table{table-layout:fixed;font-size:8pt}th{background:#123b5d;color:#fff;padding:6px 4px}td{padding:5px 4px}tbody tr:nth-child(even){background:#f4f8fb}@page{size:landscape;margin:8mm}';
+    const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>'+sharedCss+(format==="word"?wordCss:excelCss)+'</style></head><body><h1>PTC GARAGE</h1><p class="sub">BREAKDOWN MANAGEMENT · '+escapeHtml(title.toUpperCase())+'</p><div class="banner"><b>'+escapeHtml(title)+'</b></div>'+(format==="word"?wordContent:excelContent)+'<div class="footer">Generated from PTC Garage Management · '+escapeHtml(new Date().toLocaleString("en-GB"))+'</div></body></html>';
     const mime=format==="word"?"application/msword;charset=utf-8":"application/vnd.ms-excel;charset=utf-8";
     const extension=format==="word"?"doc":"xls";
     const slug=card.key==="open"?"Open-Cases":"Active-Breakdowns";
