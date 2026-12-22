@@ -43,6 +43,41 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true, isActive }, { status: 200, headers: corsHeaders });
     }
 
+    if (body.action === "transfer_site") {
+      const targetId = String(body.userId ?? "").trim();
+      const siteId = String(body.siteId ?? "").trim();
+      if (!targetId || !siteId) return Response.json({ error: "A supervisor and destination site are required." }, { status: 400, headers: corsHeaders });
+      if (targetId === callerId) return Response.json({ error: "You cannot transfer your own Admin account." }, { status: 400, headers: corsHeaders });
+
+      const { data: target, error: targetError } = await ctx.supabaseAdmin
+        .from("profiles").select("user_id,role,site_id").eq("user_id", targetId).maybeSingle();
+      if (targetError) return Response.json({ error: "Could not load supervisor profile: " + targetError.message }, { status: 500, headers: corsHeaders });
+      if (!target || target.role !== "supervisor") return Response.json({ error: "Selected account is not an existing Supervisor." }, { status: 400, headers: corsHeaders });
+
+      const { data: site, error: siteError } = await ctx.supabaseAdmin
+        .from("sites").select("id").eq("id", siteId).eq("is_active", true).maybeSingle();
+      if (siteError) return Response.json({ error: "Could not validate destination site: " + siteError.message }, { status: 500, headers: corsHeaders });
+      if (!site) return Response.json({ error: "Selected site is invalid or inactive." }, { status: 400, headers: corsHeaders });
+
+      const { data: authResult, error: authLookupError } = await ctx.supabaseAdmin.auth.admin.getUserById(targetId);
+      if (authLookupError || !authResult?.user) return Response.json({ error: "Could not load Supervisor login security details: " + (authLookupError?.message ?? "User not found." ) }, { status: 500, headers: corsHeaders });
+
+      const previousSiteId = target.site_id ?? null;
+      const nextAppMetadata = { ...(authResult.user.app_metadata ?? {}), role: "supervisor", site_id: siteId };
+      const { error: profileUpdateError } = await ctx.supabaseAdmin
+        .from("profiles").update({ site_id: siteId }).eq("user_id", targetId);
+      if (profileUpdateError) return Response.json({ error: "Could not update Supervisor profile site: " + profileUpdateError.message }, { status: 500, headers: corsHeaders });
+
+      const { error: authUpdateError } = await ctx.supabaseAdmin.auth.admin.updateUserById(targetId, { app_metadata: nextAppMetadata });
+      if (authUpdateError) {
+        const { error: rollbackError } = await ctx.supabaseAdmin.from("profiles").update({ site_id: previousSiteId }).eq("user_id", targetId);
+        const rollbackMessage = rollbackError ? " Profile rollback also failed: " + rollbackError.message : " Profile site was rolled back.";
+        return Response.json({ error: "Could not update Supervisor security site access: " + authUpdateError.message + rollbackMessage }, { status: 500, headers: corsHeaders });
+      }
+
+      return Response.json({ ok: true, userId: targetId, previousSiteId, siteId, historyPreserved: true }, { status: 200, headers: corsHeaders });
+    }
+
     if (body.action === "delete") {
       const targetId = String(body.userId ?? "").trim();
       if (!targetId || targetId === callerId) return Response.json({ error: "You cannot delete your own account." }, { status: 400, headers: corsHeaders });
