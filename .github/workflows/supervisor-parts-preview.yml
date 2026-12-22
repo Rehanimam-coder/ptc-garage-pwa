@@ -24,7 +24,7 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://pphixxcazzcydidcrnmi.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_uSID8JF_7EPflbkA-kZszw_mo1tDy09
       - name: Deploy isolated Cloudflare preview Worker
         run: npx --yes wrangler@4 deploy --name ptc-garage-supervisor-preview
         env:
