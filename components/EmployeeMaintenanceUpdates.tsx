@@ -20,25 +20,24 @@ const blankWorkLine = (): EmployeeWorkLine => ({ work: "", parts: "", quantity: 
 // part/quantity suggestions from common garage wording. Unclear quantities stay blank.
 function extractWorkParts(message: string) {
   const chunks = message
-    .replace(/\\r/g, "")
-    .replace(/\\s+(?=[A-Za-z])/g, (space, offset, whole) => space)
-    .split(/\\n|[,;]|(?<=\\bnew)\\s+(?=[A-Za-z])|(?<=\\bpcs?)\\s+(?=[A-Za-z])|(?<=\\bpieces?)\\s+(?=[A-Za-z])|(?<=\\blitres?)\\s+(?=[A-Za-z])|(?<=\\bliters?)\\s+(?=[A-Za-z])|(?<=\\bchanged)\\s+(?=[A-Za-z])|(?<=\\bone)\\s+(?=[A-Za-z])/i)
-    .map(x => x.replace(/^\\s*\\d+\\s*[.)-]?\\s*/, "").trim())
+    .replace(/\r/g, "")
+    .split(/\n|[,;]|(?<=\bnew)\s+(?=[A-Za-z])|(?<=\bpcs?)\s+(?=[A-Za-z])|(?<=\bpieces?)\s+(?=[A-Za-z])|(?<=\blitres?)\s+(?=[A-Za-z])|(?<=\bliters?)\s+(?=[A-Za-z])|(?<=\bchanged)\s+(?=[A-Za-z])|(?<=\bone)\s+(?=[A-Za-z])/i)
+    .map(x => x.replace(/^\s*\d+\s*[.)-]?\s*/, "").trim())
     .filter(Boolean);
   const parts: string[] = [];
   const quantities: string[] = [];
   for (const chunk of chunks) {
-    const match = chunk.match(/^(.*?)(?:\\s+(?:filled|top[- ]?up|qty)?\\s*)(\\d+(?:\\.\\d+)?)\\s*(pcs?|pieces?|sets?|litres?|liters?|ltr|l|kg|kgs?|meters?|metres?|nos?)\\b/i);
+    const match = chunk.match(/^(.*?)(?:\s+(?:filled|top[- ]?up|qty)?\s*)(\d+(?:\.\d+)?)\s*(pcs?|pieces?|sets?|litres?|liters?|ltr|l|kg|kgs?|meters?|metres?|nos?)\b/i);
     if (match) {
-      const name = match[1].replace(/\\b(filled|top[- ]?up|used|with)\\b/gi, "").trim();
+      const name = match[1].replace(/\b(filled|top[- ]?up|used|with)\b/gi, "").trim();
       if (name) parts.push(name);
       const rawUnit = match[3].toLowerCase();
       const unit = /^(pc|pcs|piece|pieces|no|nos)$/.test(rawUnit) ? "Pcs" : /^(l|ltr|litre|litres|liter|liters)$/.test(rawUnit) ? "Litre" : /^(set|sets)$/.test(rawUnit) ? "Set" : rawUnit.toUpperCase();
       quantities.push(match[2] + " " + unit);
-      const remainder = chunk.slice(match[0].length).replace(/^\\s*(new|old|changed|fitted)\\b/i, "").trim();
+      const remainder = chunk.slice(match[0].length).replace(/^\s*(new|old|changed|fitted)\b/i, "").trim();
       if (remainder) parts.push(remainder);
     } else {
-      parts.push(chunk.replace(/\\b(work done|work details)\\b:?/gi, "").trim());
+      parts.push(chunk.replace(/\b(work done|work details)\b:?/gi, "").trim());
     }
   }
   return { parts: [...new Set(parts.filter(Boolean))].join("; "), quantity: quantities.join("; ") };
