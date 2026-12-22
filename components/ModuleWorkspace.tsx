@@ -330,37 +330,42 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
   };
 
 
-  const exportSummaryCard=(card:any,format:"word"|"excel")=>{
+  const exportSummaryCard=async(card:any,format:"word"|"excel")=>{
     const escapeHtml=(value:any)=>String(value??"—").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
     const rows=[...card.rows].sort((a:any,b:any)=>reportDateOf(b).localeCompare(reportDateOf(a)));
     const headers=["PTC ID","Vehicle / Equipment","Site","Category","Breakdown Reason","Status","Priority","Assigned To","Reported Date & Time","Completed Date & Time","Repair Duration","Parts Order Date","Parts Received Date","Waiting Days","Remarks"];
     const title=card.label==="OPEN CASES"?"Open Breakdown Cases":card.label==="ACTIVE BREAKDOWNS"?"Active Breakdown Cases":card.label;
     const getValues=(row:any)=>[row.ptc_id,row.vehicle_type,row.source_site||siteName(row.site_id),row.problem_category,issue(row),label(row),row.priority,row.assigned_to,reportedDateTimeLabel(row),isCompleted(row)?completionDateTimeLabel(row):"—",breakdownRepairDuration(row,clockNow),row.parts_ordered_at?formatDateTime(row.parts_ordered_at):"—",row.parts_received_at?formatDateTime(row.parts_received_at):"—",breakdownPartsWaitingDuration(row,clockNow),row.remarks];
-    const excelBody=rows.map((row:any)=>{
-      const values=getValues(row);
-      return "<tr>"+values.map((value:any)=>"<td>"+escapeHtml(value)+"</td>").join("")+"</tr>";
-    }).join("");
-    const excelTable="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+excelBody+"</tbody></table>";
-    // Word gets a vertical field/value layout instead of a very wide 15-column grid.
-    // This keeps every field inside the printable page width and allows long text to wrap.
-    const wordBody=rows.map((row:any,index:number)=>{
-      const values=getValues(row);
-      const details=values.map((value:any,i:number)=>"<tr><th>"+escapeHtml(headers[i])+"</th><td>"+escapeHtml(value)+"</td></tr>").join("");
-      return '<div class="case"><div class="case-title"><strong>Case '+(index+1)+' · '+escapeHtml(values[0])+'</strong><span>'+escapeHtml(values[5])+'</span></div><table class="details"><tbody>'+details+'</tbody></table></div>';
-    }).join("");
-    const wordContent='<div class="count">Total Records: '+rows.length+'</div>'+wordBody;
-    const excelContent='<div class="count">Total Records: '+rows.length+'</div>'+excelTable;
-    const sharedCss='body{font-family:Arial,sans-serif;color:#172b43;margin:22px;font-size:10pt}h1{color:#123b5d;margin-bottom:4px}.sub{color:#64748b;margin:0 0 16px}.banner{background:#123b5d;color:#fff;padding:12px 16px;margin:14px 0;border-radius:7px}.count{font-size:18pt;font-weight:bold;color:#123b5d;margin:12px 0 18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6e0e8;padding:6px 8px;vertical-align:top;text-align:left;overflow-wrap:anywhere;word-wrap:break-word;white-space:normal}.footer{margin-top:18px;color:#64748b;font-size:8pt;border-top:1px solid #d6e0e8;padding-top:8px}';
-    const wordCss='.case{margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}.case-title{background:#eaf2f8;border:1px solid #cbd9e5;border-bottom:0;padding:9px 11px;color:#123b5d;display:flex;justify-content:space-between}.case-title span{font-weight:bold;color:#166534}.details{table-layout:fixed}.details th{width:34%;background:#f2f6fa;color:#29465f}.details td{width:66%;white-space:pre-wrap;overflow-wrap:anywhere}.details tr:nth-child(even) td{background:#fbfdff}@page{size:A4 portrait;margin:12mm}';
-    const excelCss='table{table-layout:fixed;font-size:8pt}th{background:#123b5d;color:#fff;padding:6px 4px}td{padding:5px 4px}tbody tr:nth-child(even){background:#f4f8fb}@page{size:landscape;margin:8mm}';
-    const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>'+sharedCss+(format==="word"?wordCss:excelCss)+'</style></head><body><h1>PTC GARAGE</h1><p class="sub">BREAKDOWN MANAGEMENT · '+escapeHtml(title.toUpperCase())+'</p><div class="banner"><b>'+escapeHtml(title)+'</b></div>'+(format==="word"?wordContent:excelContent)+'<div class="footer">Generated from PTC Garage Management · '+escapeHtml(new Date().toLocaleString("en-GB"))+'</div></body></html>';
-    const mime=format==="word"?"application/msword;charset=utf-8":"application/vnd.ms-excel;charset=utf-8";
-    const extension=format==="word"?"doc":"xls";
+    const data=rows.map(getValues);
     const slug=card.key==="open"?"Open-Cases":"Active-Breakdowns";
-    const blob=new Blob(["\\ufeff",html],{type:mime});
+    const filename="PTC-"+slug+"-"+new Date().toISOString().slice(0,10);
+    if(format==="excel"){
+      const XLSX=await import("xlsx");
+      const sheet=XLSX.utils.aoa_to_sheet([headers,...data]);
+      sheet["!cols"]=[{wch:13},{wch:20},{wch:16},{wch:16},{wch:38},{wch:19},{wch:12},{wch:20},{wch:21},{wch:21},{wch:18},{wch:19},{wch:19},{wch:14},{wch:38}];
+      sheet["!rows"]=[{hpt:30},...data.map((values:any[])=>({hpt:Math.min(120,Math.max(24,...values.map(v=>String(v??"").length/5)))}))];
+      sheet["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,data.length),c:headers.length-1}})};
+      const workbook=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook,sheet,"Breakdown Cases");
+      workbook.Props={Title:title,Subject:"PTC Garage Breakdown Report",Author:"PTC Garage"};
+      XLSX.writeFile(workbook,filename+".xlsx",{compression:true});
+      return;
+    }
+    // Preserve the original spreadsheet-like report table in Word; use a wide page,
+    // explicit column sizing and wrapping so long text expands the row instead of clipping.
+    const widths=[4,7,5,5,12,6,4,6,8,8,7,7,7,5,9];
+    const colgroup="<colgroup>"+widths.map(w=>'<col style="width:'+w+'%">').join("")+"</colgroup>";
+    const wordRows=data.map((values:any[])=>"<tr>"+values.map((value:any,index:number)=>'<td class="'+(index===5?"status":"")+'">'+escapeHtml(value)+'</td>').join("")+"</tr>").join("");
+    const table='<table class="report">'+colgroup+'<thead><tr>'+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>'+wordRows+'</tbody></table>';
+    const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>'+
+      'html,body{font-family:Arial,sans-serif;color:#172b43;margin:0;padding:0;font-size:7pt}h1{font-size:18pt;color:#123b5d;margin:0 0 3px}.sub{font-size:8pt;color:#64748b;margin:0 0 10px}.banner{background:#123b5d;color:#fff;padding:8px 12px;margin:10px 0}.count{font-size:12pt;font-weight:bold;color:#123b5d;margin:10px 0}'+
+      '.report{width:100%;border-collapse:collapse;table-layout:fixed;mso-table-layout-alt:fixed}.report thead{display:table-header-group}.report tr{page-break-inside:avoid;break-inside:avoid}.report th,.report td{border:1px solid #cbd5e1;padding:4px 3px;text-align:left;vertical-align:top;white-space:normal;word-wrap:break-word;overflow-wrap:anywhere;word-break:break-word;line-height:1.2}.report th{background:#123b5d;color:#fff;font-weight:bold}.report tbody tr:nth-child(even){background:#f1f6fa}.report td.status{font-weight:bold;color:#14532d}.footer{font-size:7pt;color:#64748b;border-top:1px solid #cbd5e1;margin-top:10px;padding-top:6px}'+
+      '@page{size:A3 landscape;margin:9mm}table{mso-table-lspace:0pt;mso-table-rspace:0pt}'+
+      '</style></head><body><h1>PTC GARAGE</h1><p class="sub">BREAKDOWN MANAGEMENT · '+escapeHtml(title.toUpperCase())+'</p><div class="banner"><b>'+escapeHtml(title)+'</b></div><div class="count">Total Records: '+rows.length+'</div>'+table+'<div class="footer">Generated from PTC Garage Management · '+escapeHtml(new Date().toLocaleString("en-GB"))+'</div></body></html>';
+    const blob=new Blob(["\\ufeff",html],{type:"application/msword;charset=utf-8"});
     const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");link.href=url;link.download="PTC-"+slug+"-"+new Date().toISOString().slice(0,10)+"."+extension;document.body.appendChild(link);link.click();link.remove();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+    const link=document.createElement("a");link.href=url;link.download=filename+".doc";document.body.appendChild(link);link.click();link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),5000);
   };
 
   return <div className="breakdownBoard">
