@@ -13,10 +13,38 @@ type RecordRow = {
   site_id: string; work_description: string; start_time: string | null; end_time: string | null;
   duration_minutes: number | null; maintenance_history_id?: string | null; supervisor_user_id: string; supervisor_name: string; created_at: string;
 };
-type DailyHistoryRow = { id:string; maintenance_date:string|null; ptc_id:string|null; vehicle_number:string|null; vehicle_type:string|null; site_id:string|null; work_description:string|null; work_spare_parts:string; mechanic_name:string|null; source_file:string|null };
+type DailyHistoryRow = { id:string; maintenance_date:string|null; ptc_id:string|null; vehicle_number:string|null; vehicle_type:string|null; site_id:string|null; work_description:string|null; work_spare_parts:string; mechanic_name:string|null; source_file:string|null; work_details?: any[] | null };
+type EmployeeWorkLine = { work: string; parts: string; quantity: string; unit: string; reference: string; remarks: string };
+const blankWorkLine = (): EmployeeWorkLine => ({ work: "", parts: "", quantity: "", unit: "", reference: "", remarks: "" });
+// Lightweight deterministic extraction: keep the original supervisor message and derive
+// part/quantity suggestions from common garage wording. Unclear quantities stay blank.
+function extractWorkParts(message: string) {
+  const chunks = message
+    .replace(/\r/g, "")
+    .split(/\n|[,;]|(?<=\bnew)\s+(?=[A-Za-z])|(?<=\bpcs?)\s+(?=[A-Za-z])|(?<=\bpieces?)\s+(?=[A-Za-z])|(?<=\blitres?)\s+(?=[A-Za-z])|(?<=\bliters?)\s+(?=[A-Za-z])|(?<=\bchanged)\s+(?=[A-Za-z])|(?<=\bone)\s+(?=[A-Za-z])/i)
+    .map(x => x.replace(/^\s*\d+\s*[.)-]?\s*/, "").trim())
+    .filter(Boolean);
+  const parts: string[] = [];
+  const quantities: string[] = [];
+  for (const chunk of chunks) {
+    const match = chunk.match(/^(.*?)(?:\s+(?:filled|top[- ]?up|qty)?\s*)(\d+(?:\.\d+)?)\s*(pcs?|pieces?|sets?|litres?|liters?|ltr|l|kg|kgs?|meters?|metres?|nos?)\b/i);
+    if (match) {
+      const name = match[1].replace(/\b(filled|top[- ]?up|used|with)\b/gi, "").trim();
+      if (name) parts.push(name);
+      const rawUnit = match[3].toLowerCase();
+      const unit = /^(pc|pcs|piece|pieces|no|nos)$/.test(rawUnit) ? "Pcs" : /^(l|ltr|litre|litres|liter|liters)$/.test(rawUnit) ? "Litre" : /^(set|sets)$/.test(rawUnit) ? "Set" : rawUnit.toUpperCase();
+      quantities.push(match[2] + " " + unit);
+      const remainder = chunk.slice(match[0].length).replace(/^\s*(new|old|changed|fitted)\b/i, "").trim();
+      if (remainder) parts.push(remainder);
+    } else {
+      parts.push(chunk.replace(/\b(work done|work details)\b:?/gi, "").trim());
+    }
+  }
+  return { parts: [...new Set(parts.filter(Boolean))].join("; "), quantity: quantities.join("; ") };
+}
 type FormState = {
   maintenance_date: string; employee_ids: string[]; ptc_id: string; vehicle_name: string;
-  site_id: string; employee_work: Record<string, string>; start_time: string; end_time: string;
+  site_id: string; employee_work: Record<string, EmployeeWorkLine>; start_time: string; end_time: string;
 };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
 const emptyForm = (site_id = ""): FormState => ({
@@ -91,7 +119,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       employeeQuery,
       supabase.from("employee_maintenance_updates").select("*").order("maintenance_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000),
       suppliedSites.length ? Promise.resolve({ data: suppliedSites, error: null }) : supabase.from("sites").select("id,name,code,is_active").order("name"),
-      isAdmin ? supabase.from("maintenance_history").select("id,maintenance_date,ptc_id,vehicle_number,vehicle_type,site_id,work_description,work_spare_parts,mechanic_name,source_file").eq("source_sheet", "Daily Maintenance").order("maintenance_date", { ascending: false }).limit(300) : Promise.resolve({ data: [], error: null })
+      supabase.from("maintenance_history").select("id,maintenance_date,ptc_id,vehicle_number,vehicle_type,site_id,work_description,work_spare_parts,mechanic_name,source_file,work_details").eq("source_file", "PTC Garage App - Employee Maintenance Sync").order("maintenance_date", { ascending: false }).limit(1000)
     ]);
     if (employeeResult.error) setError("Could not load employees: " + employeeResult.error.message);
     else setEmployees((employeeResult.data || []) as Employee[]);
@@ -180,7 +208,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     setForm({
       maintenance_date: row.maintenance_date || "", employee_ids: row.employee_id ? [row.employee_id] : [],
       ptc_id: row.ptc_id || "", vehicle_name: row.vehicle_name || "", site_id: row.site_id,
-      employee_work: row.employee_id ? { [row.employee_id]: row.work_description || "" } : {}, start_time: (row.start_time || "").slice(0, 5),
+      employee_work: row.employee_id ? { [row.employee_id]: (() => { const detail = (dailyHistory.find(h => h.id === row.maintenance_history_id)?.work_details || []).find((d:any) => d.name === row.employee_name); return { ...blankWorkLine(), work: row.work_description || "", parts: detail?.parts_used || detail?.part_name || "", quantity: String(detail?.quantity ?? ""), unit: detail?.unit || "Pcs", reference: detail?.reference_number || "", remarks: detail?.remarks || "" }; })() } : {}, start_time: (row.start_time || "").slice(0, 5),
       end_time: (row.end_time || "").slice(0, 5)
     });
     setError(""); setMessage(""); setFormOpen(true);
@@ -188,7 +216,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
   function printReport() { window.print(); }
 
   function exportReport() {
-    const headings = ["Date", "Site", "PTC ID", "Vehicle / Equipment", "Employee", "Designation", "Employee Code", "Work Description", "Start Time", "End Time", "Duration", "Supervisor"];
+    const headings = ["Date", "Site", "PTC ID", "Vehicle / Equipment", "Employee", "Designation", "Employee Code", "Work Description", "Spare Parts / Details", "Quantity", "Unit", "Reference Number", "Work Remarks", "Start Time", "End Time", "Duration", "Supervisor"];
     const exportedDurationKeys = new Set<string>();
     const rows = filteredRecords.map(r => {
       const durationKey = r.maintenance_history_id || r.id;
@@ -196,8 +224,13 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       exportedDurationKeys.add(durationKey);
       return [
         displayDate(r.maintenance_date), siteLabel(r.site_id), r.ptc_id, r.vehicle_name, r.employee_name,
-        employees.find(emp => emp.id === r.employee_id)?.designation || "", r.employee_code, r.work_description, String(r.start_time || "").slice(0, 5),
-        String(r.end_time || "").slice(0, 5), showDuration ? durationLabel(r.duration_minutes) : "",
+        employees.find(emp => emp.id === r.employee_id)?.designation || "", r.employee_code, r.work_description,
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.parts_used || d?.part_name || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.quantity || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.unit || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.reference_number || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.remarks || ""; })(),
+        String(r.start_time || "").slice(0, 5), String(r.end_time || "").slice(0, 5), showDuration ? durationLabel(r.duration_minutes) : "",
         supervisors[r.supervisor_user_id] || r.supervisor_name || ""
       ];
     });
@@ -215,7 +248,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     if (!isAdmin && (!profile.site_id || form.site_id !== profile.site_id)) {
       setError("Your account can only submit updates for its assigned site."); return;
     }
-    if (!form.employee_ids.length || selectedEmployees.length !== form.employee_ids.length || !form.maintenance_date || !form.ptc_id.trim() || selectedEmployees.some(emp => !form.employee_work[emp.id]?.trim()) || !form.start_time || !form.end_time || duration === null) {
+    if (!form.employee_ids.length || selectedEmployees.length !== form.employee_ids.length || !form.maintenance_date || !form.ptc_id.trim() || selectedEmployees.some(emp => !form.employee_work[emp.id]?.work?.trim()) || !form.start_time || !form.end_time || duration === null) {
       setError("Please select employees and enter each employee’s Work Description, along with Date, PTC ID, Start Time and End Time."); return;
     }
     if (isAdmin && !form.site_id) { setError("Please select a site."); return; }
@@ -242,9 +275,9 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
             maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
             vehicle_number: common.vehicle_name, vehicle_type: common.vehicle_name,
             site_id: siteId, source_site: siteLabel(siteId),
-            work_description: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description).filter(Boolean).join(" | "),
-            work_spare_parts: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description).filter(Boolean).join(" | "),
-            work_details: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => ({ name: row.employee_name, work_done: row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description, start_time: common.start_time, end_time: common.end_time, duration_minutes: common.duration_minutes })),
+            work_description: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.work?.trim() : row.work_description).filter(Boolean).join(" | "),
+            work_spare_parts: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.work?.trim() : row.work_description).filter(Boolean).join(" | "),
+            work_details: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => { const oldDetail = (dailyHistory.find(h => h.id === current.maintenance_history_id)?.work_details || []).find((d:any) => d.name === row.employee_name); const line = row.id === editingId ? form.employee_work[employee.id] : { ...blankWorkLine(), parts: oldDetail?.parts_used || oldDetail?.part_name || "", quantity: String(oldDetail?.quantity ?? ""), unit: oldDetail?.unit || "", reference: oldDetail?.reference_number || "", remarks: oldDetail?.remarks || "" }; return ({ name: row.employee_name, work_done: row.id === editingId ? line.work.trim() : row.work_description, parts_used: line.parts || "", unit: line.unit || "", quantity: line.quantity || "", reference_number: line.reference || "", remarks: line.remarks || "", start_time: common.start_time, end_time: common.end_time, duration_minutes: common.duration_minutes }); }),
             mechanic_name: linkedNames.join(", ")
           }).eq("id", current.maintenance_history_id);
           if (historyError) throw historyError;
@@ -254,28 +287,29 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
           if (siblingsError) throw siblingsError;
         }
         const { error: updateError } = await supabase.from("employee_maintenance_updates").update({
-          ...common, work_description: form.employee_work[employee.id].trim(), employee_id: employee.id, employee_name: employee.full_name,
+          ...common, work_description: form.employee_work[employee.id].work.trim(), employee_id: employee.id, employee_name: employee.full_name,
           employee_code: employee.employee_code, updated_at: new Date().toISOString()
         }).eq("id", editingId);
         if (updateError) throw updateError;
         setMessage("Employee maintenance record updated and linked history synchronized.");
       } else {
         const names = selectedEmployees.map(emp => emp.full_name);
+        const workDetails = selectedEmployees.map(emp => { const line = form.employee_work[emp.id]; return { name: emp.full_name, work_done: line.work.trim(), parts_used: line.parts.trim(), unit: line.unit.trim(), quantity: line.quantity.trim(), reference_number: line.reference.trim(), remarks: line.remarks.trim(), start_time: common.start_time, end_time: common.end_time, duration_minutes: common.duration_minutes }; });
         const historyId = crypto.randomUUID();
         const { error: historyError } = await supabase.from("maintenance_history").insert({
           id: historyId, maintenance_date: common.maintenance_date, ptc_id: common.ptc_id,
           vehicle_number: common.vehicle_name, vehicle_type: common.vehicle_name,
           site_id: siteId, source_site: siteLabel(siteId),
-          work_description: selectedEmployees.map(emp => form.employee_work[emp.id].trim()).filter(Boolean).join(" | "),
-          work_spare_parts: selectedEmployees.map(emp => form.employee_work[emp.id].trim()).filter(Boolean).join(" | "),
+          work_description: selectedEmployees.map(emp => form.employee_work[emp.id].work.trim()).filter(Boolean).join(" | "),
+          work_spare_parts: selectedEmployees.map(emp => form.employee_work[emp.id].work.trim()).filter(Boolean).join(" | "),
           mechanic_name: names.join(", "), work_type: "Maintenance",
-          work_details: selectedEmployees.map(emp => ({ name: emp.full_name, work_done: form.employee_work[emp.id].trim(), start_time: common.start_time, end_time: common.end_time, duration_minutes: common.duration_minutes })),
+          work_details: workDetails,
           source_sheet: "Daily Maintenance", source_file: "PTC Garage App - Employee Maintenance Sync",
           created_by: profile.user_id
         });
         if (historyError) throw historyError;
         const { error: insertError } = await supabase.from("employee_maintenance_updates").insert(selectedEmployees.map(emp => ({
-          ...common, work_description: form.employee_work[emp.id].trim(), employee_id: emp.id, employee_name: emp.full_name, employee_code: emp.employee_code,
+          ...common, work_description: form.employee_work[emp.id].work.trim(), employee_id: emp.id, employee_name: emp.full_name, employee_code: emp.employee_code,
           maintenance_history_id: historyId,
           supervisor_user_id: profile.user_id, supervisor_name: profile.full_name,
           created_by: profile.user_id
@@ -362,7 +396,20 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         <label>Vehicle / Equipment<input value={form.vehicle_name} onChange={e => setForm(v => ({ ...v, vehicle_name: e.target.value }))} placeholder="Vehicle or equipment"/></label>
         <label>Start Time<input type="time" value={form.start_time} onChange={e => setForm(v => ({ ...v, start_time: e.target.value }))} required/></label>
         <label>End Time<input type="time" value={form.end_time} onChange={e => setForm(v => ({ ...v, end_time: e.target.value }))} required/></label>
-        {selectedEmployees.map(emp => <label key={emp.id} style={{ gridColumn: "1 / -1" }}>{emp.full_name} — {emp.designation || "Designation not set"}: Work Description<textarea value={form.employee_work[emp.id] || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: e.target.value } }))} rows={2} placeholder={`Describe work completed by ${emp.full_name}`} required/></label>)}
+        {selectedEmployees.map(emp => {
+          const line = form.employee_work[emp.id] || blankWorkLine();
+          const detected = extractWorkParts(line.work);
+          return <div key={emp.id} className="employeeWorkLine" style={{ gridColumn: "1 / -1", border:"1px solid #dbe3ec", borderRadius:10, padding:12, background:"#f8fafc" }}>
+            <b style={{display:"block",marginBottom:8,color:"#1e3a5f"}}>{emp.full_name} — {emp.designation || "Designation not set"}</b>
+            <label style={{display:"block"}}>Work Message<textarea value={line.work} onChange={e => { const work = e.target.value; const parsed = extractWorkParts(work); setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], work, parts: parsed.parts, quantity: parsed.quantity, unit: "" } } })); }} rows={4} placeholder="Paste the complete WhatsApp work message here..." required/></label>
+            <div style={{marginTop:9,padding:"10px 12px",borderRadius:8,background:"#eef6ff",border:"1px solid #cfe3ff"}}>
+              <b style={{fontSize:12,color:"#1e40af"}}>Automatic parts & quantity check</b>
+              <div style={{fontSize:12,color:"#334155",marginTop:5}}><b>Detected parts:</b> {detected.parts || "No parts detected yet"}</div>
+              <div style={{fontSize:12,color:"#334155",marginTop:3}}><b>Detected quantity:</b> {detected.quantity || "Quantity not clear — will remain unverified"}</div>
+              <div style={{fontSize:11,color:"#64748b",marginTop:5}}>Original message will also be saved. Please check the detected details before saving.</div>
+            </div>
+          </div>;
+        })}
         <div className="recordCardField"><small>Duration (automatic)</small><b>{durationLabel(duration)}</b></div>
       </div>
       <div className="siteFormActions"><button type="submit" className="primaryBtn" disabled={saving}><Save size={16}/>{saving ? "Saving..." : editingId ? "Save changes" : `Save for ${form.employee_ids.length} employee(s)`}</button><button type="button" className="secondaryBtn" onClick={() => { setFormOpen(false); setEditingId(""); }}><X size={16}/> Cancel</button></div>
@@ -431,7 +478,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
                     <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{vehicle}</td>
                     <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{site}</td>
                     <td style={{padding:"11px 14px",minWidth:220,whiteSpace:"normal"}}>{member.work_description}</td>
-                    <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>—</td><td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>—</td>
+                    {(() => { const detail = (dailyHistory.find(h => h.id === member.maintenance_history_id)?.work_details || []).find((d:any) => d.name === member.employee_name); return <><td style={{padding:"11px 14px",minWidth:180,whiteSpace:"normal"}}>{detail?.parts_used || detail?.part_name || "—"}</td><td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{detail?.quantity ? [detail.quantity, detail.unit].filter(Boolean).join(" ") : "—"}</td></>; })()}
                     <td style={{padding:"11px 14px",minWidth:150,whiteSpace:"normal"}}>{member.employee_name}</td>
                     <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{index===0 ? time(first.start_time) : "—"}</td>
                     <td style={{padding:"11px 14px",whiteSpace:"nowrap"}}>{index===0 ? time(first.end_time) : "—"}</td>
