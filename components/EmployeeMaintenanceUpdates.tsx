@@ -15,7 +15,34 @@ type RecordRow = {
 };
 type DailyHistoryRow = { id:string; maintenance_date:string|null; ptc_id:string|null; vehicle_number:string|null; vehicle_type:string|null; site_id:string|null; work_description:string|null; work_spare_parts:string; mechanic_name:string|null; source_file:string|null; work_details?: any[] | null };
 type EmployeeWorkLine = { work: string; parts: string; quantity: string; unit: string; reference: string; remarks: string };
-const blankWorkLine = (): EmployeeWorkLine => ({ work: "", parts: "", quantity: "", unit: "Pcs", reference: "", remarks: "" });
+const blankWorkLine = (): EmployeeWorkLine => ({ work: "", parts: "", quantity: "", unit: "", reference: "", remarks: "" });
+// Lightweight deterministic extraction: keep the original supervisor message and derive
+// part/quantity suggestions from common garage wording. Unclear quantities stay blank.
+function extractWorkParts(message: string) {
+  const chunks = message
+    .replace(/\\r/g, "")
+    .replace(/\\s+(?=[A-Za-z])/g, (space, offset, whole) => space)
+    .split(/\\n|[,;]|(?<=\\bnew)\\s+(?=[A-Za-z])|(?<=\\bpcs?)\\s+(?=[A-Za-z])|(?<=\\bpieces?)\\s+(?=[A-Za-z])|(?<=\\blitres?)\\s+(?=[A-Za-z])|(?<=\\bliters?)\\s+(?=[A-Za-z])|(?<=\\bchanged)\\s+(?=[A-Za-z])|(?<=\\bone)\\s+(?=[A-Za-z])/i)
+    .map(x => x.replace(/^\\s*\\d+\\s*[.)-]?\\s*/, "").trim())
+    .filter(Boolean);
+  const parts: string[] = [];
+  const quantities: string[] = [];
+  for (const chunk of chunks) {
+    const match = chunk.match(/^(.*?)(?:\\s+(?:filled|top[- ]?up|qty)?\\s*)(\\d+(?:\\.\\d+)?)\\s*(pcs?|pieces?|sets?|litres?|liters?|ltr|l|kg|kgs?|meters?|metres?|nos?)\\b/i);
+    if (match) {
+      const name = match[1].replace(/\\b(filled|top[- ]?up|used|with)\\b/gi, "").trim();
+      if (name) parts.push(name);
+      const rawUnit = match[3].toLowerCase();
+      const unit = /^(pc|pcs|piece|pieces|no|nos)$/.test(rawUnit) ? "Pcs" : /^(l|ltr|litre|litres|liter|liters)$/.test(rawUnit) ? "Litre" : /^(set|sets)$/.test(rawUnit) ? "Set" : rawUnit.toUpperCase();
+      quantities.push(match[2] + " " + unit);
+      const remainder = chunk.slice(match[0].length).replace(/^\\s*(new|old|changed|fitted)\\b/i, "").trim();
+      if (remainder) parts.push(remainder);
+    } else {
+      parts.push(chunk.replace(/\\b(work done|work details)\\b:?/gi, "").trim());
+    }
+  }
+  return { parts: [...new Set(parts.filter(Boolean))].join("; "), quantity: quantities.join("; ") };
+}
 type FormState = {
   maintenance_date: string; employee_ids: string[]; ptc_id: string; vehicle_name: string;
   site_id: string; employee_work: Record<string, EmployeeWorkLine>; start_time: string; end_time: string;
@@ -370,15 +397,20 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         <label>Vehicle / Equipment<input value={form.vehicle_name} onChange={e => setForm(v => ({ ...v, vehicle_name: e.target.value }))} placeholder="Vehicle or equipment"/></label>
         <label>Start Time<input type="time" value={form.start_time} onChange={e => setForm(v => ({ ...v, start_time: e.target.value }))} required/></label>
         <label>End Time<input type="time" value={form.end_time} onChange={e => setForm(v => ({ ...v, end_time: e.target.value }))} required/></label>
-        {selectedEmployees.map(emp => <div key={emp.id} className="employeeWorkLine" style={{ gridColumn: "1 / -1", border:"1px solid #dbe3ec", borderRadius:10, padding:12, background:"#f8fafc" }}><b style={{display:"block",marginBottom:8,color:"#1e3a5f"}}>{emp.full_name} — {emp.designation || "Designation not set"}: Work Details</b>
-          <textarea value={form.employee_work[emp.id]?.work || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], work: e.target.value } } }))} rows={2} placeholder={`Work completed by ${emp.full_name}`} required/>
-          <div className="siteFields" style={{marginTop:8}}>
-            <label>Spare Parts / Details<input value={form.employee_work[emp.id]?.parts || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], parts: e.target.value } } }))} placeholder="Part name / details"/></label>
-            <label>Quantity<input type="number" min="0" step="any" value={form.employee_work[emp.id]?.quantity || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], quantity: e.target.value } } }))} placeholder="Quantity"/></label>
-            <label>Unit<input value={form.employee_work[emp.id]?.unit || "Pcs"} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], unit: e.target.value } } }))} placeholder="Pcs / Set / Litre"/></label>
-            <label>Reference Number<input value={form.employee_work[emp.id]?.reference || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), reference: e.target.value } } }))} placeholder="Optional reference"/></label>
-            <label style={{gridColumn:"1 / -1"}}>Work Remarks<textarea value={form.employee_work[emp.id]?.remarks || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), remarks: e.target.value } } }))} rows={2} placeholder="Additional remarks"/></label>
-          </div></div>)}
+        {selectedEmployees.map(emp => {
+          const line = form.employee_work[emp.id] || blankWorkLine();
+          const detected = extractWorkParts(line.work);
+          return <div key={emp.id} className="employeeWorkLine" style={{ gridColumn: "1 / -1", border:"1px solid #dbe3ec", borderRadius:10, padding:12, background:"#f8fafc" }}>
+            <b style={{display:"block",marginBottom:8,color:"#1e3a5f"}}>{emp.full_name} — {emp.designation || "Designation not set"}</b>
+            <label style={{display:"block"}}>Work Message<textarea value={line.work} onChange={e => { const work = e.target.value; const parsed = extractWorkParts(work); setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], work, parts: parsed.parts, quantity: parsed.quantity, unit: "" } } })); }} rows={4} placeholder="Paste the complete WhatsApp work message here..." required/></label>
+            <div style={{marginTop:9,padding:"10px 12px",borderRadius:8,background:"#eef6ff",border:"1px solid #cfe3ff"}}>
+              <b style={{fontSize:12,color:"#1e40af"}}>Automatic parts & quantity check</b>
+              <div style={{fontSize:12,color:"#334155",marginTop:5}}><b>Detected parts:</b> {detected.parts || "No parts detected yet"}</div>
+              <div style={{fontSize:12,color:"#334155",marginTop:3}}><b>Detected quantity:</b> {detected.quantity || "Quantity not clear — will remain unverified"}</div>
+              <div style={{fontSize:11,color:"#64748b",marginTop:5}}>Original message will also be saved. Please check the detected details before saving.</div>
+            </div>
+          </div>;
+        })}
         <div className="recordCardField"><small>Duration (automatic)</small><b>{durationLabel(duration)}</b></div>
       </div>
       <div className="siteFormActions"><button type="submit" className="primaryBtn" disabled={saving}><Save size={16}/>{saving ? "Saving..." : editingId ? "Save changes" : `Save for ${form.employee_ids.length} employee(s)`}</button><button type="button" className="secondaryBtn" onClick={() => { setFormOpen(false); setEditingId(""); }}><X size={16}/> Cancel</button></div>
