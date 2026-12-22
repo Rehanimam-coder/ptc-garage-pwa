@@ -107,7 +107,10 @@ export default function VehicleRepairWorkflow({ section, profile, sites, permiss
 
   useEffect(() => { setPreviewMode(!["ptc-garage.rehanimam095.workers.dev", "ptc-garage.vercel.app"].includes(window.location.hostname)); }, []);
   useEffect(() => { if (!isAdmin) setSiteFilter(profile.site_id || ""); }, [profile.user_id, profile.role, profile.site_id]);
-  useEffect(() => { void load(); }, [profile.user_id, section]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [profile.user_id, section]);
 
   async function registerVehicleIn(e: FormEvent) {
     e.preventDefault();
