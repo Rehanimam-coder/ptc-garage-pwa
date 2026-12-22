@@ -244,7 +244,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
             site_id: siteId, source_site: siteLabel(siteId),
             work_description: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description).filter(Boolean).join(" | "),
             work_spare_parts: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description).filter(Boolean).join(" | "),
-            work_details: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => ({ name: row.employee_name, work_done: row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description })),
+            work_details: records.filter(row => row.maintenance_history_id === current.maintenance_history_id).map(row => ({ name: row.employee_name, work_done: row.id === editingId ? form.employee_work[employee.id]?.trim() : row.work_description, start_time: common.start_time, end_time: common.end_time, duration_minutes: common.duration_minutes })),
             mechanic_name: linkedNames.join(", ")
           }).eq("id", current.maintenance_history_id);
           if (historyError) throw historyError;
@@ -269,7 +269,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
           work_description: selectedEmployees.map(emp => form.employee_work[emp.id].trim()).filter(Boolean).join(" | "),
           work_spare_parts: selectedEmployees.map(emp => form.employee_work[emp.id].trim()).filter(Boolean).join(" | "),
           mechanic_name: names.join(", "), work_type: "Maintenance",
-          work_details: selectedEmployees.map(emp => ({ name: emp.full_name, work_done: form.employee_work[emp.id].trim() })),
+          work_details: selectedEmployees.map(emp => ({ name: emp.full_name, work_done: form.employee_work[emp.id].trim(), start_time: common.start_time, end_time: common.end_time, duration_minutes: common.duration_minutes })),
           source_sheet: "Daily Maintenance", source_file: "PTC Garage App - Employee Maintenance Sync",
           created_by: profile.user_id
         });
