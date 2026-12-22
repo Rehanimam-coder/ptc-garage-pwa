@@ -190,7 +190,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
   function printReport() { window.print(); }
 
   function exportReport() {
-    const headings = ["Date", "Site", "PTC ID", "Vehicle / Equipment", "Employee", "Designation", "Employee Code", "Work Description", "Start Time", "End Time", "Duration", "Supervisor"];
+    const headings = ["Date", "Site", "PTC ID", "Vehicle / Equipment", "Employee", "Designation", "Employee Code", "Work Description", "Spare Parts / Details", "Quantity", "Unit", "Reference Number", "Work Remarks", "Start Time", "End Time", "Duration", "Supervisor"];
     const exportedDurationKeys = new Set<string>();
     const rows = filteredRecords.map(r => {
       const durationKey = r.maintenance_history_id || r.id;
@@ -198,8 +198,13 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       exportedDurationKeys.add(durationKey);
       return [
         displayDate(r.maintenance_date), siteLabel(r.site_id), r.ptc_id, r.vehicle_name, r.employee_name,
-        employees.find(emp => emp.id === r.employee_id)?.designation || "", r.employee_code, r.work_description, String(r.start_time || "").slice(0, 5),
-        String(r.end_time || "").slice(0, 5), showDuration ? durationLabel(r.duration_minutes) : "",
+        employees.find(emp => emp.id === r.employee_id)?.designation || "", r.employee_code, r.work_description,
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.parts_used || d?.part_name || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.quantity || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.unit || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.reference_number || ""; })(),
+        (() => { const d = (dailyHistory.find(h => h.id === r.maintenance_history_id)?.work_details || []).find((x:any) => x.name === r.employee_name); return d?.remarks || ""; })(),
+        String(r.start_time || "").slice(0, 5), String(r.end_time || "").slice(0, 5), showDuration ? durationLabel(r.duration_minutes) : "",
         supervisors[r.supervisor_user_id] || r.supervisor_name || ""
       ];
     });
@@ -365,7 +370,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
         <label>Vehicle / Equipment<input value={form.vehicle_name} onChange={e => setForm(v => ({ ...v, vehicle_name: e.target.value }))} placeholder="Vehicle or equipment"/></label>
         <label>Start Time<input type="time" value={form.start_time} onChange={e => setForm(v => ({ ...v, start_time: e.target.value }))} required/></label>
         <label>End Time<input type="time" value={form.end_time} onChange={e => setForm(v => ({ ...v, end_time: e.target.value }))} required/></label>
-        {selectedEmployees.map(emp => <label key={emp.id} style={{ gridColumn: "1 / -1" }}>{emp.full_name} — {emp.designation || "Designation not set"}: Work Details
+        {selectedEmployees.map(emp => <div key={emp.id} className="employeeWorkLine" style={{ gridColumn: "1 / -1", border:"1px solid #dbe3ec", borderRadius:10, padding:12, background:"#f8fafc" }}><b style={{display:"block",marginBottom:8,color:"#1e3a5f"}}>{emp.full_name} — {emp.designation || "Designation not set"}: Work Details</b>
           <textarea value={form.employee_work[emp.id]?.work || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], work: e.target.value } } }))} rows={2} placeholder={`Work completed by ${emp.full_name}`} required/>
           <div className="siteFields" style={{marginTop:8}}>
             <label>Spare Parts / Details<input value={form.employee_work[emp.id]?.parts || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], parts: e.target.value } } }))} placeholder="Part name / details"/></label>
@@ -373,7 +378,7 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
             <label>Unit<input value={form.employee_work[emp.id]?.unit || "Pcs"} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), ...v.employee_work[emp.id], unit: e.target.value } } }))} placeholder="Pcs / Set / Litre"/></label>
             <label>Reference Number<input value={form.employee_work[emp.id]?.reference || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), reference: e.target.value } } }))} placeholder="Optional reference"/></label>
             <label style={{gridColumn:"1 / -1"}}>Work Remarks<textarea value={form.employee_work[emp.id]?.remarks || ""} onChange={e => setForm(v => ({ ...v, employee_work: { ...v.employee_work, [emp.id]: { ...blankWorkLine(), remarks: e.target.value } } }))} rows={2} placeholder="Additional remarks"/></label>
-          </div></label>)}
+          </div></div>)}
         <div className="recordCardField"><small>Duration (automatic)</small><b>{durationLabel(duration)}</b></div>
       </div>
       <div className="siteFormActions"><button type="submit" className="primaryBtn" disabled={saving}><Save size={16}/>{saving ? "Saving..." : editingId ? "Save changes" : `Save for ${form.employee_ids.length} employee(s)`}</button><button type="button" className="secondaryBtn" onClick={() => { setFormOpen(false); setEditingId(""); }}><X size={16}/> Cancel</button></div>
