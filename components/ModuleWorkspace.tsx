@@ -294,7 +294,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
       };
       return colors[tone]||colors.statusToneDefault;
     };
-    const table='<table class="report">'+colgroup+'<thead><tr>'+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+wordRows+"</tbody></table>";
+    const table=(tableHeaders:string[],bodyRows:string)=>'<table><thead><tr>'+tableHeaders.map(h=>'<th>'+escapeHtml(h)+'</th>').join("")+'</tr></thead><tbody>'+bodyRows+'</tbody></table>';
     const reportedRows=[...reportedInRange].sort((a,b)=>reportDateOf(b).localeCompare(reportDateOf(a)));
     const incidentTable=table(["Reported Date & Time","Vehicle ID","Vehicle / Equipment","Site","Breakdown Reason","Current Status","Completed Date & Time","Repair Duration"],reportedRows.map(row=>{
       const tone=statusColors(label(row));
