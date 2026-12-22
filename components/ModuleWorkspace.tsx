@@ -329,6 +329,40 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
     window.setTimeout(()=>URL.revokeObjectURL(url),1500);
   };
 
+
+  const exportSummaryCard=(card:any,format:"word"|"excel")=>{
+    const escapeHtml=(value:any)=>String(value??"—").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    const rows=[...card.rows].sort((a:any,b:any)=>reportDateOf(b).localeCompare(reportDateOf(a)));
+    const headers=["PTC ID","Vehicle / Equipment","Site","Category","Breakdown Reason","Status","Priority","Assigned To","Reported Date & Time","Completed Date & Time","Repair Duration","Parts Order Date","Parts Received Date","Waiting Days","Remarks"];
+    const title=card.label==="OPEN CASES"?"Open Breakdown Cases":card.label==="ACTIVE BREAKDOWNS"?"Active Breakdown Cases":card.label;
+    const getValues=(row:any)=>[row.ptc_id,row.vehicle_type,row.source_site||siteName(row.site_id),row.problem_category,issue(row),label(row),row.priority,row.assigned_to,reportedDateTimeLabel(row),isCompleted(row)?completionDateTimeLabel(row):"—",breakdownRepairDuration(row,clockNow),row.parts_ordered_at?formatDateTime(row.parts_ordered_at):"—",row.parts_received_at?formatDateTime(row.parts_received_at):"—",breakdownPartsWaitingDuration(row,clockNow),row.remarks];
+    const excelBody=rows.map((row:any)=>{
+      const values=getValues(row);
+      return "<tr>"+values.map((value:any)=>"<td>"+escapeHtml(value)+"</td>").join("")+"</tr>";
+    }).join("");
+    const excelTable="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+excelBody+"</tbody></table>";
+    // Word gets a vertical field/value layout instead of a very wide 15-column grid.
+    // This keeps every field inside the printable page width and allows long text to wrap.
+    const wordBody=rows.map((row:any,index:number)=>{
+      const values=getValues(row);
+      const details=values.map((value:any,i:number)=>"<tr><th>"+escapeHtml(headers[i])+"</th><td>"+escapeHtml(value)+"</td></tr>").join("");
+      return '<div class="case"><div class="case-title"><strong>Case '+(index+1)+' · '+escapeHtml(values[0])+'</strong><span>'+escapeHtml(values[5])+'</span></div><table class="details"><tbody>'+details+'</tbody></table></div>';
+    }).join("");
+    const wordContent='<div class="count">Total Records: '+rows.length+'</div>'+wordBody;
+    const excelContent='<div class="count">Total Records: '+rows.length+'</div>'+excelTable;
+    const sharedCss='body{font-family:Arial,sans-serif;color:#172b43;margin:22px;font-size:10pt}h1{color:#123b5d;margin-bottom:4px}.sub{color:#64748b;margin:0 0 16px}.banner{background:#123b5d;color:#fff;padding:12px 16px;margin:14px 0;border-radius:7px}.count{font-size:18pt;font-weight:bold;color:#123b5d;margin:12px 0 18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6e0e8;padding:6px 8px;vertical-align:top;text-align:left;overflow-wrap:anywhere;word-wrap:break-word;white-space:normal}.footer{margin-top:18px;color:#64748b;font-size:8pt;border-top:1px solid #d6e0e8;padding-top:8px}';
+    const wordCss='.case{margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}.case-title{background:#eaf2f8;border:1px solid #cbd9e5;border-bottom:0;padding:9px 11px;color:#123b5d;display:flex;justify-content:space-between}.case-title span{font-weight:bold;color:#166534}.details{table-layout:fixed}.details th{width:34%;background:#f2f6fa;color:#29465f}.details td{width:66%;white-space:pre-wrap;overflow-wrap:anywhere}.details tr:nth-child(even) td{background:#fbfdff}@page{size:A4 portrait;margin:12mm}';
+    const excelCss='table{table-layout:fixed;font-size:8pt}th{background:#123b5d;color:#fff;padding:6px 4px}td{padding:5px 4px}tbody tr:nth-child(even){background:#f4f8fb}@page{size:landscape;margin:8mm}';
+    const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>'+sharedCss+(format==="word"?wordCss:excelCss)+'</style></head><body><h1>PTC GARAGE</h1><p class="sub">BREAKDOWN MANAGEMENT · '+escapeHtml(title.toUpperCase())+'</p><div class="banner"><b>'+escapeHtml(title)+'</b></div>'+(format==="word"?wordContent:excelContent)+'<div class="footer">Generated from PTC Garage Management · '+escapeHtml(new Date().toLocaleString("en-GB"))+'</div></body></html>';
+    const mime=format==="word"?"application/msword;charset=utf-8":"application/vnd.ms-excel;charset=utf-8";
+    const extension=format==="word"?"doc":"xls";
+    const slug=card.key==="open"?"Open-Cases":"Active-Breakdowns";
+    const blob=new Blob(["\\ufeff",html],{type:mime});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");link.href=url;link.download="PTC-"+slug+"-"+new Date().toISOString().slice(0,10)+"."+extension;document.body.appendChild(link);link.click();link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+
   return <div className="breakdownBoard">
     <div className="breakdownBoardIntro"><div><span className="breakdownBoardEyebrow">WORKSHOP CONTROL</span><p>Track each reported incident from initial check through repair completion.</p></div><div className="breakdownBoardLive"><i/> Breakdown register</div></div>
     <div className="breakdownBoardModeTabs" role="tablist" aria-label="Breakdown workspace views">
@@ -379,7 +413,7 @@ function BreakdownBoard({rows,summaryRows,filtered,loading,search,setSearch,stat
           <span className="breakdownSummaryCardLabel"><card.icon size={19} strokeWidth={2.1} aria-hidden="true" />{card.label}</span><strong>{card.rows.length}</strong><small>View matching records</small>
         </button>)}
       </div>
-      {selectedSummaryCard&&<div className="breakdownSummaryResults"><h4>{selectedSummaryCard.label} — Matching Records ({selectedSummaryCard.rows.length})</h4>
+      {selectedSummaryCard&&<div className="breakdownSummaryResults"><div className="breakdownSummaryHeading"><h4>{selectedSummaryCard.label} — Matching Records ({selectedSummaryCard.rows.length})</h4>{["open","breakdowns"].includes(selectedSummaryCard.key)&&<div className="breakdownReportExportActions" style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" className="secondaryBtn" onClick={()=>exportSummaryCard(selectedSummaryCard,"word")}>⬇ Export Word</button><button type="button" className="primaryBtn" onClick={()=>exportSummaryCard(selectedSummaryCard,"excel")}>⬇ Export Excel</button></div>}</div>
         {selectedSummaryCard.rows.length?<div className="breakdownSummaryTableWrap"><table><thead><tr><th>PTC ID</th><th>Site</th><th>Category</th><th>Problem</th><th>Status</th><th>Priority</th><th>Assigned To</th><th>Reported Date</th><th>Remarks</th></tr></thead><tbody>{selectedSummaryCard.rows.map((r:any)=><tr key={r.id}><td>{r.ptc_id||"—"}</td><td>{r.source_site||siteName(r.site_id)}</td><td>{r.problem_category||"—"}</td><td>{issue(r)}</td><td>{r.status||"—"}</td><td>{r.priority||"—"}</td><td>{r.assigned_to||"—"}</td><td>{r.reported_date||r.created_at?.slice(0,10)||"—"}</td><td>{r.remarks||"—"}</td></tr>)}</tbody></table></div>:<p className="breakdownSummaryEmpty">No records match this card.</p>}
       </div>}
     </section>
