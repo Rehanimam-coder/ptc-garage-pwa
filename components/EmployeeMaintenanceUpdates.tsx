@@ -124,31 +124,44 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
     && (!toDate || r.maintenance_date <= toDate)
   ).sort((a, b) => b.maintenance_date.localeCompare(a.maintenance_date) || (a.ptc_id || "").localeCompare(b.ptc_id || "") || (a.maintenance_history_id || a.id).localeCompare(b.maintenance_history_id || b.id) || a.employee_name.localeCompare(b.employee_name)), [records, filterSite, filterEmployee, filterSupervisor, fromDate, toDate]);
   const groupedRecords = useMemo(() => {
-    const groups = new Map<string, RecordRow[]>();
+    // Group a vehicle visit independently of the history row ID. Some supervisors'
+    // records for the same job may have been saved with different history IDs.
+    const visitGroups = new Map<string, RecordRow[]>();
+    const normalize = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
     for (const row of filteredRecords) {
-      const key = row.maintenance_history_id || row.id;
-      const group = groups.get(key) || [];
+      const visitKey = [
+        row.maintenance_date,
+        normalize(row.ptc_id),
+        normalize(row.vehicle_name),
+        row.site_id,
+      ].join("|");
+      const group = visitGroups.get(visitKey) || [];
       group.push(row);
-      groups.set(key, group);
+      visitGroups.set(visitKey, group);
     }
-    return [...groups.entries()].map(([key, rows]) => {
+    return [...visitGroups.entries()].map(([key, rows]) => {
       const workGroups = new Map<string, RecordRow[]>();
       for (const row of rows) {
-        const workKey = String(row.work_description || "").trim().toLowerCase().replace(/\\s+/g, " ");
-        const groupKey = workKey || "__empty__:" + row.id;
+        const workKey = normalize(row.work_description);
+        const timingKey = [String(row.start_time || "").slice(0, 5), String(row.end_time || "").slice(0, 5)].join("|");
+        const groupKey = workKey ? [workKey, timingKey].join("|") : "__empty__:" + row.id;
         const matching = workGroups.get(groupKey) || [];
         matching.push(row);
         workGroups.set(groupKey, matching);
       }
       const combinedRows = [...workGroups.values()].map(members => {
         const first = [...members].sort((a, b) => a.employee_name.localeCompare(b.employee_name))[0];
-        const employeeNames = [...new Map(members.map(member => [String(member.employee_id || member.employee_name).toLowerCase(), member.employee_name])).values()];
+        const employeeNames = [...new Map(members.map(member => [String(member.employee_id || member.employee_name).trim().toLowerCase(), member.employee_name])).values()];
         return { ...first, employee_name: employeeNames.join(", "), members };
       });
       return {
         key,
         rows: combinedRows.sort((a, b) => a.employee_name.localeCompare(b.employee_name))
       };
+    }).sort((a, b) => {
+      const left = a.rows[0], right = b.rows[0];
+      return right.maintenance_date.localeCompare(left.maintenance_date)
+        || (left.ptc_id || "").localeCompare(right.ptc_id || "");
     });
   }, [filteredRecords]);
   const employeeDailyGroups = useMemo(() => {
