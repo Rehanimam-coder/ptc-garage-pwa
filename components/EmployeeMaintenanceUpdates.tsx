@@ -131,10 +131,25 @@ export default function EmployeeMaintenanceUpdates({ profile, sites: suppliedSit
       group.push(row);
       groups.set(key, group);
     }
-    return [...groups.entries()].map(([key, rows]) => ({
-      key,
-      rows: [...rows].sort((a, b) => a.employee_name.localeCompare(b.employee_name))
-    }));
+    return [...groups.entries()].map(([key, rows]) => {
+      const workGroups = new Map<string, RecordRow[]>();
+      for (const row of rows) {
+        const workKey = String(row.work_description || "").trim().toLowerCase().replace(/\\s+/g, " ");
+        const groupKey = workKey || "__empty__:" + row.id;
+        const matching = workGroups.get(groupKey) || [];
+        matching.push(row);
+        workGroups.set(groupKey, matching);
+      }
+      const combinedRows = [...workGroups.values()].map(members => {
+        const first = [...members].sort((a, b) => a.employee_name.localeCompare(b.employee_name))[0];
+        const employeeNames = [...new Map(members.map(member => [String(member.employee_id || member.employee_name).toLowerCase(), member.employee_name])).values()];
+        return { ...first, employee_name: employeeNames.join(", "), members };
+      });
+      return {
+        key,
+        rows: combinedRows.sort((a, b) => a.employee_name.localeCompare(b.employee_name))
+      };
+    });
   }, [filteredRecords]);
   const employeeDailyGroups = useMemo(() => {
     const groups = new Map<string, RecordRow[]>();
