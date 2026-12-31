@@ -139,6 +139,7 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
       .pettyCashPage .pcStat{background:#fff;border:1px solid #e3eaf1;border-radius:14px;padding:16px;min-width:0}
       .pettyCashPage .pcStat small{display:block;color:#64748b;font-weight:700;font-size:11px;letter-spacing:.06em}
       .pettyCashPage .pcStat strong{display:block;font-size:23px;margin-top:8px;color:#10243e}
+      .pettyCashPage .pcStat span{display:block;margin-top:7px;color:#8190a0;font-size:10px;line-height:1.4}
       .pettyCashPage .pcTools,.pettyCashPage .pcTabs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}
       .pettyCashPage .pcTools label{font-size:12px;color:#475569;font-weight:700}
       .pettyCashPage .pcTools input{display:block;margin-top:5px}
@@ -194,6 +195,7 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
       .pettyCashPage .pcStat:nth-child(5):before{background:#d18b36}
       .pettyCashPage .pcStat small{font-size:10px;letter-spacing:.075em;color:#718096}
       .pettyCashPage .pcStat strong{font:800 24px Manrope,'DM Sans',sans-serif;letter-spacing:-.5px;margin-top:10px;color:#182b40}
+      .pettyCashPage .pcStat span{display:block;margin-top:7px;color:#8190a0;font-size:10px;line-height:1.4}
       .pettyCashPage .pcTools{background:#fff;border:1px solid #e6ecf1;border-radius:12px;padding:13px 15px;gap:13px;margin:18px 0}
       .pettyCashPage .pcTools label{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#667789}
       .pettyCashPage .pcTools input{height:38px;min-width:145px;background:#fbfcfd;border:1px solid #dce5ec;border-radius:8px;padding:0 10px;color:#24384d;font-size:12px}
@@ -257,6 +259,13 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
     <div className="siteIntro"><div><span className="eyebrow dark">FINANCE &amp; ACCOUNTS</span><h1>Petty Cash Tracker</h1><p>Manage office cash received and petty cash expenses.</p></div><button type="button" className="refreshBtn" onClick={()=>void load()}><RefreshCw size={16}/> Refresh</button></div>
     {message&&<div className={/successfully|deleted|updated/i.test(message)?"siteSuccess":"siteError"}>{message}</div>}
     <div className="pcTools"><label>From<DateInputShim value={from} onChange={setFrom}/></label><label>To<DateInputShim value={to} onChange={setTo}/></label><button type="button" className="secondaryBtn" onClick={exportExcel}><Download size={15}/> Export Excel</button><button type="button" className="secondaryBtn" onClick={()=>window.print()}><Printer size={15}/> Print / Save PDF</button></div>
+    <div className="pcStats" aria-label="Petty cash dashboard">
+      <div className="pcStat"><small>AVAILABLE CASH · ALL TIME</small><strong>{money(balance)}</strong><span>Cash received minus cash handed over</span></div>
+      <div className="pcStat"><small>CASH RECEIVED · SELECTED PERIOD</small><strong>{money(totalReceived)}</strong><span>{visibleReceipts.length} cash receipt entries</span></div>
+      <div className="pcStat"><small>CASH HANDED OVER · SELECTED PERIOD</small><strong>{money(totalHandovers)}</strong><span>{visibleHandovers.length} handover entries</span></div>
+      <div className="pcStat"><small>INVOICE SUBMITTED · SELECTED PERIOD</small><strong>{money(totalExpenses)}</strong><span>{visibleExpenses.length} expense / invoice entries</span></div>
+      <div className="pcStat"><small>PENDING INVOICE · SELECTED PERIOD</small><strong style={{color:pendingReconciliation<0?"#b42318":"#087a4b"}}>{money(pendingReconciliation)}</strong><span>Cash handed over minus invoices submitted</span></div>
+    </div>
     <div className="pcTabs"><button type="button" className={tab==="expense"?"active":""} onClick={()=>setTab("expense")}><TrendingDown size={15}/> Expense Entry</button><button type="button" className={tab==="received"?"active":""} onClick={()=>setTab("received")}><Wallet size={15}/> Cash Received</button><button type="button" className={tab==="handover"?"active":""} onClick={()=>setTab("handover")}><IndianRupee size={15}/> Cash Handover</button></div>
     {tab==="expense"?<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><TrendingDown size={20}/></div><div><h3>New expense entry</h3><p>Enter one line for each bill or expense item, just like the office statement.</p></div></div><form onSubmit={saveExpense}><div className="pcFormGrid">
       <label>Expense Date<input type="date" value={expenseDraft.date} onChange={e=>setExpenseDraft(p=>({...p,date:e.target.value}))} required/></label><label>Description<input value={expenseDraft.description} onChange={e=>setExpenseDraft(p=>({...p,description:e.target.value}))} placeholder="e.g. Petrol Expenses" required/></label><label>Invoice For<input value={expenseDraft.invoiceFor} onChange={e=>setExpenseDraft(p=>({...p,invoiceFor:e.target.value}))} placeholder="Employee / person name"/></label><label>Remark / Vendor<input value={expenseDraft.remark} onChange={e=>setExpenseDraft(p=>({...p,remark:e.target.value}))} placeholder="e.g. ENOC"/></label><label>Amount (AED)<input type="number" min="0.01" step="0.01" value={expenseDraft.amount} onChange={e=>setExpenseDraft(p=>({...p,amount:e.target.value}))} required/></label></div><button className="primaryBtn pcSubmit" disabled={saving}>{saving?"Saving...":"Save Expense"} <Plus size={16}/></button></form></div>:tab==="received"?<div className="siteFormCard pcNoPrint"><div className="siteFormTitle"><div className="siteIcon"><Wallet size={20}/></div><div><h3>Cash received from office</h3><p>Record the total cash amount only when it has actually reached the garage.</p></div></div><form onSubmit={saveReceipt}><div className="pcFormGrid">
