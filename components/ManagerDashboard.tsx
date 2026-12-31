@@ -139,6 +139,8 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
   const [toDateManuallyEdited, setToDateManuallyEdited] = useState(false);
   const [siteId, setSiteId] = useState("all");
   const [reportType, setReportType] = useState<"all" | "breakdown" | "maintenance">("all");
+  const [fleetCategory, setFleetCategory] = useState("all");
+  const [fleetPtcId, setFleetPtcId] = useState("all");
   const [sites, setSites] = useState<Site[]>([]);
   const [data, setData] = useState<ReportData>(emptyData);
   const [loading, setLoading] = useState(true);
@@ -158,7 +160,7 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     const isProjectManager = profile.role === "project_manager";
     const [siteResult, assetResult, vehicleResult, orderResult, receiptResult, openVehicleResult, breakdownResult, historyResult, scheduleResult, storeResult, breakdownStatusHistoryResult, vehicleStatusHistoryResult, storeHistoryResult, taskResult] = await Promise.all([
       fetchAllRows(supabase.from("sites").select("id,name,code,is_active").order("name")),
-      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category").order("ptc_id"))),
+      isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("ptc_assets").select("id,ptc_id,site_id,asset_name,asset_type,vehicle_category,fleet_category").order("ptc_id"))),
       isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("vehicle_visits").select("*").gte("in_at", start).lte("in_at", end).order("in_at", { ascending: false }))),
       isProjectManager ? emptyResult : fetchAllRows(applySite(supabase.from("parts_orders").select("*").order("created_at", { ascending: false }))),
       isProjectManager ? emptyResult : fetchAllRows(supabase.from("parts_receipts").select("*").gte("received_at", start).lte("received_at", end).order("received_at", { ascending: false })),
@@ -466,11 +468,40 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     ["General Stores", storeRows], ["Tasks & Projects", taskRows], ["General Stores Change History", data.storeHistory], ["Site Summary", sitesSummary]
   ] as [string, any[]][];
 
-  const filteredExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
+  const typedExportSheets = reportType === "all" ? exportSheets : reportType === "breakdown"
     ? exportSheets.filter(([name]) => ["Daily Maintenance History", "Daily Breakdown Summary", "Repair Duration Bands", "Breakdown Details", "Breakdown Status", "Pending Parts Ageing"].includes(name))
         .map(([name, rows]) => [name, name === "Daily Maintenance History" ? rows.filter((row:any) => /breakdown/i.test(String(row["Work Type"] || ""))) : rows] as [string, any[]])
     : exportSheets.filter(([name]) => name === "Daily Maintenance History")
         .map(([name, rows]) => [name, rows.filter((row:any) => /maintenance/i.test(String(row["Work Type"] || "")))] as [string, any[]]);
+  const assetByPtcId = new Map(data.assets.map((asset:any) => [String(asset.ptc_id || "").trim().toUpperCase(), asset]));
+  const inferFleetCategory = (row:any) => {
+    const ptc = String(row?.["PTC ID"] || row?.ptc_id || "").trim().toUpperCase();
+    const asset:any = assetByPtcId.get(ptc);
+    const explicit = asset?.fleet_category || asset?.asset_type || asset?.vehicle_category;
+    if (explicit) return String(explicit).trim();
+    const vehicle = String(row?.["Vehicle / Equipment"] || row?.Vehicle || row?.vehicle_type || asset?.asset_name || "").trim();
+    const known = ["Truck","Trailer","Roller","Dozer","Shovel","Excavator","Loader","Crane","Pickup","Bus","Car","Grader","Forklift","Generator","Compressor"];
+    return known.find(name => new RegExp(name, "i").test(vehicle)) || (vehicle ? vehicle.split(/[ -]/)[0] : "");
+  };
+  const fleetCategories = Array.from(new Set([
+    ...data.assets.map((asset:any) => asset.fleet_category || asset.asset_type || asset.vehicle_category).filter(Boolean),
+    ...data.maintenance.map((row:any) => inferFleetCategory(row)),
+    ...data.breakdowns.map((row:any) => inferFleetCategory(row)),
+    ...data.vehicles.map((row:any) => inferFleetCategory(row))
+  ].map((value:any) => String(value).trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b));
+  const fleetPtcOptions = Array.from(new Set([
+    ...data.assets.map((asset:any) => String(asset.ptc_id || "").trim()).filter(Boolean),
+    ...data.maintenance.map((row:any) => String(row.ptc_id || "").trim()).filter(Boolean),
+    ...data.breakdowns.map((row:any) => String(row.ptc_id || "").trim()).filter(Boolean),
+    ...data.vehicles.map((row:any) => String(row.ptc_id || "").trim()).filter(Boolean)
+  ])).filter(ptc => fleetCategory === "all" || inferFleetCategory({ "PTC ID": ptc }) === fleetCategory).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const matchesFleetFilter = (row:any) => {
+    const ptc = String(row?.["PTC ID"] || row?.ptc_id || "").trim();
+    if (fleetPtcId !== "all" && ptc.toUpperCase() !== fleetPtcId.toUpperCase()) return false;
+    if (fleetCategory !== "all" && inferFleetCategory(row).toLowerCase() !== fleetCategory.toLowerCase()) return false;
+    return true;
+  };
+  const filteredExportSheets = typedExportSheets.map(([name, rows]) => [name, rows.filter(matchesFleetFilter)] as [string, any[]]);
   const reportTypeLabel = reportType === "all" ? "All Reports" : reportType === "breakdown" ? "Breakdown Only" : "Maintenance Only";
 
   function downloadExcel() {
@@ -638,6 +669,8 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
         <label><span style={label}>To Date</span><DateInput style={field} value={to} min={from} onChange={value => { setTo(value); setToDateManuallyEdited(true); }}/></label>
         <label><span style={label}>Site</span><select style={field} value={siteId} onChange={e => setSiteId(e.target.value)}><option value="all">All Sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         {showExports && <label><span style={label}>Report Type</span><select style={field} value={reportType} onChange={e => setReportType(e.target.value as "all" | "breakdown" | "maintenance")}><option value="all">All Reports</option><option value="breakdown">Breakdown Only</option><option value="maintenance">Maintenance Only</option></select></label>}
+        {showExports && <label><span style={label}>Fleet Type</span><select style={field} value={fleetCategory} onChange={e => { setFleetCategory(e.target.value); setFleetPtcId("all"); }}><option value="all">All Fleet Types</option>{fleetCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
+        {showExports && <label><span style={label}>PTC ID / Vehicle</span><select style={field} value={fleetPtcId} onChange={e => setFleetPtcId(e.target.value)}><option value="all">All PTC IDs</option>{fleetPtcOptions.map(ptc => <option key={ptc} value={ptc}>{ptc}</option>)}</select></label>}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <button style={{ ...button, background: "#173b5e", borderColor: "#173b5e", color: "#fff" }} onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> {loading ? "Refreshing..." : showExports ? "Generate Report" : "Refresh Dashboard"}</button>{showExports && <><button style={button} onClick={downloadExcel} disabled={loading}><FileSpreadsheet size={15}/> Excel</button><button style={button} onClick={downloadPdf} disabled={loading}><FileText size={15}/> PDF</button><button style={button} onClick={downloadWord} disabled={loading}><FileText size={15}/> Word</button></>}
         </div>
@@ -706,10 +739,10 @@ export default function ManagerDashboard({ profile, showExports = false }: { pro
     </section>
     {profile.role !== "project_manager" && <>
     {loading && <p style={{ color: "#64748b" }}>Loading report data...</p>}
-    {sectionTable("Daily Maintenance History", historyRows, "No Daily Maintenance history found for this period.")}
+    {sectionTable("Daily Maintenance History", showExports ? historyRows.filter(matchesFleetFilter) : historyRows, "No Daily Maintenance history found for this period.")}
     {sectionTable("Daily Breakdown Summary", breakdownDailyRows, "No breakdown visits found for this period.")}
     {sectionTable("Repair Duration Bands", repairDurationRows, "No calculable repair durations found for this period.")}
-    {sectionTable("Breakdown Details (Open & Closed)", breakdownDetailRows, "No breakdown visits found for this period.")}
+    {sectionTable("Breakdown Details (Open & Closed)", showExports ? breakdownDetailRows.filter(matchesFleetFilter) : breakdownDetailRows, "No breakdown visits found for this period.")}
     {sectionTable("Breakdown Management Status", breakdownStatusRows, "No breakdown management records found for this period.")}
     {sectionTable("Pending Parts Request Ageing", pendingAgeRows, "No pending parts requests.")}
     {!showExports && sectionTable("Overdue Preventive Maintenance", overdueSchedules.map(m => ({ "PTC ID": m.ptc_id || "—", "Vehicle": m.vehicle_type || "—", "Maintenance Work": m.maintenance_work || "—", "Due Date": formatDate(m.expected_due_date), "Responsible Person": m.responsible_person || "—", "Status": m.status || "—", "Site": siteName(sites,m.site_id) })), "No overdue preventive maintenance.")}
