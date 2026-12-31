@@ -51,11 +51,9 @@ export default function PettyCashTracker({profile}:{profile:{user_id:string;full
   const totalExpenses=visibleExpenses.reduce((s,x)=>s+Number(x.amount),0);
   const totalHandovers=visibleHandovers.reduce((s,x)=>s+Number(x.amount),0);
   const allReceived=receipts.reduce((s,x)=>s+Number(x.amount),0);
-  const allExpenses=expenses.reduce((s,x)=>s+Number(x.amount),0);
   const allHandovers=handovers.reduce((s,x)=>s+Number(x.amount),0);
   const balance=allReceived-allHandovers;
   const pendingReconciliation=totalHandovers-totalExpenses;
-  const allPendingReconciliation=allHandovers-allExpenses;
 
   async function saveExpense(e:React.FormEvent){
     e.preventDefault();if(!supabase)return;
